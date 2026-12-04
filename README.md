@@ -1,70 +1,70 @@
 # Tennis Duel v1.0
 
-Jogo web arcade 3D privado entre dois amigos. A fundação técnica da fase 1 está iniciada; gameplay e demais fases ainda não foram implementados.
+Jogo web arcade 3D privado entre dois amigos. A primeira fatia jogável está focada no **treino local individual**, para validar movimento, timing, golpes e física antes do multiplayer.
 
-## Navegação
-- [Matriz de requisitos](docs/00-governance/requirements-matrix.md)
-- [Pendências](docs/00-governance/open-questions.md)
-- [Arquitetura](docs/05-architecture/system-architecture.md)
-- [Protocolo](docs/06-multiplayer/game-protocol.md)
-- [Backlog](docs/08-planning/backlog.md)
-- [Roadmap](docs/08-planning/roadmap.md)
-- [Instruções para agentes](AGENTS.md)
+Os valores usados nesta versão são defaults provisórios e editáveis, autorizados para teste manual. Eles não representam balanceamento aprovado. A partida online, o placar completo e os poderes ainda não estão disponíveis.
 
-APPROVED: decisões da entrevista; RECOMMENDED: propostas; TBD: pendências. O código inicial da fase 1 está em implementação; não há gameplay nem benchmarks nesta etapa.
+## Requisitos locais
 
-## Desenvolvimento local
+- Node.js 24
+- pnpm 10.32.1
+- Navegador desktop com WebGL 2
 
-Requisitos locais: Node.js 24 e pnpm 10.32.1, declarados para esta fundação técnica. O arquivo `pnpm-lock.yaml` ainda precisa ser gerado com `pnpm install` quando o registro npm estiver acessível.
+O arquivo `pnpm-lock.yaml` ainda não foi gerado porque a instalação de dependências depende do acesso ao registro npm. Não há garantia de instalação até esse arquivo ser criado e auditado.
+
+## Executar
 
 ```sh
 pnpm install
 pnpm dev
+```
+
+Abra `http://localhost:5173`, selecione **Entrar no treino** e aguarde a contagem de 3 segundos. O comando de desenvolvimento compila os pacotes compartilhados antes de iniciar a aplicação web e o servidor local. O servidor Colyseus permanece sem salas de jogo.
+
+## Controles do treino
+
+| Ação | Controle |
+|---|---|
+| Mover | `W`, `A`, `S`, `D` |
+| Correr | `Shift` + movimento |
+| Carregar e rebater | Segure o botão esquerdo do mouse e solte |
+| Smash | Botão direito do mouse |
+| Mirar | Mova o mouse sobre a quadra |
+| Ajustar velocidade do lançador | Controle deslizante no painel |
+| Alternar stamina infinita | Caixa de seleção no painel |
+
+O painel lateral pode ser recolhido. A interface mostra bolas lançadas, rebatidas, erros e percentual de acertos. Consulte [o roteiro de validação manual](docs/08-planning/manual-playtest.md) para uma sequência de teste e para os limites desta versão.
+
+## Verificações
+
+```sh
 pnpm test
 pnpm typecheck
 pnpm build
 ```
 
-O servidor web de desenvolvimento usa a porta 5173. O servidor Colyseus usa a porta 2567 e expõe `GET /health`. Para executar os dois serviços em contêineres Docker, use `docker compose up --build`.
+Esses comandos só podem ser avaliados depois que `pnpm install` concluir. A ausência de `pnpm-lock.yaml` e de dependências instaladas precisa ser resolvida antes de considerar os resultados reproduzíveis.
 
-O contrato em `packages/game-protocol` espelha o formato RECOMMENDED do protocolo multiplayer. A validação atual verifica somente a estrutura documentada e valores numéricos finitos; versão da mensagem e limites de sequência/tick continuam pendentes. O servidor não registra salas nem aceita gameplay nesta fase.
+## Estrutura
 
-## Estrutura técnica inicial
+- `apps/web`: React, TypeScript, Vite e React Three Fiber; entrada do treino local e cena 3D.
+- `apps/game-server`: processo Node.js/TypeScript com transporte Colyseus e endpoint de saúde, ainda sem salas.
+- `packages/game-core`: movimento local, mira, timing, velocidade de golpe e trajetória.
+- `packages/game-physics`: Rapier e criação do mundo de treino.
+- `packages/game-config`: parâmetros provisórios concentrados em `src/training.ts`.
+- `packages/game-protocol`: formatos iniciais de mensagens multiplayer.
+- `docs/`: requisitos, arquitetura, decisões e roteiro de validação.
 
-- `apps/web`: aplicação React com Vite, atualmente uma tela temporária de inicialização.
-- `apps/game-server`: processo Node.js/TypeScript com transporte Colyseus e endpoint de saúde, sem salas.
-- `packages/game-protocol`: tipos iniciais de mensagens e estado compartilhado.
-- `Dockerfile` e `compose.yaml`: imagem do servidor e execução local dos serviços.
+## Documentação do projeto
 
-## Índice completo
-- [docs/00-governance/decision-log.md](docs/00-governance/decision-log.md)
-- [docs/00-governance/glossary.md](docs/00-governance/glossary.md)
-- [docs/00-governance/open-questions.md](docs/00-governance/open-questions.md)
-- [docs/00-governance/requirements-matrix.md](docs/00-governance/requirements-matrix.md)
-- [docs/01-product/product-vision.md](docs/01-product/product-vision.md)
-- [docs/02-game-design/abilities.md](docs/02-game-design/abilities.md)
-- [docs/02-game-design/ball-physics.md](docs/02-game-design/ball-physics.md)
-- [docs/02-game-design/characters.md](docs/02-game-design/characters.md)
-- [docs/02-game-design/match-rules.md](docs/02-game-design/match-rules.md)
-- [docs/02-game-design/movement-and-controls.md](docs/02-game-design/movement-and-controls.md)
-- [docs/02-game-design/resource-system.md](docs/02-game-design/resource-system.md)
-- [docs/02-game-design/shot-system.md](docs/02-game-design/shot-system.md)
-- [docs/02-game-design/time-slow.md](docs/02-game-design/time-slow.md)
-- [docs/02-game-design/training-mode.md](docs/02-game-design/training-mode.md)
-- [docs/03-art-direction/visual-identity.md](docs/03-art-direction/visual-identity.md)
-- [docs/04-user-experience/screens.md](docs/04-user-experience/screens.md)
-- [docs/05-architecture/ability-system.md](docs/05-architecture/ability-system.md)
-- [docs/05-architecture/system-architecture.md](docs/05-architecture/system-architecture.md)
-- [docs/05-architecture/technology-stack.md](docs/05-architecture/technology-stack.md)
-- [docs/05-architecture/time-system.md](docs/05-architecture/time-system.md)
-- [docs/06-multiplayer/game-protocol.md](docs/06-multiplayer/game-protocol.md)
-- [docs/06-multiplayer/reconnection.md](docs/06-multiplayer/reconnection.md)
-- [docs/06-multiplayer/room-lifecycle.md](docs/06-multiplayer/room-lifecycle.md)
-- [docs/06-multiplayer/session-management.md](docs/06-multiplayer/session-management.md)
-- [docs/07-infrastructure/deployment.md](docs/07-infrastructure/deployment.md)
-- [docs/07-infrastructure/operations.md](docs/07-infrastructure/operations.md)
-- [docs/07-infrastructure/testing-strategy.md](docs/07-infrastructure/testing-strategy.md)
-- [docs/08-planning/backlog.md](docs/08-planning/backlog.md)
-- [docs/08-planning/project-governance.md](docs/08-planning/project-governance.md)
-- [docs/08-planning/risks.md](docs/08-planning/risks.md)
-- [docs/08-planning/roadmap.md](docs/08-planning/roadmap.md)
+- [Matriz de requisitos](docs/00-governance/requirements-matrix.md)
+- [Pendências](docs/00-governance/open-questions.md)
+- [Registro de decisões](docs/00-governance/decision-log.md)
+- [Arquitetura](docs/05-architecture/system-architecture.md)
+- [Stack tecnológica](docs/05-architecture/technology-stack.md)
+- [Roadmap](docs/08-planning/roadmap.md)
+- [Backlog](docs/08-planning/backlog.md)
+- [Validação manual](docs/08-planning/manual-playtest.md)
+- [Instruções para agentes](AGENTS.md)
+
+O código é proprietário. Licenças das dependências transitivas ainda precisam de auditoria com o lockfile.

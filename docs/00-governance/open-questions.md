@@ -22,3 +22,13 @@ Estas pendências não alteram requisitos aprovados. Permanecem abertas para inv
 - Quantidade de raquetes, modelos definitivos, cores exatas e licenças de assets.
 - Custos Hostinger, região disponível, capacidade real e estratégia de deploy sem interromper salas.
 - Regras de tutorial, nome máximo, comportamento de energia em saque válido e contabilização de acertos no treino.
+
+## Defaults provisórios para a primeira validação manual
+
+Em 2026-12-04, o usuário autorizou usar defaults provisórios e editáveis para quadra, movimento, bola, timing e stamina, sem tratá-los como balanceamento aprovado. O código marca esse conjunto como `prototypeOnly` e o concentra em `packages/game-config/src/training.ts`. A autorização permite testar a fatia local; não altera os requisitos aprovados nem encerra os TBDs abaixo.
+
+- Validar manualmente velocidades, janela de timing, tolerância de contato, consumo/regeneração de stamina, potência conforme stamina e intervalo do lançador.
+- Validar se a velocidade mínima e máxima do lançador permanecem jogáveis para diferentes posições do jogador.
+- Confirmar se o percentual de acerto deve contar tentativas de golpe ou bolas lançadas; a implementação atual registra no máximo um resultado por bola lançada.
+- Confirmar se stamina infinita deve iniciar ativa no modo de treino.
+- Ajustar, após playtest, as dimensões provisórias da quadra, posição do lançador/alvo, restituição da bola e deslocamento da mira em golpes `Good`.
