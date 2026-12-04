@@ -17,6 +17,8 @@ pnpm dev
 
 Abra `http://localhost:5173`, entre no treino e aguarde a contagem inicial. Para finalizar a sessão, use **Menu** no topo da tela.
 
+O Vite usa o carregador nativo de configuração do Node.js 24 e mantém o cache em `.vite/web`, fora de `node_modules`. O servidor Colyseus inicia com o registro de salas vazio, conforme o escopo desta versão.
+
 ## Roteiro
 
 1. Na tela inicial, confirme que o acesso disponível é o treino local.
@@ -52,6 +54,12 @@ Execute `pnpm test`, `pnpm typecheck` e `pnpm build` depois de instalar as depen
 - Validação no navegador: não executada neste ambiente sem as dependências.
 
 Os itens bloqueados não são considerados aprovados. Repetir as verificações depois de instalar as dependências em um ambiente com acesso ao registro npm.
+
+### Revalidação da inicialização - 2026-12-04
+
+- Smoke check do Colyseus com `rooms: {}`: passou; a configuração não lança a exceção de registro de salas vazias.
+- Smoke check do Vite com o plugin React e cache fora de `node_modules`: a página e `src/main.tsx` responderam com status 200.
+- `pnpm dev` completo após essas alterações: não executado. O clone fornecido está somente para leitura neste ambiente; a instalação offline em uma cópia gravável também foi bloqueada pela permissão de criar links simbólicos do pnpm. Revalidar localmente após atualizar o clone.
 
 ## Limites conhecidos
 

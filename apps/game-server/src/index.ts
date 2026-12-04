@@ -1,7 +1,6 @@
 import { createServer } from "node:http";
-import { defineServer } from "@colyseus/core";
-import { WebSocketTransport } from "@colyseus/ws-transport";
 import { handleHealthRequest } from "./health.js";
+import { createGameServer } from "./game-server.js";
 
 const port = Number(process.env.PORT ?? 2567);
 
@@ -18,9 +17,7 @@ const httpServer = createServer((request, response) => {
   response.end(JSON.stringify({ error: "not_found" }));
 });
 
-const gameServer = defineServer({
-  transport: new WebSocketTransport({ server: httpServer }),
-});
+const gameServer = createGameServer(httpServer);
 
 async function start(): Promise<void> {
   await gameServer.listen(port);
