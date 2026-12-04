@@ -1,0 +1,17 @@
+{
+  "name": "@tennis-duel/game-config",
+  "private": true,
+  "type": "module",
+  "main": "./dist/training.js",
+  "types": "./dist/training.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/training.d.ts",
+      "import": "./dist/training.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}
