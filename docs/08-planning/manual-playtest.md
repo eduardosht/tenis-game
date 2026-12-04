@@ -44,7 +44,9 @@ Execute `pnpm test`, `pnpm typecheck` e `pnpm build` depois de instalar as depen
 
 - Smoke checks do Game Core e de `game-config`, executados com o modo de remoção de tipos do Node.js 24: passaram para movimento, stamina, mira, limite de velocidade, validação do lançador e alcance nos extremos da faixa.
 - Verificação sintática com `node --experimental-strip-types --check` em 11 arquivos TypeScript de código e teste: passou.
-- `pnpm install`: bloqueado porque o registro npm retornou `ENOTFOUND registry.npmjs.org`; o arquivo de lock e `node_modules` não foram criados.
+- `pnpm install` com as opções padrão: bloqueado por `EPERM` ao tentar criar um link simbólico do projeto para o armazenamento de pacotes fora da área gravável.
+- Nova tentativa com armazenamento local e cópia hoisted: bloqueada por `ENOTFOUND registry.npmjs.org`; o arquivo de lock e `node_modules` não foram criados.
+- `pnpm dev`: executado, mas bloqueado porque o Turborepo não está instalado.
 - `pnpm test`: executado, mas bloqueado; o comando Vitest não está instalado.
 - `pnpm typecheck` e `pnpm build`: executados, mas bloqueados; Turborepo não está instalado.
 - Validação no navegador: não executada neste ambiente sem as dependências.
