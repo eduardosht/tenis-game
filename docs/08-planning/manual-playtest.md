@@ -17,7 +17,7 @@ pnpm dev
 
 Abra `http://localhost:5173`, entre no treino e aguarde a contagem inicial. Para finalizar a sessão, use **Menu** no topo da tela.
 
-O Vite usa o carregador nativo de configuração do Node.js 24 e mantém o cache em `.vite/web`, fora de `node_modules`. O servidor Colyseus inicia com o registro de salas vazio, conforme o escopo desta versão.
+O Vite usa o carregador nativo de configuração do Node.js 24 e mantém o cache em `.vite/web`, fora de `node_modules`. O servidor Colyseus inicia com o registro de salas vazio, conforme o escopo desta versão. A física usa `@dimforge/rapier3d-compat` 0.21.0 e aguarda sua inicialização WebAssembly antes de criar o mundo.
 
 ## Roteiro
 
@@ -60,6 +60,12 @@ Os itens bloqueados não são considerados aprovados. Repetir as verificações 
 - Smoke check do Colyseus com `rooms: {}`: passou; a configuração não lança a exceção de registro de salas vazias.
 - Smoke check do Vite com o plugin React e cache fora de `node_modules`: a página e `src/main.tsx` responderam com status 200.
 - `pnpm dev` completo após essas alterações: não executado. O clone fornecido está somente para leitura neste ambiente; a instalação offline em uma cópia gravável também foi bloqueada pela permissão de criar links simbólicos do pnpm. Revalidar localmente após atualizar o clone.
+
+### Correção do congelamento do treino - 2026-12-04
+
+- O Chrome em modo headless reproduziu erros não tratados durante `world.step()`: o Vite servia o WebAssembly do pacote Rapier padrão como um arquivo, deixando as funções WebAssembly indisponíveis. Isso interrompia o ciclo de quadros antes de atualizar a contagem e o movimento.
+- A física agora usa o pacote oficial compatível com bundlers, na mesma versão Rapier 0.21.0, e compartilha uma inicialização aguardada antes de construir mundos. Foi adicionado um teste de regressão para executar o primeiro passo físico.
+- A suíte Vitest e a validação do navegador após a correção ainda não foram executadas neste ambiente. Depois de atualizar o clone, rode `pnpm install`, `pnpm test` e `pnpm dev`.
 
 ## Limites conhecidos
 

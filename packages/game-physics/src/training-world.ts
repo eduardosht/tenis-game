@@ -1,7 +1,8 @@
-import type { Collider, RigidBody, World } from "@dimforge/rapier3d";
-import { createPhysicsWorld, type PhysicsGravity } from "./index.js";
+import { createPhysicsWorld, type PhysicsGravity, type PhysicsWorld } from "./index.js";
+import { loadRapier, type RapierModule } from "./rapier.js";
 
-type RapierModule = typeof import("@dimforge/rapier3d");
+type Collider = ReturnType<PhysicsWorld["createCollider"]>;
+type RigidBody = ReturnType<PhysicsWorld["createRigidBody"]>;
 
 export type TrainingPhysicsSettings = Readonly<{
   gravity: PhysicsGravity;
@@ -24,7 +25,7 @@ export type TrainingPhysicsSettings = Readonly<{
 
 export type TrainingPhysicsWorld = Readonly<{
   rapier: RapierModule;
-  world: World;
+  world: PhysicsWorld;
   ballBody: RigidBody;
   ballCollider: Collider;
   racketBody: RigidBody;
@@ -36,7 +37,7 @@ export type TrainingPhysicsWorld = Readonly<{
 export async function createTrainingPhysicsWorld(
   settings: TrainingPhysicsSettings,
 ): Promise<TrainingPhysicsWorld> {
-  const rapier = await import("@dimforge/rapier3d");
+  const rapier = await loadRapier();
   const world = await createPhysicsWorld(settings.gravity, settings.fixedStepSeconds);
 
   const floor = world.createRigidBody(

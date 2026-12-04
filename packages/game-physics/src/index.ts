@@ -1,4 +1,6 @@
-import type { World } from "@dimforge/rapier3d";
+import { loadRapier, type RapierModule } from "./rapier.js";
+
+export type PhysicsWorld = InstanceType<RapierModule["World"]>;
 
 export type PhysicsGravity = Readonly<{
   x: number;
@@ -22,13 +24,13 @@ function assertFiniteGravity(gravity: PhysicsGravity): void {
 export async function createPhysicsWorld(
   gravity: PhysicsGravity,
   timeStepSeconds = PHYSICS_STEP_SECONDS,
-): Promise<World> {
+): Promise<PhysicsWorld> {
   assertFiniteGravity(gravity);
   if (!Number.isFinite(timeStepSeconds) || timeStepSeconds <= 0) {
     throw new RangeError("O passo da física deve ser um número positivo e finito.");
   }
 
-  const rapier = await import("@dimforge/rapier3d");
+  const rapier = await loadRapier();
   const world = new rapier.World({ ...gravity });
   world.timestep = timeStepSeconds;
 

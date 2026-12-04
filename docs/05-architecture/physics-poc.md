@@ -27,4 +27,4 @@ Antes de implementar Time Slow no mundo físico, investigar como aplicar escalas
 - [Guia de início do Rapier para JavaScript](https://www.rapier.rs/docs/user_guides/javascript/getting_started_js/)
 - [Guia de detecção contínua de colisão](https://rapier.rs/docs/user_guides/javascript/rigid_body_ccd/)
 - [API do passo temporal do mundo](https://www.rapier.rs/javascript3d/classes/World.html)
-- [Pacote `@dimforge/rapier3d`](https://www.npmjs.com/package/@dimforge/rapier3d)
+- [Pacote `@dimforge/rapier3d-compat`](https://www.npmjs.com/package/@dimforge/rapier3d-compat)
