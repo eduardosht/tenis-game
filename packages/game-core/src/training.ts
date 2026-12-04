@@ -44,9 +44,14 @@ export type ShotSettings = Readonly<{
   minimumChargeMultiplier: number;
   maximumChargeMultiplier: number;
   goodHitPowerMultiplier: number;
+  minimumStaminaPowerMultiplier: number;
 }>;
 
 export function normalizeMovement(input: Pick<MovementInput, "x" | "z">): Vector2 {
+  if (!Number.isFinite(input.x) || !Number.isFinite(input.z)) {
+    return { x: 0, z: 0 };
+  }
+
   const length = Math.hypot(input.x, input.z);
   if (length === 0 || length <= 1) {
     return { x: input.x, z: input.z };
@@ -79,7 +84,8 @@ export function movePlayer(
   }
 
   const direction = normalizeMovement(input);
-  const canSprint = input.sprint && (infiniteStamina || stamina > 0);
+  const hasMovement = direction.x !== 0 || direction.z !== 0;
+  const canSprint = input.sprint && hasMovement && (infiniteStamina || stamina > 0);
   const speed = canSprint ? settings.sprintSpeed : settings.walkSpeed;
   const nextPosition = clampToOwnSide(
     {
@@ -113,6 +119,19 @@ export function clampAimToOpponentHalf(
   };
 }
 
+/** Pulls a less accurate shot toward the center of the opponent's half. */
+export function applyAimRetention(
+  target: Vector2,
+  center: Vector2,
+  retention: number,
+): Vector2 {
+  const accuracy = clamp(retention, 0, 1);
+  return {
+    x: center.x + (target.x - center.x) * accuracy,
+    z: center.z + (target.z - center.z) * accuracy,
+  };
+}
+
 export function classifyHitTiming(
   contactSeconds: number,
   settings: HitTimingSettings,
@@ -135,18 +154,23 @@ export function calculateShotSpeed(
   successfulRallies: number,
   chargeRatio: number,
   quality: Exclude<HitQuality, "Miss">,
+  staminaRatio: number,
   settings: ShotSettings,
 ): number {
   const charge = clamp(chargeRatio, 0, 1);
+  const stamina = clamp(staminaRatio, 0, 1);
   const chargeMultiplier =
     settings.minimumChargeMultiplier +
     (settings.maximumChargeMultiplier - settings.minimumChargeMultiplier) * charge;
   const qualityMultiplier = quality === "Perfect" ? 1 : settings.goodHitPowerMultiplier;
+  const staminaMultiplier =
+    settings.minimumStaminaPowerMultiplier +
+    (1 - settings.minimumStaminaPowerMultiplier) * stamina;
   const cap = settings.initialSpeed * settings.maxSpeedMultiplier;
   const rallySpeed =
     settings.initialSpeed + Math.max(0, successfulRallies) * settings.rallySpeedIncrement;
 
-  return Math.min(rallySpeed * chargeMultiplier * qualityMultiplier, cap);
+  return Math.min(rallySpeed * chargeMultiplier * qualityMultiplier * staminaMultiplier, cap);
 }
 
 /** Returns a launch velocity that reaches target in the lower ballistic arc, or null if unreachable. */

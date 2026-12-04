@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyAimRetention,
   calculateBallisticVelocity,
   calculateShotSpeed,
   clampAimToOpponentHalf,
@@ -32,6 +33,10 @@ describe("local training game core", () => {
     expect(Math.hypot(direction.x, direction.z)).toBeCloseTo(1);
   });
 
+  it("treats non-finite movement input as neutral", () => {
+    expect(normalizeMovement({ x: Number.NaN, z: 1 })).toEqual({ x: 0, z: 0 });
+  });
+
   it("keeps the player inside their half, including the configured runoffs", () => {
     expect(clampToOwnSide({ x: 20, z: -4 }, bounds)).toEqual({ x: 5, z: 0.5 });
   });
@@ -52,8 +57,31 @@ describe("local training game core", () => {
     expect(result.sprinting).toBe(true);
   });
 
+  it("does not spend stamina when sprint is held without movement", () => {
+    const result = movePlayer(
+      { x: 0, z: 2 },
+      { x: 0, z: 0, sprint: true },
+      0.5,
+      50,
+      false,
+      movementSettings,
+      bounds,
+    );
+
+    expect(result.stamina).toBe(55);
+    expect(result.sprinting).toBe(false);
+  });
+
   it("keeps aim in the opponent half", () => {
     expect(clampAimToOpponentHalf({ x: 20, z: 4 }, bounds, 0.25)).toEqual({ x: 3.75, z: -0.5 });
+  });
+
+  it("reduces aim precision toward court center for a lower-quality shot", () => {
+    const target = { x: 3, z: -10 };
+    const center = { x: 0, z: -6 };
+
+    expect(applyAimRetention(target, center, 1)).toEqual(target);
+    expect(applyAimRetention(target, center, 0.5)).toEqual({ x: 1.5, z: -8 });
   });
 
   it("classifies fixed timing windows and misses outside them", () => {
@@ -76,11 +104,13 @@ describe("local training game core", () => {
       minimumChargeMultiplier: 0.8,
       maximumChargeMultiplier: 1.2,
       goodHitPowerMultiplier: 0.75,
+      minimumStaminaPowerMultiplier: 0.7,
     };
 
-    expect(calculateShotSpeed(2, 1, "Perfect", settings)).toBe(16.8);
-    expect(calculateShotSpeed(20, 1, "Perfect", settings)).toBe(20);
-    expect(calculateShotSpeed(20, 1, "Good", settings)).toBe(20);
+    expect(calculateShotSpeed(2, 1, "Perfect", 1, settings)).toBeCloseTo(16.8);
+    expect(calculateShotSpeed(20, 1, "Perfect", 1, settings)).toBe(20);
+    expect(calculateShotSpeed(20, 1, "Good", 1, settings)).toBe(20);
+    expect(calculateShotSpeed(0, 1, "Perfect", 0, settings)).toBeCloseTo(8.4);
   });
 
   it("solves a lower-arc shot that reaches an aimed landing point", () => {

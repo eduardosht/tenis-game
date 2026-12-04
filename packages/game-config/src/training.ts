@@ -9,6 +9,7 @@ export type TrainingConfig = {
   court: {
     singlesWidth: number;
     length: number;
+    serviceLineDistance: number;
     netHeight: number;
     sideRunoff: number;
     baselineRunoff: number;
@@ -28,6 +29,7 @@ export type TrainingConfig = {
     rallySpeedIncrement: number;
     maxSpeedMultiplier: number;
     restitution: number;
+    maxFlightSeconds: number;
     launcher: {
       speed: number;
       minSpeed: number;
@@ -39,16 +41,20 @@ export type TrainingConfig = {
   };
   racket: {
     sensorHalfExtents: { x: number; y: number; z: number };
-    sweetSpotFraction: number;
     swingDurationSeconds: number;
     idealContactSeconds: number;
     perfectWindowSeconds: number;
     goodWindowSeconds: number;
   };
   shot: {
+    maxChargeSeconds: number;
     minimumChargeMultiplier: number;
     maximumChargeMultiplier: number;
     goodHitPowerMultiplier: number;
+    minimumStaminaPowerMultiplier: number;
+    staminaCostPerFullCharge: number;
+    goodAimRetention: number;
+    smashSpeedMultiplier: number;
     aimAssistOffsetMeters: number;
     elevationLimitDegrees: number;
   };
@@ -66,6 +72,7 @@ export const trainingDefaults: TrainingConfig = {
   court: {
     singlesWidth: 8.23,
     length: 23.77,
+    serviceLineDistance: 6.4,
     netHeight: 0.914,
     sideRunoff: 1.2,
     baselineRunoff: 1.5,
@@ -85,27 +92,33 @@ export const trainingDefaults: TrainingConfig = {
     rallySpeedIncrement: 0.8,
     maxSpeedMultiplier: 2,
     restitution: 0.72,
+    maxFlightSeconds: 5,
     launcher: {
       speed: 16,
-      minSpeed: 10,
+      // Keep every slider stop high enough to reach the configured launch target.
+      minSpeed: 12.5,
       maxSpeed: 20,
       intervalSeconds: 2.5,
       spawn: { x: 0, y: 2.5, z: -9.5 },
-      target: { x: 0, y: 0.75, z: 6.7 },
+      target: { x: 0, y: 0.85, z: 8 },
     },
   },
   racket: {
     sensorHalfExtents: { x: 0.36, y: 0.34, z: 0.2 },
-    sweetSpotFraction: 0.46,
     swingDurationSeconds: 0.32,
     idealContactSeconds: 0.16,
     perfectWindowSeconds: 0.07,
     goodWindowSeconds: 0.16,
   },
   shot: {
+    maxChargeSeconds: 0.7,
     minimumChargeMultiplier: 0.85,
     maximumChargeMultiplier: 1.2,
     goodHitPowerMultiplier: 0.82,
+    minimumStaminaPowerMultiplier: 0.72,
+    staminaCostPerFullCharge: 8,
+    goodAimRetention: 0.72,
+    smashSpeedMultiplier: 1.15,
     aimAssistOffsetMeters: 0.65,
     elevationLimitDegrees: 70,
   },

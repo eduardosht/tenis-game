@@ -13,6 +13,7 @@ describe("provisional training configuration", () => {
 
   it("rejects launcher speeds outside the configured range", () => {
     expect(() => withLauncherSpeed(Number.NaN)).toThrow(RangeError);
+    expect(withLauncherSpeed(trainingDefaults.ball.launcher.minSpeed).ball.launcher.speed).toBe(12.5);
     expect(() => withLauncherSpeed(trainingDefaults.ball.launcher.minSpeed - 0.1)).toThrow(
       RangeError,
     );
