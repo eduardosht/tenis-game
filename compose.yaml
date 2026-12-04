@@ -1,0 +1,31 @@
+services:
+  web:
+    build:
+      context: .
+      target: development
+    command: ["pnpm", "--filter", "@tennis-duel/web", "dev", "--", "--host", "0.0.0.0"]
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./apps/web:/workspace/apps/web
+      - web_node_modules:/workspace/apps/web/node_modules
+
+  game-server:
+    build:
+      context: .
+      target: development
+    command: ["pnpm", "--filter", "@tennis-duel/game-server", "dev"]
+    environment:
+      PORT: "2567"
+    ports:
+      - "2567:2567"
+    volumes:
+      - ./apps/game-server:/workspace/apps/game-server
+      - server_node_modules:/workspace/apps/game-server/node_modules
+      - ./packages/game-protocol:/workspace/packages/game-protocol
+      - protocol_node_modules:/workspace/packages/game-protocol/node_modules
+
+volumes:
+  web_node_modules:
+  server_node_modules:
+  protocol_node_modules:

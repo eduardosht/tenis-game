@@ -1,0 +1,3 @@
+# Operação — RECOMMENDED
+
+Hostinger frontend estático e VPS Docker com Node/Colyseus, proxy reverso TLS (Transport Layer Security), WSS e health check. Ambientes local e produção. Pipeline: lint, typecheck, testes, build, aprovação manual, publicação. Segredos fora do repositório. Logs estruturados sem credenciais; Sentry para erros; métricas de salas, memória e tick. Rate limiting por sessão e origem, validação de nomes e mensagens. Encerramento controlado: bloquear novas salas e aguardar partidas antes de reiniciar. Sessões em memória são perdidas em falha de processo. Custos e região não verificados; VPS normalmente paga, orçamento gratuito é preferência, não garantia.

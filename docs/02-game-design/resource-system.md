@@ -1,0 +1,44 @@
+# Resource System
+
+Status: APPROVED — requisitos da entrevista v1.0.
+
+## RES-001
+Stamina consumida por corrida e golpes potentes
+
+**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+
+## RES-002
+Regeneração passiva constante de stamina
+
+**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+
+## RES-003
+Stamina zero permite golpe normal mas impede corrida, salto e mergulho
+
+**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+
+## RES-004
+Barras independentes de stamina e energia especial
+
+**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+
+## RES-005
+Energia inicial zero
+
+**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+
+## RES-006
+Energia ganha por rebatida bem-sucedida
+
+**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+
+## RES-007
+Energia preservada entre pontos
+
+**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+
+## RES-008
+Nenhuma energia por rebatida durante Time Slow
+
+**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+

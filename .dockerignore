@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+dist
+**/dist
+.git
+.turbo
+.pnpm-store
+coverage
+.env
+.env.*
+!.env.example

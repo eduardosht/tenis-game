@@ -1,0 +1,3 @@
+# Sessões — RECOMMENDED
+
+Identificador de convite aleatório imprevisível e credencial de reconexão separada por jogador. Não usar nome como identidade. Estados: WAITING, CONFIGURING, READY, LOADING, IN_PROGRESS, RECONNECTING, FINISHED, CLOSED. Somente anfitrião inicia com ambos prontos. Alteração invalida prontidão. Capturar checkpoint de recursos no início de ponto; ao reconectar, limpar efeitos, restaurar checkpoint e reiniciar ponto sem alterar placar. Prazo real 30 s, expiração de sala inativa 5 min. Revanche reinicia recursos e placar mantendo configuração. Sem persistência após reinício do processo.

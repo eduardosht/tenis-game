@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { isInput, MESSAGE_TYPES, type Input, type PrivateState, type Snapshot } from "./index.js";
+
+describe("documented game protocol contracts", () => {
+  it("accepts the documented input shape and optional fields", () => {
+    const input: Input = {
+      seq: 8,
+      tick: 120,
+      action: "ability",
+      direction: { x: 0.5, z: -1 },
+      aim: { x: 0, z: 1 },
+      slot: 2,
+      sprint: true,
+    };
+
+    expect(isInput(input)).toBe(true);
+  });
+
+  it("rejects malformed values and fields outside the documented payload", () => {
+    expect(isInput({ seq: 1, tick: 1, action: "fly" })).toBe(false);
+    expect(
+      isInput({ seq: 1, tick: 1, action: "move", direction: { x: Infinity, z: 0 } }),
+    ).toBe(false);
+    expect(isInput({ seq: 1, tick: 1, action: "move", slot: 3 })).toBe(false);
+    expect(isInput({ seq: 1, tick: 1, action: "move", playerId: "client-provided" })).toBe(
+      false,
+    );
+  });
+
+  it("exposes the documented message names and state payloads", () => {
+    const snapshot: Snapshot = {
+      tick: 120,
+      phase: "rally",
+      ball: { position: [0, 0, 0], velocity: [0, 0, 0] },
+      players: [{ id: "player-1", position: [0, 0, 0], animation: "idle" }],
+      score: { points: [0, 0], games: [0, 0], sets: [0, 0] },
+      effects: [],
+    };
+    const privateState: PrivateState = {
+      ackSeq: 8,
+      stamina: 100,
+      energy: 0,
+      cooldownMs: [],
+    };
+
+    expect(snapshot.tick).toBe(120);
+    expect(privateState.ackSeq).toBe(8);
+    expect(MESSAGE_TYPES).toContain("privateState");
+  });
+});
