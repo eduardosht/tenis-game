@@ -18,6 +18,13 @@ describe("Rapier physics foundation", () => {
     expect(world.timestep).toBeCloseTo(PHYSICS_STEP_SECONDS, 8);
   });
 
+  it("initializes Rapier before the first physics step", async () => {
+    const world = await createPhysicsWorld({ x: 0, y: 0, z: 0 });
+    worlds.push(world);
+
+    expect(() => world.step()).not.toThrow();
+  });
+
   it("rejects non-finite gravity instead of creating an invalid world", async () => {
     await expect(
       createPhysicsWorld({ x: 0, y: Number.NaN, z: 0 }),
