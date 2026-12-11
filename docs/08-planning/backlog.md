@@ -2,6 +2,19 @@
 
 Itens sem atualização de estado permanecem planejados. Os estados abaixo registram implementação e evidência automatizada; isso não substitui aceite manual nem altera requisitos aprovados.
 
+## Diagnóstico pós-merge e implantação HostGator - 2026-12-11
+
+- [x] Corrigida regressão no merge `8b6b34c`: `packages/game-physics/src/index.ts` retornava `PhysicsWorld`, mas a declaração do tipo tinha sido removida. A declaração agora é derivada do retorno de `loadRapier()`.
+- [x] Verificações locais após a correção: `pnpm build` (6 tarefas), `pnpm typecheck` (10 tarefas) e `pnpm test` (164 testes em 35 arquivos) passaram. O build ainda reporta chunks 3D acima de 500 kB.
+- [x] Confirmado acesso SSH à VPS pelo terminal Bash do VSCode com a identidade Ed25519 já configurada. Inventário: Ubuntu 22.04.5, Nginx e Certbot instalados, portas 80/443/22022 em escuta; `/health` de outro serviço Node usa `127.0.0.1:3000`. Esse serviço e o site `api.fujisys.com.br` não devem ser alterados.
+- [x] Inspecionada a conta de deploy: está no grupo `sudo`, mas a senha é exigida para operações administrativas. Docker 29 existe, porém o usuário não tem acesso ao socket; Node.js e pnpm não estão disponíveis no PATH dessa conta.
+- [x] Confirmado no painel que `wezoa.com.br` está registrado e usa DNS HostGator. O registro A do domínio raiz aponta para `162.240.81.81` e existem registros de e-mail; o domínio raiz não será alterado para evitar impacto nesses serviços.
+- [x] Preparada configuração versionável em `deploy/`: instalador verificado de Node.js 24, serviço systemd, virtual hosts Nginx com proxy WebSocket e script de publicação por releases.
+- [ ] Confirmar no painel e adicionar os registros A `tennis.wezoa.com.br` e `matches.wezoa.com.br` → `143.95.217.57`. Esses subdomínios são a proposta de implantação; após resolver e propagar, emitir TLS para HTTPS/WSS.
+- [ ] Instalar dependências e habilitar o serviço Nginx/systemd na VPS. `sudo` exige senha digitada diretamente no terminal remoto; não compartilhar senha no chat.
+- [ ] Emitir certificados com Certbot e o e-mail do responsável; o responsável deverá aceitar os termos exibidos no terminal.
+- [ ] Publicar o primeiro deploy e validar `/health`, criação/entrada em sala e partida entre dois clientes em redes externas. Build local não comprova conectividade pública.
+
 ## Registro de execução e baixas parciais - 2026-12-10
 
 Este backlog é a lista oficial de tarefas do projeto; não foi encontrado um arquivo `TODO.md` separado. As baixas abaixo se limitam ao escopo comprovado e não encerram requisitos amplos nem substituem aceitação manual.

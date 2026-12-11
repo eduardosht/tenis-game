@@ -1,0 +1,22 @@
+[Unit]
+Description=Tennis Duel authoritative game server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tennis-game-vps-deploy
+Group=tennis-game-vps-deploy
+WorkingDirectory=/home/tennis-game-vps-deploy/tenis-game/apps/game-server
+Environment=NODE_ENV=production
+Environment=PORT=2567
+Environment=PATH=/home/tennis-game-vps-deploy/.local/node/current/bin:/usr/bin:/bin
+ExecStart=/home/tennis-game-vps-deploy/.local/node/current/bin/node /home/tennis-game-vps-deploy/tenis-game/apps/game-server/dist/index.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
