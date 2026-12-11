@@ -84,7 +84,7 @@ function makeSnapshot(room: ColyseusRoom): LobbySnapshot {
       servingPlayer: room.state.servingPlayer,
       serveSide: room.state.serveSide,
     },
-    players: Array.from(room.state.players.values()).map((player) => ({
+    players: Array.from(room.state.players?.values?.() ?? []).map((player) => ({
       id: player.id,
       displayName: player.displayName,
       ready: player.ready,
@@ -158,7 +158,7 @@ export function LobbyScreen({ onExit }: { onExit: () => void }) {
             servingPlayer: state.servingPlayer,
             serveSide: state.serveSide,
           },
-          players: Array.from(state.players.values()).map((player) => ({
+          players: Array.from(state.players?.values?.() ?? []).map((player) => ({
             id: player.id,
             displayName: player.displayName,
             ready: player.ready,
