@@ -9,16 +9,10 @@ if (!Number.isInteger(port) || port < 1 || port > 65_535) {
 }
 
 const httpServer = createServer((request, response) => {
-  if (handleHealthRequest(request, response)) {
-    return;
-  }
-
-  if (response.headersSent || response.writableEnded) {
-    return;
-  }
-
-  response.writeHead(404, { "content-type": "application/json; charset=utf-8" });
-  response.end(JSON.stringify({ error: "not_found" }));
+  // Colyseus registers its async matchmaking router before this listener.
+  // Do not send a fallback response here: it would race the room-creation
+  // handler and return a premature 404 for valid matchmaking requests.
+  handleHealthRequest(request, response);
 });
 
 const gameServer = createGameServer(httpServer);
