@@ -2,18 +2,24 @@ import { describe, expect, it } from "vitest";
 import { isInput, MESSAGE_TYPES, type Input, type PrivateState, type Snapshot } from "./index.js";
 
 describe("documented game protocol contracts", () => {
-  it("accepts the documented input shape and optional fields", () => {
+  it("accepts a sequenced movement state with sprint and current aim", () => {
     const input: Input = {
       seq: 8,
       tick: 120,
-      action: "ability",
+      action: "move",
       direction: { x: 0.5, z: -1 },
       aim: { x: 0, z: 1 },
-      slot: 2,
       sprint: true,
     };
 
     expect(isInput(input)).toBe(true);
+  });
+
+  it("accepts a charged shot with an explicit kind", () => {
+    expect(isInput({ seq: 1, tick: 0, action: "chargeStart", shotType: "regular" })).toBe(true);
+    expect(isInput({ seq: 2, tick: 1, action: "chargeStart", shotType: "smash" })).toBe(true);
+    expect(isInput({ seq: 3, tick: 2, action: "chargeRelease" })).toBe(true);
+    expect(isInput({ seq: 4, tick: 3, action: "chargeCancel" })).toBe(true);
   });
 
   it("rejects malformed values and fields outside the documented payload", () => {
@@ -22,6 +28,13 @@ describe("documented game protocol contracts", () => {
       isInput({ seq: 1, tick: 1, action: "move", direction: { x: Infinity, z: 0 } }),
     ).toBe(false);
     expect(isInput({ seq: 1, tick: 1, action: "move", slot: 3 })).toBe(false);
+    expect(isInput({ seq: 1.5, tick: 1, action: "jump" })).toBe(false);
+    expect(isInput({ seq: 1, tick: -1, action: "jump" })).toBe(false);
+    expect(isInput({ seq: 1, tick: 1, action: "move", direction: { x: 1.01, z: 0 }, sprint: false })).toBe(false);
+    expect(isInput({ seq: 1, tick: 1, action: "move", direction: { x: 0, z: 0 } })).toBe(false);
+    expect(isInput({ seq: 1, tick: 1, action: "chargeStart", shotType: "volley" })).toBe(false);
+    expect(isInput({ seq: 2, tick: 1, action: "chargeCancel", unexpected: true })).toBe(false);
+    expect(isInput({ seq: 1, tick: 1, action: "smash" })).toBe(false);
     expect(isInput({ seq: 1, tick: 1, action: "move", playerId: "client-provided" })).toBe(
       false,
     );

@@ -71,6 +71,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
 .training-title strong { font-size: 0.88rem; }
 .training-title span:last-child { color: #76847a; font-size: 0.72rem; }
 .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #79a65e; box-shadow: 0 0 0 4px #e6eedb; }
+.status-dot.is-error { background: #b85f4c; box-shadow: 0 0 0 4px #f3e1dc; }
 
 .training-score {
   position: absolute;
@@ -93,6 +94,35 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
 .training-score div:last-child { border: 0; }
 .training-score small { color: #78847b; font-size: 0.57rem; font-weight: 780; letter-spacing: 0.06em; }
 .training-score strong { color: #1f4e3b; font-size: 1.13rem; font-variant-numeric: tabular-nums; }
+
+.charge-meter {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  transform: translate(27px, -50%);
+  filter:
+    drop-shadow(0 0 3px rgba(170, 245, 255, var(--charge-glow-opacity, 0.7)))
+    drop-shadow(0 0 7px rgba(0, 190, 255, var(--charge-glow-opacity, 0.7)))
+    drop-shadow(0 0 12px rgba(255, 0, 61, var(--charge-glow-opacity, 0.7)));
+}
+.charge-meter[hidden] { display: none; }
+.charge-meter__ring {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background:
+    conic-gradient(from -90deg, rgba(246, 251, 255, 0.58) 0deg 360deg),
+    conic-gradient(
+      from -90deg,
+      #00c8ff 0deg,
+      #ff003b var(--charge-degrees, 0deg),
+      transparent var(--charge-degrees, 0deg) 360deg
+    );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.25px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.25px));
+}
 
 .training-panel {
   position: absolute;
@@ -202,6 +232,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
   .training-score { top: 73px; min-width: min(350px, calc(100vw - 24px)); padding: 9px 7px; }
   .training-score small { font-size: 0.52rem; }
   .training-score strong { font-size: 1rem; }
+  .charge-meter__ring { width: 28px; height: 28px; }
   .training-panel { top: 142px; right: 10px; width: min(290px, calc(100vw - 20px)); transform: none; }
   .training-panel.is-closed { transform: translateX(14px); }
   .panel-heading { margin-bottom: 14px; }

@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { trainingDefaults } from "@tennis-duel/game-config";
+import { MatchMovementSession } from "./match-movement-session.js";
+
+const participants = [
+  { sessionId: "host", id: "player1" as const },
+  { sessionId: "guest", id: "player2" as const },
+];
+
+describe("MatchMovementSession", () => {
+  it("applies accepted movement on server ticks and mirrors the second player", () => {
+    const session = new MatchMovementSession(participants);
+    const initial = session.getSnapshot();
+    const hostStart = initial.find((player) => player.id === "player1")!.position;
+    const guestStart = initial.find((player) => player.id === "player2")!.position;
+
+    expect(guestStart.z).toBe(-hostStart.z);
+    expect(session.acceptInput("host", {
+      seq: 1,
+      tick: 0,
+      action: "move",
+      direction: { x: 1, z: 0 },
+      sprint: false,
+    }, 0)).toEqual({ accepted: true, ackSeq: 1 });
+    expect(session.acceptInput("guest", {
+      seq: 1,
+      tick: 0,
+      action: "move",
+      direction: { x: 0, z: -1 },
+      sprint: false,
+    }, 0).accepted).toBe(true);
+
+    const moved = session.step(0);
+    const hostAfter = moved.find((player) => player.id === "player1")!;
+    const guestAfter = moved.find((player) => player.id === "player2")!;
+
+    expect(hostAfter.position.x).toBeGreaterThan(hostStart.x);
+    expect(guestAfter.position.z).toBeGreaterThan(guestStart.z);
+    expect(hostAfter.ackSeq).toBe(1);
+    expect(session.getSnapshot().find((player) => player.id === "player2")?.stamina)
+      .toBe(trainingDefaults.player.staminaMax);
+  });
+
+  it("does not consume sequence numbers for unsupported gameplay actions", () => {
+    const session = new MatchMovementSession(participants);
+
+    expect(session.acceptInput("host", {
+      seq: 1,
+      tick: 0,
+      action: "jump",
+    }, 0)).toEqual({ accepted: false, reason: "unsupported_action" });
+    expect(session.acceptInput("host", {
+      seq: 1,
+      tick: 0,
+      action: "move",
+      direction: { x: 0, z: 0 },
+      sprint: false,
+    }, 1)).toEqual({ accepted: true, ackSeq: 1 });
+  });
+
+  it("rejects out-of-court aim without consuming the input sequence", () => {
+    const session = new MatchMovementSession(participants);
+
+    expect(session.acceptSequencedInput("host", {
+      seq: 1,
+      tick: 0,
+      action: "move",
+      direction: { x: 0, z: 0 },
+      sprint: false,
+      aim: { x: 0, z: 100_000 },
+    }, 0)).toEqual({ accepted: false, reason: "invalid_input" });
+    expect(session.acceptInput("host", {
+      seq: 1,
+      tick: 0,
+      action: "move",
+      direction: { x: 0, z: 0 },
+      sprint: false,
+      aim: { x: 0, z: -2 },
+    }, 1)).toEqual({ accepted: true, ackSeq: 1 });
+  });
+
+  it("rejects input from sessions that do not own a player", () => {
+    const session = new MatchMovementSession(participants);
+
+    expect(session.acceptInput("outsider", {
+      seq: 1,
+      tick: 0,
+      action: "move",
+      direction: { x: 0, z: 0 },
+      sprint: false,
+    }, 0)).toEqual({ accepted: false, reason: "unknown_player" });
+  });
+
+  it("coalesces rapid movement updates without losing a stop command", () => {
+    const session = new MatchMovementSession(participants);
+
+    for (let seq = 1; seq <= 30; seq += 1) {
+      expect(session.acceptInput("host", {
+        seq,
+        tick: 0,
+        action: "move",
+        direction: { x: 1, z: 0 },
+        sprint: false,
+      }, 0).accepted).toBe(true);
+      session.step(0);
+    }
+
+    const beforeStop = session.getSnapshot().find((player) => player.id === "player1")!.position;
+    expect(session.acceptInput("host", {
+      seq: 31,
+      tick: 0,
+      action: "move",
+      direction: { x: -1, z: 0 },
+      sprint: false,
+    }, 0).accepted).toBe(true);
+    expect(session.acceptInput("host", {
+      seq: 32,
+      tick: 0,
+      action: "move",
+      direction: { x: 0, z: 0 },
+      sprint: false,
+    }, 0).accepted).toBe(true);
+    session.step(0);
+
+    const afterDeferredStop = session.getSnapshot().find((player) => player.id === "player1")!.position;
+    expect(afterDeferredStop.x).toBeGreaterThan(beforeStop.x);
+
+    session.step(34);
+    const afterAppliedStop = session.getSnapshot().find((player) => player.id === "player1")!.position;
+    expect(afterAppliedStop).toEqual(afterDeferredStop);
+    expect(session.getSnapshot().find((player) => player.id === "player1")?.ackSeq).toBe(32);
+  });
+});

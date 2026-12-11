@@ -10,6 +10,15 @@ export default defineConfig({
       "@tennis-duel/game-core": fileURLToPath(
         new URL("./packages/game-core/src/training.ts", import.meta.url),
       ),
+      "@tennis-duel/game-protocol/input-session-guard": fileURLToPath(
+        new URL("./packages/game-protocol/src/input-session-guard.ts", import.meta.url),
+      ),
+      "@tennis-duel/game-protocol": fileURLToPath(
+        new URL("./packages/game-protocol/src/index.ts", import.meta.url),
+      ),
+      "@tennis-duel/game-physics/match-world": fileURLToPath(
+        new URL("./packages/game-physics/src/match-world.ts", import.meta.url),
+      ),
     },
   },
   test: {

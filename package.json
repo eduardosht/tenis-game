@@ -7,9 +7,12 @@
     "dev": "turbo run dev",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test --project=chromium",
+    "test:e2e:matrix": "playwright test",
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "turbo": "^2.11.13",
     "typescript": "^6.0.2",
     "vitest": "^5.1.0"

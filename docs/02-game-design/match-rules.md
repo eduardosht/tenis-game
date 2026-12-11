@@ -2,6 +2,21 @@
 
 Status: APPROVED — requisitos da entrevista v1.0.
 
+## Implementação do motor de pontuação
+
+O Game Core fornece uma máquina de estados pura em `packages/game-core/src/match.ts`, exportada pelo pacote compartilhado. Ela recebe o vencedor de cada ponto e atualiza placar, game, set, partida, sacador, troca de lados e intervalo seguinte. O módulo não depende de interface, física ou transporte de rede.
+
+- Pontos seguem 0, 15, 30 e 40; em deuce, é necessária diferença de dois pontos.
+- Os formatos aceitos são melhor de 1, 3 ou 5 sets e sets de 1, 3 ou 6 games. Set de 1 game termina no primeiro game vencido; os demais exigem dois games de vantagem, sem tie-break.
+- O criador saca primeiro. O saque alterna a cada game e os lados trocam após cada quantidade ímpar de games concluídos no set.
+- Os intervalos são 2 segundos entre pontos, 5 entre games e 10 entre sets. O resultado da partida não inicia intervalo.
+
+Esta entrega implementa e testa o núcleo compartilhado. A interface da partida e a integração ao servidor Colyseus permanecem pendentes.
+
+## Estado atual da integração online - 2026-12-10
+
+O núcleo compartilhado é implementado e testado. Na sala Colyseus, a bola já tem uma primeira integração autoritativa: o servidor identifica falha de saque por rede/fora do lado adversário e permite uma segunda tentativa; a segunda falha concede o ponto ao recebedor. O servidor seleciona e valida a caixa diagonal de saque, alternando deuce/ad após cada ponto; as medidas seguem os limites provisórios da quadra do jogo. A integração online ainda não foi validada ao vivo com dois clientes.
+
 ## RUL-001
 Pontuação 0, 15, 30, 40, game e set
 

@@ -2,6 +2,9 @@
 
 | ID | Requisito aprovado | Fonte consolidada | História |
 |---|---|---|---|
+| SHT-012 | Medidor de força legível com brilho progressivo | [shot-system](../02-game-design/shot-system.md) | US-SHT-012 |
+| SHT-013 | Golpe sem força para cruzar a rede colide e cai | [shot-system](../02-game-design/shot-system.md) | US-SHT-013 |
+| PHY-006 | Bola abaixo da altura da rede colide e cai | [ball-physics](../02-game-design/ball-physics.md) | US-PHY-006 |
 | PRD-001 | Arcade competitivo fácil de aprender e difícil de dominar | [product-vision](../01-product/product-vision.md) | US-PRD-001 |
 | PRD-002 | Rally progressivamente mais rápido | [product-vision](../01-product/product-vision.md) | US-PRD-002 |
 | PRD-003 | Física arcade e regras tradicionais | [product-vision](../01-product/product-vision.md) | US-PRD-003 |
@@ -61,6 +64,7 @@
 | SHT-008 | Mira assistida mantém bola dentro em golpe bem executado | [shot-system](../02-game-design/shot-system.md) | US-SHT-008 |
 | SHT-009 | Smash com clique direito pressionado no timing correto | [shot-system](../02-game-design/shot-system.md) | US-SHT-009 |
 | SHT-010 | Contato físico e validação de timing | [shot-system](../02-game-design/shot-system.md) | US-SHT-010 |
+| SHT-011 | Carga maior aumenta a profundidade do golpe no lado adversário | [shot-system](../02-game-design/shot-system.md) | US-SHT-011 |
 | PHY-001 | Aceleração por rebatida definida em testes | [ball-physics](../02-game-design/ball-physics.md) | US-PHY-001 |
 | PHY-002 | Limite absoluto de 200% da velocidade inicial inclusive poderes | [ball-physics](../02-game-design/ball-physics.md) | US-PHY-002 |
 | PHY-003 | Time Slow restaura velocidade anterior | [ball-physics](../02-game-design/ball-physics.md) | US-PHY-003 |

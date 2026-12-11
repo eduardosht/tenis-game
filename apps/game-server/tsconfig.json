@@ -5,6 +5,13 @@
     "moduleResolution": "NodeNext",
     "noEmit": false,
     "types": ["node"],
+    "paths": {
+      "@tennis-duel/game-config": ["../../packages/game-config/dist/training.d.ts"],
+      "@tennis-duel/game-core": ["../../packages/game-core/dist/training.d.ts"],
+      "@tennis-duel/game-physics/match-world": ["../../packages/game-physics/dist/match-world.d.ts"],
+      "@tennis-duel/game-protocol": ["../../packages/game-protocol/dist/index.d.ts"],
+      "@tennis-duel/game-protocol/input-session-guard": ["../../packages/game-protocol/dist/input-session-guard.d.ts"]
+    },
     "rootDir": "src",
     "outDir": "dist"
   },

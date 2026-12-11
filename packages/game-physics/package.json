@@ -12,6 +12,10 @@
     "./training-world": {
       "types": "./dist/training-world.d.ts",
       "import": "./dist/training-world.js"
+    },
+    "./match-world": {
+      "types": "./dist/match-world.d.ts",
+      "import": "./dist/match-world.js"
     }
   },
   "scripts": {
@@ -19,6 +23,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@dimforge/rapier3d": "0.21.0"
+    "@dimforge/rapier3d-compat": "0.21.0"
   }
 }

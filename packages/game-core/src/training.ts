@@ -1,6 +1,8 @@
 export type Vector2 = Readonly<{ x: number; z: number }>;
 export type Vector3 = Readonly<{ x: number; y: number; z: number }>;
 
+export * from "./match.js";
+
 export type MovementInput = Readonly<{
   x: number;
   z: number;
@@ -29,7 +31,59 @@ export type MovementResult = Readonly<{
   sprinting: boolean;
 }>;
 
+export type PlayerActionState = Readonly<{
+  phase: "grounded" | "diving" | "recovering";
+  elapsedSeconds: number;
+  diveDirection: Vector2;
+}>;
+
+export type PlayerActionSettings = PlayerMovementSettings & Readonly<{
+  jumpStaminaCost: number;
+  diveStaminaCost: number;
+  diveDistanceMeters: number;
+  diveDurationSeconds: number;
+  diveRecoverySeconds: number;
+}>;
+
+export type PlayerActionResult = Readonly<{
+  position: Vector2;
+  stamina: number;
+  action: PlayerActionState;
+  jumpStarted: boolean;
+  diveStarted: boolean;
+}>;
+
 export type HitQuality = "Perfect" | "Good" | "Miss";
+
+export type AssistedShotSettings = Readonly<{
+  halfWidth: number;
+  halfLength: number;
+  netClearance: number;
+  netHeight: number;
+  ballRadius: number;
+  landingMarginMeters: number;
+  elevationLimitDegrees: number;
+  netSafetyMarginMeters: number;
+  searchSteps: number;
+}>;
+
+export type AssistedShot = Readonly<{
+  target: Vector2;
+  velocity: Vector3;
+}>;
+
+export type ServiceBoxBounds = Readonly<{
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}>;
+
+export type LandingPrediction = Readonly<{
+  x: number;
+  z: number;
+  timeSeconds: number;
+}>;
 
 export type HitTimingSettings = Readonly<{
   idealContactSeconds: number;
@@ -108,6 +162,119 @@ export function movePlayer(
   return { position: nextPosition, stamina: nextStamina, sprinting: canSprint };
 }
 
+/** Applies local movement, stamina costs, and the dive/recovery lockout. Jump height stays in Rapier. */
+export function stepPlayerActions(
+  position: Vector2,
+  action: PlayerActionState,
+  input: Readonly<{
+    movement: MovementInput;
+    jumpPressed: boolean;
+    divePressed: boolean;
+    grounded: boolean;
+  }>,
+  deltaSeconds: number,
+  stamina: number,
+  infiniteStamina: boolean,
+  settings: PlayerActionSettings,
+  bounds: CourtMovementBounds,
+): PlayerActionResult {
+  const safePosition = clampToOwnSide(position, bounds);
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
+    return {
+      position: safePosition,
+      stamina,
+      action,
+      jumpStarted: false,
+      diveStarted: false,
+    };
+  }
+
+  if (action.phase === "diving") {
+    const remainingSeconds = Math.max(0, settings.diveDurationSeconds - action.elapsedSeconds);
+    const stepSeconds = Math.min(deltaSeconds, remainingSeconds);
+    const positionAfterDive = clampToOwnSide(
+      {
+        x:
+          safePosition.x +
+          action.diveDirection.x * settings.diveDistanceMeters *
+            (stepSeconds / settings.diveDurationSeconds),
+        z:
+          safePosition.z +
+          action.diveDirection.z * settings.diveDistanceMeters *
+            (stepSeconds / settings.diveDurationSeconds),
+      },
+      bounds,
+    );
+    const elapsedSeconds = action.elapsedSeconds + deltaSeconds;
+    return {
+      position: positionAfterDive,
+      stamina: infiniteStamina ? settings.staminaMax : stamina,
+      action:
+        elapsedSeconds >= settings.diveDurationSeconds
+          ? { ...action, phase: "recovering", elapsedSeconds: 0 }
+          : { ...action, elapsedSeconds },
+      jumpStarted: false,
+      diveStarted: false,
+    };
+  }
+
+  if (action.phase === "recovering") {
+    const elapsedSeconds = action.elapsedSeconds + deltaSeconds;
+    const recovery = movePlayer(
+      safePosition,
+      { x: 0, z: 0, sprint: false },
+      deltaSeconds,
+      stamina,
+      infiniteStamina,
+      settings,
+      bounds,
+    );
+    return {
+      position: safePosition,
+      stamina: recovery.stamina,
+      action:
+        elapsedSeconds >= settings.diveRecoverySeconds
+          ? { phase: "grounded", elapsedSeconds: 0, diveDirection: { x: 0, z: -1 } }
+          : { ...action, elapsedSeconds },
+      jumpStarted: false,
+      diveStarted: false,
+    };
+  }
+
+  const hasDiveStamina = infiniteStamina || stamina >= settings.diveStaminaCost;
+  if (input.divePressed && input.grounded && hasDiveStamina) {
+    const direction = normalizeMovement(input.movement);
+    const diveDirection =
+      direction.x === 0 && direction.z === 0 ? { x: 0, z: -1 } : direction;
+    return {
+      position: safePosition,
+      stamina: infiniteStamina ? settings.staminaMax : stamina - settings.diveStaminaCost,
+      action: { phase: "diving", elapsedSeconds: 0, diveDirection },
+      jumpStarted: false,
+      diveStarted: true,
+    };
+  }
+
+  const hasJumpStamina = infiniteStamina || stamina >= settings.jumpStaminaCost;
+  const jumpStarted = input.jumpPressed && input.grounded && hasJumpStamina;
+  const movement = movePlayer(
+    safePosition,
+    input.movement,
+    deltaSeconds,
+    jumpStarted && !infiniteStamina ? stamina - settings.jumpStaminaCost : stamina,
+    infiniteStamina,
+    settings,
+    bounds,
+  );
+  return {
+    position: movement.position,
+    stamina: movement.stamina,
+    action,
+    jumpStarted,
+    diveStarted: false,
+  };
+}
+
 export function clampAimToOpponentHalf(
   target: Vector2,
   bounds: CourtMovementBounds,
@@ -173,6 +340,103 @@ export function calculateShotSpeed(
   return Math.min(rallySpeed * chargeMultiplier * qualityMultiplier * staminaMultiplier, cap);
 }
 
+/** Moves a requested landing point farther from the net as the player charges the shot. */
+export function applyChargeToAim(
+  requestedAim: Vector2,
+  chargeRatio: number,
+  netClearance: number,
+  minimumDistanceMultiplier: number,
+  maximumDistanceMultiplier: number,
+): Vector2 {
+  const charge = clamp(Number.isFinite(chargeRatio) ? chargeRatio : 0, 0, 1);
+  const minimum = Number.isFinite(minimumDistanceMultiplier)
+    ? Math.max(0, minimumDistanceMultiplier)
+    : 1;
+  const maximum = Number.isFinite(maximumDistanceMultiplier)
+    ? Math.max(minimum, maximumDistanceMultiplier)
+    : minimum;
+  const distanceMultiplier = minimum + (maximum - minimum) * charge;
+  const distanceFromNet = Math.max(0, -requestedAim.z - netClearance);
+
+  return {
+    x: requestedAim.x,
+    z: -(netClearance + distanceFromNet * distanceMultiplier),
+  };
+}
+
+/** Returns a trajectory that reaches the physical net below its top when a shot cannot clear it. */
+export function findNetImpactVelocity(
+  start: Vector3,
+  targetX: number,
+  speed: number,
+  gravityY: number,
+  netHeight: number,
+  ballRadius: number,
+): Vector3 | null {
+  if (
+    !Number.isFinite(targetX) ||
+    !Number.isFinite(netHeight) ||
+    !Number.isFinite(ballRadius) ||
+    netHeight <= ballRadius * 2
+  ) {
+    return null;
+  }
+
+  const bottom = ballRadius + 0.12;
+  const top = netHeight - ballRadius - 0.08;
+  const heightSteps = 32;
+  for (let index = 0; index <= heightSteps; index += 1) {
+    const y = bottom + ((top - bottom) * index) / heightSteps;
+    const velocity = calculateBallisticVelocity(
+      start,
+      { x: targetX, y, z: 0 },
+      speed,
+      gravityY,
+    );
+    if (velocity && velocity.z < 0) return velocity;
+  }
+
+  return null;
+}
+
+export function calculateShotStaminaCost(
+  chargeRatio: number,
+  isSmash: boolean,
+  settings: Readonly<{
+    staminaMax: number;
+    staminaCostPerFullCharge: number;
+    smashStaminaCostRatio: number;
+  }>,
+): number {
+  const charge = clamp(Number.isFinite(chargeRatio) ? chargeRatio : 0, 0, 1);
+  if (isSmash) {
+    const maxStamina = Number.isFinite(settings.staminaMax) ? Math.max(0, settings.staminaMax) : 0;
+    const smashCostRatio = Number.isFinite(settings.smashStaminaCostRatio)
+      ? clamp(settings.smashStaminaCostRatio, 0, 1)
+      : 0;
+    return maxStamina * smashCostRatio;
+  }
+
+  const regularCost = Number.isFinite(settings.staminaCostPerFullCharge)
+    ? Math.max(0, settings.staminaCostPerFullCharge)
+    : 0;
+  return regularCost * charge;
+}
+
+/** Maps a right-button smash charge to a strong, capped provisional multiplier. */
+export function calculateSmashPowerMultiplier(
+  chargeRatio: number,
+  minimumMultiplier: number,
+  maximumMultiplier: number,
+): number {
+  const maximum = Number.isFinite(maximumMultiplier) ? Math.max(1, maximumMultiplier) : 1;
+  const minimum = Number.isFinite(minimumMultiplier)
+    ? clamp(minimumMultiplier, 1, maximum)
+    : 1;
+  const charge = Math.sqrt(clamp(Number.isFinite(chargeRatio) ? chargeRatio : 0, 0, 1));
+  return minimum + (maximum - minimum) * charge;
+}
+
 /** Returns a launch velocity that reaches target in the lower ballistic arc, or null if unreachable. */
 export function calculateBallisticVelocity(
   start: Vector3,
@@ -226,8 +490,201 @@ export function calculateBallisticVelocity(
   };
 }
 
+/**
+ * Finds the nearest assisted landing point that clears the net and stays in the opponent's court.
+ * This is an aiming helper; Rapier remains responsible for integrating the live ball.
+ */
+export function findAssistedOpponentShot(
+  start: Vector3,
+  requestedAim: Vector2,
+  speed: number,
+  gravityY: number,
+  retention: number,
+  settings: AssistedShotSettings,
+): AssistedShot | null {
+  const courtBounds: CourtMovementBounds = {
+    halfWidth: settings.halfWidth,
+    halfLength: settings.halfLength,
+    sideRunoff: 0,
+    baselineRunoff: 0,
+    netClearance: settings.netClearance,
+  };
+  const requested = clampAimToOpponentHalf(
+    requestedAim,
+    courtBounds,
+    settings.landingMarginMeters,
+  );
+  const safeCenter = {
+    x: 0,
+    z: -(settings.netClearance + settings.halfLength) / 2,
+  };
+  const assistedAim = applyAimRetention(requested, safeCenter, retention);
+  const deepOpponentAim = {
+    x: assistedAim.x,
+    z: -settings.halfLength + settings.landingMarginMeters,
+  };
+  const aimPaths = [
+    { start: assistedAim, end: safeCenter },
+    { start: deepOpponentAim, end: safeCenter },
+  ];
+
+  for (const path of aimPaths) {
+    for (let index = 0; index <= settings.searchSteps; index += 1) {
+      const amount = settings.searchSteps === 0 ? 1 : index / settings.searchSteps;
+      const target = {
+        x: path.start.x + (path.end.x - path.start.x) * amount,
+        z: path.start.z + (path.end.z - path.start.z) * amount,
+      };
+      if (target.z >= -settings.netClearance) continue;
+
+      const velocity = calculateBallisticVelocity(
+        start,
+        { x: target.x, y: settings.ballRadius, z: target.z },
+        speed,
+        gravityY,
+      );
+      if (!velocity || velocity.z >= 0) continue;
+
+      const horizontalSpeed = Math.hypot(velocity.x, velocity.z);
+      const elevationDegrees = Math.abs(
+        Math.asin(Math.max(-1, Math.min(1, velocity.y / speed))) * (180 / Math.PI),
+      );
+      if (horizontalSpeed <= Number.EPSILON || elevationDegrees > settings.elevationLimitDegrees) {
+        continue;
+      }
+
+      const netCrossingSeconds = -start.z / velocity.z;
+      if (netCrossingSeconds <= 0) continue;
+      const heightAtNet =
+        start.y +
+        velocity.y * netCrossingSeconds +
+        0.5 * gravityY * netCrossingSeconds ** 2;
+      const safeNetHeight =
+        settings.netHeight + settings.ballRadius + settings.netSafetyMarginMeters;
+      if (heightAtNet < safeNetHeight) continue;
+
+      return { target, velocity };
+    }
+  }
+
+  return null;
+}
+
+/** Finds a server-generated serve trajectory that lands inside one specific diagonal service box. */
+export function findAssistedServiceShot(
+  start: Vector3,
+  requestedAim: Vector2,
+  speed: number,
+  gravityY: number,
+  netHeight: number,
+  ballRadius: number,
+  elevationLimitDegrees: number,
+  netSafetyMarginMeters: number,
+  box: ServiceBoxBounds,
+  searchSteps = 8,
+): AssistedShot | null {
+  if (
+    !isFiniteVector3(start) || !isFiniteVector2(requestedAim) ||
+    !Number.isFinite(speed) || speed <= 0 || !Number.isFinite(gravityY) ||
+    !Number.isFinite(netHeight) || !Number.isFinite(ballRadius) ||
+    !Number.isFinite(elevationLimitDegrees) || !Number.isFinite(netSafetyMarginMeters) ||
+    !Number.isSafeInteger(searchSteps) || searchSteps < 1 ||
+    ![box.minX, box.maxX, box.minZ, box.maxZ].every(Number.isFinite) ||
+    box.minX > box.maxX || box.minZ > box.maxZ
+  ) return null;
+
+  const requested = {
+    x: clamp(requestedAim.x, box.minX, box.maxX),
+    z: clamp(requestedAim.z, box.minZ, box.maxZ),
+  };
+  const candidates: Vector2[] = [];
+  for (let xIndex = 0; xIndex <= searchSteps; xIndex += 1) {
+    const x = box.minX + (box.maxX - box.minX) * (xIndex / searchSteps);
+    for (let zIndex = 0; zIndex <= searchSteps; zIndex += 1) {
+      const z = box.minZ + (box.maxZ - box.minZ) * (zIndex / searchSteps);
+      candidates.push({ x, z });
+    }
+  }
+  candidates.sort((left, right) =>
+    distanceSquared(left, requested) - distanceSquared(right, requested),
+  );
+
+  for (const target of candidates) {
+    const velocity = calculateBallisticVelocity(
+      start,
+      { x: target.x, y: ballRadius, z: target.z },
+      speed,
+      gravityY,
+    );
+    if (!velocity || velocity.z >= 0) continue;
+    const horizontalSpeed = Math.hypot(velocity.x, velocity.z);
+    const elevationDegrees = Math.abs(
+      Math.asin(Math.max(-1, Math.min(1, velocity.y / speed))) * (180 / Math.PI),
+    );
+    if (horizontalSpeed <= Number.EPSILON || elevationDegrees > elevationLimitDegrees) continue;
+
+    const crossingSeconds = -start.z / velocity.z;
+    if (crossingSeconds <= 0) continue;
+    const heightAtNet = start.y + velocity.y * crossingSeconds + 0.5 * gravityY * crossingSeconds ** 2;
+    if (heightAtNet < netHeight + ballRadius + netSafetyMarginMeters) continue;
+    return { target, velocity };
+  }
+  return null;
+}
+
+/** Predicts the next ground contact for a freely flying ball without changing its physics state. */
+export function predictBallLanding(
+  position: Vector3,
+  velocity: Vector3,
+  gravityY: number,
+  groundY = 0,
+): LandingPrediction | null {
+  if (
+    !isFiniteVector3(position) ||
+    !isFiniteVector3(velocity) ||
+    !Number.isFinite(gravityY) ||
+    !Number.isFinite(groundY) ||
+    position.y < groundY
+  ) {
+    return null;
+  }
+
+  const height = position.y - groundY;
+  let timeSeconds: number;
+  if (Math.abs(gravityY) < Number.EPSILON) {
+    if (velocity.y >= 0) return null;
+    timeSeconds = -height / velocity.y;
+  } else {
+    const discriminant = velocity.y ** 2 - 2 * gravityY * height;
+    if (discriminant < 0) return null;
+    const root = Math.sqrt(discriminant);
+    const candidates = [(-velocity.y - root) / gravityY, (-velocity.y + root) / gravityY];
+    const descending = candidates
+      .filter((time) => time >= 0 && velocity.y + gravityY * time <= 0)
+      .sort((a, b) => a - b);
+    const firstDescending = descending[0];
+    if (firstDescending === undefined) return null;
+    timeSeconds = firstDescending;
+  }
+
+  if (!Number.isFinite(timeSeconds) || timeSeconds < 0) return null;
+  return {
+    x: position.x + velocity.x * timeSeconds,
+    z: position.z + velocity.z * timeSeconds,
+    timeSeconds,
+  };
+}
+
 function isFiniteVector3(value: Vector3): boolean {
   return Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z);
+}
+
+function isFiniteVector2(value: Vector2): boolean {
+  return Number.isFinite(value.x) && Number.isFinite(value.z);
+}
+
+function distanceSquared(left: Vector2, right: Vector2): number {
+  return (left.x - right.x) ** 2 + (left.z - right.z) ** 2;
 }
 
 function clamp(value: number, min: number, max: number): number {

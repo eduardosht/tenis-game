@@ -1,6 +1,49 @@
 # Backlog rastreável
 
-Status de todos os itens: planejado. Critérios abaixo são propostas de verificação dos requisitos aprovados.
+Itens sem atualização de estado permanecem planejados. Os estados abaixo registram implementação e evidência automatizada; isso não substitui aceite manual nem altera requisitos aprovados.
+
+## Registro de execução e baixas parciais - 2026-12-10
+
+Este backlog é a lista oficial de tarefas do projeto; não foi encontrado um arquivo `TODO.md` separado. As baixas abaixo se limitam ao escopo comprovado e não encerram requisitos amplos nem substituem aceitação manual.
+
+**Próxima fatia recomendada:** concluir e endurecer a partida autoritativa online. Movimento, lançamentos, bola Rapier e pontuação já têm uma primeira integração; falta testar o ciclo de dois clientes e fechar as regras de contato/retorno.
+
+### Concluído nesta etapa
+
+- [x] Protótipo local de treino validado inicialmente pelo usuário; base de movimento, golpe, física e feedback visual implementada. Refinamento de balanceamento/arte permanece aberto na fase 3.
+- [x] Motor compartilhado de pontuação integrado à sala online para eventos terminais da bola e intervalos; ainda faltam validar fluxo completo de saque, troca de lados e partida ao vivo com dois clientes.
+- [x] Primeira fatia de lobby privado implementada no servidor e cliente web: criar/entrar, convite, configuração, prontidão bilateral e início pelo anfitrião.
+- [x] Smoke de integração do lobby com dois clientes passou para criar, entrar, ficar pronto e iniciar. O teste não comprova conexão entre dispositivos pela internet.
+- [x] Verificações automatizadas registradas em 2026-12-09: `pnpm test` (90 testes em 17 arquivos), `pnpm typecheck` (9 tarefas) e `pnpm build` (6 tarefas). O bundle principal ainda gera alerta acima de 500 kB.
+- [x] E2E (teste ponta a ponta) da tela inicial passou; correção do fallback HTTP foi implementada após o fluxo de dois navegadores revelar conflito. Repetição do fluxo de dois navegadores permanece pendente, sem aceite.
+- [x] Baseline de semântica cliente-servidor para gameplay aprovado e registrado como `DEC-MP-001`; compensação de contato continua TBD. Janela de tick e rate limits foram definidos e ligados à sala.
+- [x] Baseline da proposta de protocolo aprovado pelo usuário em 2026-12-10 e registrado como `DEC-MP-001`; compensação de contato e negociação de versão continuam TBD. Rate limits estão definidos e implementados.
+- [x] Validação do contrato implementada: `seq`/`tick` como inteiros seguros, direção limitada, campos por ação e tipo de golpe na carga. A janela temporal do tick está aplicada; a compatibilidade dos quadros WebSocket de 4 KiB com handshake/patch Colyseus ainda precisa de validação.
+- [x] `InputSessionGuard` implementado no pacote de protocolo para rejeitar sequência/tick antigos, entradas futuras fora da janela e excesso de eventos; a sessão coalesce estados contínuos e aplica o mais recente a no máximo 30 amostras/s. Testes cobrem sequência, janela, rate limit, coalescência e comando de parada.
+- [x] Prova isolada Rapier no Node 24: factory do mundo de treino criou o mundo, executou um passo a `1/120 s` e liberou recursos. Isso valida compatibilidade básica do mundo de treino; não valida custo por sala ou desempenho de partida.
+- [x] Movimento autoritativo conectado à sala e ao cliente web: WASD/setas e Shift enviam `move` a 30 Hz; o cliente interpola posições públicas e mostra stamina/ack privados. Typecheck do frontend, build de produção e 14 testes focados passaram.
+- [x] Carregamento sob demanda aplicado à tela de treino, ao lobby e à quadra online: o chunk inicial ficou em 230,34 kB (72,80 kB gzip); chunks 3D só são requisitados ao abrir essas telas. Os chunks de R3F (917,29 kB) e do treino (4.389,29 kB) ainda excedem 500 kB e seguem como otimização pendente.
+- [x] Simulação online inicial implementada: a sala cria um mundo Rapier ao iniciar; carga e liberação são medidas no relógio do servidor; mira, saque, alcance de contato, velocidade, stamina, rede, primeiro quique e fim do ponto são processados no servidor. A tela recebe bola/placar; foram adicionados testes de trajetórias e atribuição de ponto.
+- [x] Saque online: rede ou primeiro contato fora da caixa diagonal selecionada gera falta; a primeira falta permite novo saque e a segunda concede o ponto ao recebedor. O servidor alterna a caixa deuce/ad a cada ponto e publica sacador/lado de serviço para o cliente; validação em rede com dois clientes ainda pendente.
+- [x] Janela de timing no servidor: após a liberação, o swing aguarda o contato, classifica Perfect/Good/Miss usando o relógio do servidor, reduz potência e retenção de mira em Good, e exibe o resultado ao jogador. Miss não rebate; contato ainda usa AABB provisória.
+- [x] Proteções básicas de input online: janela `tick` de 120 ticks passados/6 futuros, limite de mensagens de movimento de 60/s (burst 60), eventos pontuais de 8/s (burst 10), input decodificado até 1.024 caracteres JSON e frame WebSocket bruto até 4 KiB; avisos de erro são limitados por jogador.
+- [x] Build do servidor integrado ao monorepo: `apps/game-server/tsconfig.json` resolve declarações geradas dos pacotes internos; `pnpm build` compila as seis tarefas via Turbo e `pnpm typecheck` passa com as dependências construídas primeiro. Os imports emitidos seguem apontando para os pacotes workspace para execução em ambiente instalado.
+- [x] Predição/reconciliação do movimento local: cliente usa o mesmo motor/configuração de movimento, stamina e limites, e mostra stamina prevista imediatamente e a reconcilia com a confirmação do servidor; ao receber posição, stamina e `ackSeq` privados do servidor, descarta comandos confirmados e reaplica os ainda pendentes. Rival permanece interpolado. Cobertura para predição imediata, replay e rejeição de estado antigo por tick/ack; integração online real continua pendente.
+- [x] Interpolação visual da bola online: snapshots públicos carregam tick, posição e velocidade; cliente interpola com atraso curto e extrapola por até 100 ms durante lacunas de pacote. Estado de bola e colisões continuam exclusivamente autoritativos no servidor. Latência real segue pendente.
+- [x] Feedback visual de trajetória online: sombra acompanha a altura da bola e um anel mostra a previsão de queda quando o cálculo indica aterrissagem dentro da quadra. Previsão usa velocidade/gravidade compartilhadas; não concede ponto nem altera a simulação do servidor. Testes cobrem trajetória válida, fora dos limites e entrada inválida.
+- [x] Ciclo de carga protegido: cliente cancela carga em perda de foco, aba oculta ou `pointercancel`, associa liberação ao mesmo botão que iniciou a carga, e servidor aceita cancelamento idempotente e expira cargas esquecidas após carga máxima + 5 s.
+
+### Ainda planejado ou pendente
+
+- [ ] Fechar a fatia jogável: substituir a zona AABB provisória por colisão ligada à animação da raquete, validar saque e troca de lados em playtest, e validar/tunar a predição e reconciliação em dois clientes.
+- [ ] Validar manualmente o lobby em dois navegadores e testar acesso de dois dispositivos pela internet.
+- [ ] Resolver e registrar a decisão do provedor da VPS antes de automatizar a produção: Hostinger consta hoje como aprovado; HostGator foi solicitado para planejamento e está em aberto.
+- [ ] Automatizar provisionamento/configuração e publicação da VPS, health check, TLS, logs, reversão e validação de conexão externa.
+- [ ] Validar a instalação limpa de dependências em CI/ambiente Linux e executar health check/integração após o deploy; esta rodada comprovou build/typecheck, sem iniciar o processo de servidor.
+- [ ] Adicionar integração de sala com dois clientes, E2E e teste de rede; os testes atuais cobrem componentes isolados, não conexão real.
+- [ ] Validar o limite bruto de 4 KiB com handshake/patch Colyseus e medir comportamento de input sob atraso/perda; janela de `tick`, teto decodificado e rate limits já estão conectados.
+- [ ] Medir custo do Rapier por sala e frequência efetiva dos ticks; a prova Node confirmou somente criação, um passo e descarte de um mundo.
+- [ ] Completar fases 5-10 do roadmap; regras completas, sete poderes, arte final, balanceamento, compatibilidade/carga e publicação continuam abertas.
 
 ## EP-01 — product-vision
 ### FE-01 — product-vision
@@ -264,6 +307,7 @@ Como participante ou responsável pelo sistema, quero que wASD com diagonais, pa
 - TASK-MOV-001-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/movement-and-controls.md`.
 - TASK-MOV-001-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-MOV-001-03: revisar integração e registrar evidência de aceite.
+- TASK-MOV-001-04 (fase 3, provisoria): ao usar `S`, preservar o angulo atual do personagem e animar o recuo com passo e inclinacao do tronco para tras; cobrir recuo a partir da postura e apos corrida para frente com testes unitarios e E2E.
 - Aceite: WASD com diagonais; nenhuma regressão nos requisitos relacionados.
 
 
@@ -279,6 +323,7 @@ Como participante ou responsável pelo sistema, quero que movimento dentro e for
 Como participante ou responsável pelo sistema, quero que câmera fixa elevada atrás do jogador, para cumprir a especificação MOV-003.
 - TASK-MOV-003-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/movement-and-controls.md`.
 - TASK-MOV-003-02: criar teste de cenário válido e cenário inválido/limite aplicável.
+- TASK-MOV-003-04 (fase 3, provisoria): enquadrar as duas metades da quadra com camera elevada atras do jogador, acompanhar deslocamentos laterais suavemente e verificar os quatro cantos visiveis em teste E2E; consultar `docs/03-art-direction/gameplay-camera-and-motion-reference.md`.
 - TASK-MOV-003-03: revisar integração e registrar evidência de aceite.
 - Aceite: Câmera fixa elevada atrás do jogador; nenhuma regressão nos requisitos relacionados.
 
@@ -337,6 +382,7 @@ Como participante ou responsável pelo sistema, quero que alcance realista da ra
 - TASK-MOV-010-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-MOV-010-03: revisar integração e registrar evidência de aceite.
 - Aceite: Alcance realista da raquete; nenhuma regressão nos requisitos relacionados.
+- Estado em 2026-12-07: alcance lateral/vertical e contato sincronizado foram implementados e cobertos por testes; validar manualmente os limites e a naturalidade visual junto com `ART-007` na fase 8.
 
 
 #### US-MOV-011 — Voleio permitido exceto devolução do saque
@@ -353,6 +399,7 @@ Como participante ou responsável pelo sistema, quero que salto e mergulho dispo
 - TASK-MOV-012-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-MOV-012-03: revisar integração e registrar evidência de aceite.
 - Aceite: Salto e mergulho disponíveis; nenhuma regressão nos requisitos relacionados.
+- Estado em 2026-12-07: controles e comportamento mecânico validados pelo usuário; defaults continuam provisórios. Após pedido do usuário, a postura de espera foi girada para exibir melhor braço/raquete e o mergulho agora inclui golpe automático baixo. O refinamento esportivo final continua rastreado em `US-ART-007`.
 
 
 #### US-MOV-013 — Animação de golpe não cancelável
@@ -361,6 +408,7 @@ Como participante ou responsável pelo sistema, quero que animação de golpe n�
 - TASK-MOV-013-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-MOV-013-03: revisar integração e registrar evidência de aceite.
 - Aceite: Animação de golpe não cancelável; nenhuma regressão nos requisitos relacionados.
+- Estado em 2026-12-07: o golpe não é cancelado por nova entrada e tem preparação, contato e continuação funcionais. O usuário validou a mecânica, mas pediu refinamento visual de pernas, corpo e raquete, rastreado em `US-ART-007` para a fase 8.
 
 
 #### US-MOV-014 — Espaço salta consumindo stamina
@@ -369,6 +417,7 @@ Como participante ou responsável pelo sistema, quero que espaço salta consumin
 - TASK-MOV-014-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-MOV-014-03: revisar integração e registrar evidência de aceite.
 - Aceite: Espaço salta consumindo stamina; nenhuma regressão nos requisitos relacionados.
+- Estado em 2026-12-07: impulso vertical Rapier e custo de stamina implementados e validados mecanicamente pelo usuário; ajuste visual e de naturalidade fica em `US-ART-007`. O custo permanece provisório.
 
 
 #### US-MOV-015 — F mergulha consumindo stamina
@@ -377,6 +426,7 @@ Como participante ou responsável pelo sistema, quero que f mergulha consumindo 
 - TASK-MOV-015-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-MOV-015-03: revisar integração e registrar evidência de aceite.
 - Aceite: F mergulha consumindo stamina; nenhuma regressão nos requisitos relacionados.
+- Estado em 2026-12-07: mergulho direcional e custo de stamina validados mecanicamente pelo usuário. Nesta iteração, `F` também dispara uma tentativa automática de golpe rasteiro que só registra contato físico até 0,66 m e dentro do alcance provisório. Naturalidade, altura, alcance e força da devolução seguem pendentes de playtest; refinamento final rastreado em `US-ART-007`.
 
 
 #### US-MOV-016 — Levantar antes de voltar a mover após mergulho
@@ -385,6 +435,7 @@ Como participante ou responsável pelo sistema, quero que levantar antes de volt
 - TASK-MOV-016-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-MOV-016-03: revisar integração e registrar evidência de aceite.
 - Aceite: Levantar antes de voltar a mover após mergulho; nenhuma regressão nos requisitos relacionados.
+- Estado em 2026-12-07: bloqueio de movimento durante a recuperação validado mecanicamente pelo usuário; a duração permanece provisória e o ciclo visual de levantar fica em `US-ART-007`.
 
 
 #### US-MOV-017 — Atalhos 1, 2, 3; 4 reservada
@@ -426,6 +477,7 @@ Como participante ou responsável pelo sistema, quero que botão específico por
 Como participante ou responsável pelo sistema, quero que segurar clique esquerdo carrega e soltar inicia golpe, para cumprir a especificação SHT-003.
 - TASK-SHT-003-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/shot-system.md`.
 - TASK-SHT-003-02: criar teste de cenário válido e cenário inválido/limite aplicável.
+- TASK-SHT-003-04 (fase 3, provisoria): exibir acima do personagem um anel de carga durante o clique esquerdo/direito; preencher ate 100% no tempo configurado, comunicar a forca e validar aria-valuenow e ocultacao ao soltar em teste E2E.
 - TASK-SHT-003-03: revisar integração e registrar evidência de aceite.
 - Aceite: Segurar clique esquerdo carrega e soltar inicia golpe; nenhuma regressão nos requisitos relacionados.
 
@@ -475,6 +527,8 @@ Como participante ou responsável pelo sistema, quero que smash com clique direi
 - TASK-SHT-009-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/shot-system.md`.
 - TASK-SHT-009-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-SHT-009-03: revisar integração e registrar evidência de aceite.
+- TASK-SHT-009-05 (fase 3, provisoria): carregar o smash enquanto o botao direito estiver pressionado e iniciar o golpe ao solta-lo; elevar raquete e corpo, aplicar potencia progressiva e testar continuidade, contato e teto de velocidade.
+- TASK-SHT-009-04 (fase 3, provisoria): preparar o smash com raquete elevada e varredura lateral; aumentar a potencia por multiplicador configuravel sem ultrapassar o teto aprovado; manter o ponto de contato e o sensor sincronizados; quando a mira curta nao produzir trajetoria legal na potencia do smash, tentar um alvo mais profundo que cruze a rede e permaneça na quadra; cobrir pose, acerto e limite de velocidade com testes.
 - Aceite: Smash com clique direito pressionado no timing correto; nenhuma regressão nos requisitos relacionados.
 
 
@@ -842,6 +896,7 @@ Como participante ou responsável pelo sistema, quero que mascotes estilizados, 
 - TASK-CHR-001-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/characters.md`.
 - TASK-CHR-001-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-CHR-001-03: revisar integração e registrar evidência de aceite.
+- TASK-CHR-001-04 (fase 3, provisoria): modelar um mascote bean arredondado e verticalmente alongado, com moldura suave no painel facial e olhos simples, preservando as cores aprovadas; cobrir geometria, visibilidade e componentes criticos com testes.
 - Aceite: Mascotes estilizados; nenhuma regressão nos requisitos relacionados.
 
 
@@ -1211,6 +1266,7 @@ Como participante ou responsável pelo sistema, quero que bean arredondado compa
 - TASK-ART-004-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
 - TASK-ART-004-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-004-03: revisar integração e registrar evidência de aceite.
+- TASK-ART-004-04 (fase 3, provisoria): aproximar a silhueta arredondada da referencia visual com extensao vertical moderada e membros curtos; ajustar a escala da raquete e do sensor ao avatar e cobrir proporcoes e contato com testes, preservando as cores aprovadas.
 - Aceite: Bean arredondado compacto com membros curtos; nenhuma regressão nos requisitos relacionados.
 
 
@@ -1235,6 +1291,15 @@ Como participante ou responsável pelo sistema, quero que animações fluidas pr
 - TASK-ART-007-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
 - TASK-ART-007-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-007-03: revisar integração e registrar evidência de aceite.
+- TASK-ART-007-04 (fase 8): refinar as animações de deslocamento, corrida, salto, mergulho/recuperação e rebatida; articular pernas, corpo, braço e raquete para transmitir apoio, transferência de peso, preparação, contato, continuação e retorno.
+- TASK-ART-007-05 (fase 8): avaliar a implementação com referências e playtest em deslocamentos laterais, bolas altas/baixas, forehand e smash; verificar continuidade das poses e sincronização visual da raquete com o contato físico, preservando `MOV-010` e `MOV-013`.
+- TASK-ART-007-06 (fase 3, provisória): adicionar animação procedural configurável para alternância das pernas ao andar/correr, inclinação e oscilação do tronco, e transferência de peso durante preparação/contato/continuação; manter o sensor físico da raquete sincronizado e cobrir as poses com testes unitários e de navegador.
+- TASK-ART-007-07 (fase 3, provisória): completar a animação procedural de passada lateral com alternância de pernas, compensação do tronco e contrabalanço do braço livre; manter orientação para a quadra e cobrir movimentos A/D em testes unitários e de navegador.
+- TASK-ART-007-08 (fase 3, provisoria): manter o rosto voltado para a quadra nos deslocamentos laterais A/D, animar a passada lateral com pernas e joelhos articulados e validar os dois sentidos sem alterar velocidade ou colisoes.
+- TASK-ART-007-09 (fase 3, provisória): separar braços e pernas em segmentos articulados no cotovelo e joelho; manter a mão de golpe ancorada ao grip da raquete durante repouso, carga, golpe e mergulho.
+- TASK-ART-007-11 (fase 3, provisoria): completar o arco lateral e vertical da raquete em repouso, carga, contato e continuacao; validar a leitura pela camera e preservar contato fisico e ancoragem da mao.
+- TASK-ART-007-10 (fase 3, provisoria): arredondar a silhueta do mascote e criar palma, dedos e polegar envolvendo a empunhadura; verificar geometria e visibilidade do corpo, painel facial, olhos e mao com testes unitarios e de navegador.
+- Estado em 2026-12-07: primeira camada procedural implementada e coberta por testes automatizados. A postura lateral expõe a raquete; o mergulho combina rotação gradual do corpo, apoio com o braço livre e trajetória baixa da raquete. A naturalidade ainda depende de validação manual; rig, clips, assets e refinamento esportivo final permanecem na fase 8.
 - Aceite: Animações fluidas próximas de movimentos esportivos reais; nenhuma regressão nos requisitos relacionados.
 
 
@@ -1323,6 +1388,10 @@ Como participante ou responsável pelo sistema, quero que raquetes esportivas co
 - TASK-ART-018-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
 - TASK-ART-018-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-018-03: revisar integração e registrar evidência de aceite.
+- TASK-ART-018-04 (fase 3, provisória): modelar raquete esportiva convencional em geometria procedural com aro oval oco, cordas, garganta e empunhadura texturizada; validar dimensões, geometria finita e montagem no navegador sem alterar o sensor fisico.
+- TASK-ART-018-06 (fase 3, provisoria): posicionar a mao na parte baixa do grip, proxima ao butt cap, e verificar o contato entre palma, cabo e raquete durante o golpe lateral.
+- TASK-ART-018-05 (fase 3, provisória): definir um ponto de pegada sobre a empunhadura e manter mão, antebraço e raquete conectados em todas as poses; testar distância de ancoragem e visibilidade durante carga, contato e mergulho.
+- Estado em 2026-12-07: modelo procedural provisório implementado e coberto por testes; assets finais permanecem na fase 8.
 - Aceite: Raquetes esportivas convencionais; nenhuma regressão nos requisitos relacionados.
 
 
@@ -1881,8 +1950,8 @@ Como participante ou responsável pelo sistema, quero que servidor autoritativo,
 
 #### US-ARC-019 — Predição e reconciliação desde primeira versão multiplayer
 Como participante ou responsável pelo sistema, quero que predição e reconciliação desde primeira versão multiplayer, para cumprir a especificação ARC-019.
-- TASK-ARC-019-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/05-architecture/technology-stack.md`.
-- TASK-ARC-019-02: criar teste de cenário válido e cenário inválido/limite aplicável.
+- [x] TASK-ARC-019-01: contrato implementado em `apps/web/src/multiplayer/movement-predictor.ts`, ligado à tela online e à posição/stamina/ack do servidor.
+- [x] TASK-ARC-019-02: testes cobrem predição, confirmação, replay pendente e rejeição de estado privado antigo por tick/ack.
 - TASK-ARC-019-03: revisar integração e registrar evidência de aceite.
 - Aceite: Predição e reconciliação desde primeira versão multiplayer; nenhuma regressão nos requisitos relacionados.
 
@@ -2010,12 +2079,12 @@ Como participante ou responsável pelo sistema, quero que deploy automatizado co
 - Aceite: Deploy automatizado com aprovação manual para produção; nenhuma regressão nos requisitos relacionados.
 
 
-#### US-INF-007 — Orçamento preferencialmente gratuito
-Como participante ou responsável pelo sistema, quero que orçamento preferencialmente gratuito, para cumprir a especificação INF-007.
+#### US-INF-007 — Orçamento preferêncialmente gratuito
+Como participante ou responsável pelo sistema, quero que orçamento preferêncialmente gratuito, para cumprir a especificação INF-007.
 - TASK-INF-007-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/07-infrastructure/deployment.md`.
 - TASK-INF-007-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-INF-007-03: revisar integração e registrar evidência de aceite.
-- Aceite: Orçamento preferencialmente gratuito; nenhuma regressão nos requisitos relacionados.
+- Aceite: Orçamento preferêncialmente gratuito; nenhuma regressão nos requisitos relacionados.
 
 
 #### US-INF-008 — Meta 10 partidas simultâneas
@@ -2056,6 +2125,20 @@ Como participante ou responsável pelo sistema, quero que servidor autoritativo,
 - TASK-INF-012-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-INF-012-03: revisar integração e registrar evidência de aceite.
 - Aceite: Servidor autoritativo, validação de mensagens e rate limiting; nenhuma regressão nos requisitos relacionados.
+
+
+#### US-INF-013 - Provisionamento e publicação automatizados da VPS HostGator (solicitado; provedor TBD)
+
+Como responsável pelo projeto, quero automatizar a configuração e a publicação do servidor de jogo na VPS indicada da HostGator, para disponibilizar salas online com uma implantação repetível.
+
+- TASK-INF-013-01: resolver a divergência de provedor entre INF-002 (Hostinger aprovado) e o pedido HostGator; confirmar que `143.95.217.57` é o IP público correto, estático e destinado a este ambiente.
+- TASK-INF-013-02: documentar pré-requisitos da conta/painel [HostGator - Servidores](https://cliente.hostgator.com.br/servidores), sistema operacional e acesso SSH por chave; não guardar credenciais no repositório.
+- TASK-INF-013-03: criar provisionamento idempotente (cloud-init ou Ansible): atualização segura do sistema, Node.js e pnpm compatíveis, usuário de serviço, firewall e diretórios/permissões mínimos.
+- TASK-INF-013-04: automatizar build e deploy do servidor Colyseus, serviço com reinício automático, proxy reverso com suporte a WebSocket, DNS/TLS e configuração de `VITE_GAME_SERVER_URL` no build web.
+- TASK-INF-013-05: configurar secrets fora do código, logs, health check, monitoramento, backup da configuração e procedimento de rollback.
+- TASK-INF-013-06: validar primeiro em ambiente controlado: deploy, reinício, health check, conexão WebSocket externa e criação/entrada em sala; registrar evidências antes da publicação.
+- TASK-INF-013-07: publicar em produção somente após aprovação manual do release, conforme INF-006.
+- Aceite: VPS provisionada por automação reproduzível e implantada por pipeline; endpoint HTTPS/WSS acessível, health check verde, sala online funcional, secrets fora do repositório e rollback documentado.
 
 
 ## EP-17 — project-governance
@@ -2108,3 +2191,136 @@ Como participante ou responsável pelo sistema, quero que contratos, critérios 
 - TASK-GOV-006-03: revisar integração e registrar evidência de aceite.
 - Aceite: Contratos, critérios de aceite e instruções detalhadas para agentes; nenhuma regressão nos requisitos relacionados.
 
+
+### Política de fase de comandos online - 2026-12-10
+
+- Centralizada a permissão de ações multiplayer por fase: movimento e cancelamento da carga permanecem disponíveis nos intervalos; início e liberação de golpes só são aceitos com ponto em jogo; `jump`, `dive` e `ability` continuam rejeitados até serem implementados no servidor.
+- A sequência e o rate limit são consumidos antes da rejeição por fase para manter a confirmação de input monotônica entre cliente e servidor.
+- Pendente: playtest com dois clientes para confirmar que o movimento durante os intervalos e as mensagens de erro atendem ao fluxo desejado.
+
+### Interrupção segura da partida por desconexão - 2026-12-10
+
+- A sala transita para `interrupted` quando qualquer jogador sai durante a partida; o servidor remove a sessão, limpa cargas e swings pendentes e o ciclo de simulação deixa de avançar.
+- A tela do participante restante mantém o placar congelado e explica que não há resultado contabilizado. Não foi criada vitória automática nem retomada sem decisão de regra.
+- Teste cobre a saída do anfitrião e do convidado, permanência de apenas um jogador e bloqueio de entrada substituta; aceite em rede real continua pendente.
+
+### Bloqueio de comandos após encerramento - 2026-12-10
+
+- A política agora permite movimento nas fases de jogo e intervalos, mas rejeita movimento e golpes após `match-over`. O cancelamento da carga permanece aceito para descarte seguro.
+- O cliente não envia mais movimento nem inicia cargas durante intervalos/fim da partida; mira e movimento podem continuar nos intervalos conforme o fluxo atual.
+
+### Encerramento estável da partida - 2026-12-10
+
+- Quando o servidor concede o ponto que fecha a partida, a sala passa de `in_progress` para `completed`, interrompe o tick de gameplay e limpa cargas/swing restantes.
+- A desconexão posterior ao fim não transforma o resultado em interrupção; a sala concluída também não aceita novo participante ou comandos de jogo.
+- O cliente mantém a tela final e bloqueia controles de jogo após receber a fase concluída.
+
+### Limites autoritativos para mira online - 2026-12-10
+
+- O servidor aceita mira do jogador apenas dentro da quadra simples adversária, considerando os limites laterais, a linha de fundo e a margem da rede configurada.
+- Mira externa é rejeitada como `invalid_input` antes de consumir sequência ou rate limit; uma entrada válida seguinte pode reutilizar a sequência.
+- Testes cobrem centro, limites da quadra, lado errado da rede, coordenadas extremas e valores não finitos.
+
+### Contato varrido da bola na zona de alcance - 2026-12-10
+
+- O servidor guarda os pontos percorridos nos subpassos recentes de Rapier e testa os segmentos contra o volume de alcance configurado da raquete. Um retorno pode ser registrado mesmo quando a bola atravessa o volume entre posições amostradas.
+- O golpe de retorno começa no primeiro ponto de interseção do segmento com o volume. O cálculo continua sendo um AABB de alcance provisório, não a colisão de um modelo animado de raquete.
+- Testes unitários cobrem passagem completa pelo volume, início dentro e caminhos paralelos/externos; playtest continua necessário para validar a sensação e o alcance.
+
+### Classificação do timing no instante de contato - 2026-12-10
+
+- Para devoluções, a qualidade `Perfect`/`Good`/`Miss` agora usa o instante interpolado de entrada da bola no volume dentro do passo de física, em vez do fim do tick do servidor.
+- A regra do saque continua usando o tempo de swing porque a bola ainda não está em voo antes do contato. A temporização é estimada dentro da cadência fixa nominal do servidor; validação sob carga/latência segue pendente.
+
+### Swing visível sincronizado na partida online - 2026-12-10
+
+- O estado público por jogador agora inclui tipo (`regular`/`smash`) e tick de início do swing. O servidor encerra a pose pela duração configurada e limpa as poses ao interromper ou concluir a partida.
+- A quadra online desenha raquete para os dois jogadores e aplica arcos diferentes para golpe comum e smash; essa animação é visual e não altera o volume autoritativo de contato.
+- Cobertura inclui expiração de swing por tick e entrada inválida; validar leitura, sincronização e escala em playtest ao vivo ainda é necessário.
+
+### Alinhamento temporal da animação de golpe online - 2026-12-10
+
+- O cliente estima o progresso do swing a partir do tick autoritativo mais recente e interpola localmente entre patches, reduzindo diferenças de latência visual entre os dois jogadores.
+- Cobertura de progresso, interpolação e valores inválidos adicionada; playtest de sincronização ainda pendente.
+### Mascote Bean nos avatares da quadra online - 2026-12-10
+
+- Os modelos online reutilizam as geometrias Bean e paleta de equipe azul/vermelha do treino, incluindo face, membros e tênis. A alteração é exclusivamente visual; movimento, contato e estado permanecem autoritativos no servidor.
+- Cobertura de geometria existente e build passaram. Playtest visual conectado ainda precisa confirmar escala, orientação e integração da mão/raquete.
+### Animação procedural dos jogadores na partida online - 2026-12-10
+
+- O cliente online aplica as poses compartilhadas do treino usando o deslocamento interpolado, incluindo passada, balanço lateral, pernas e inclinação de tronco. Velocidade visual limitada e normalizada; nenhuma decisão de gameplay passou ao cliente.
+- Testes de conversão de deslocamento, limites diagonais e entradas inválidas passaram. Revisão visual em dois clientes ainda pendente.
+### Orientação e pegada do mascote online - 2026-12-10
+
+- A rotação do adversário agora aponta o rosto para a rede; a raquete online inclui palma e dedos modelados no cabo.
+- Teste unitário cobre orientação por lado; legibilidade da pegada deve ser confirmada em playtest visual.
+### Raquete detalhada da partida online - 2026-12-10
+
+- A tela online utiliza as mesmas geometrias de raquete do treino, alinhadas pelo anchor de empunhadura. A mão e os dedos permanecem associados ao pivô enquanto a raquete recebe a animação comum ou de smash.
+- Teste do alinhamento do grip e build passaram; conferir visualmente o contato da mão com o cabo no playtest.
+### Pose da raquete online pelos keyframes compartilhados - 2026-12-10
+
+- O cliente usa a mesma função/configuração de pose do treino. A sala publica `swingChargeRatio` junto de tipo/tick apenas após a soltura e limpa o valor ao expirar/interromper/concluir.
+- A animação de smash usa a preparação/elevação configuradas. Colisão permanece independente da pose renderizada.
+- Testes, typecheck e build passaram; revisão visual e partida com dois clientes pendentes.
+### Anel de força acessível na partida online - 2026-12-10
+
+- O indicador durante a carga mostra somente o aro, com centro transparente, gradiente azul/vermelho e brilho progressivo. A porcentagem permanece disponível por tecnologia assistiva, sem texto sobre a quadra.
+- Typecheck e build passaram; validar contraste e posição em revisão visual continua pendente.
+### Medidor de carga ancorado no Bean online - 2026-12-10
+
+- A posição do anel é projetada da posição prevista do jogador para a tela a cada frame e ocultada quando sai do campo de visão. Os testes cobrem projeção, limites, viewport inválido e pontos fora da câmera.
+- Validação automatizada passou; conferir visualmente o espaçamento para o personagem em playtest pendente.
+### Rastro interpolado da bola na quadra online - 2026-12-10
+
+- A tela multiplayer amostra a posição renderizada da bola, alimenta a fita visual reutilizável do treino e limita seu histórico por duração e capacidade. A fita é removida quando a bola está inativa.
+- Não participa de física nem de pontuação. Testes automatizados passaram; revisar visualmente brilho e largura em uma partida conectada.
+## Proximas tarefas da partida online
+
+- [ ] Playtest conectado em dois clientes: sincronizacao de swing, interpolacao de bola/rastro e feedback sonoro.
+- [ ] Validar desbloqueio e nivel dos efeitos Web Audio em navegadores alvo.
+- [ ] Definir e implementar audio ambiente da quadra conforme o requisito de sons por cenario, respeitando a regra de nao usar musica durante partidas.
+- [ ] Reduzir tamanho dos chunks 3D do frontend e reavaliar impacto no carregamento.
+
+### Diagnostico dos chunks 3D - 2026-12-10
+
+- A pagina inicial esta separada das cenas por carregamento sob demanda: chunk inicial de 230,34 kB (72,80 kB gzip). A cena de treino pesa 4,27 MB (1,64 MB gzip) e e solicitada ao entrar no treino; a tela online permanece em chunk proprio, compartilhando o modulo 3D.
+- A causa dominante no treino e `@dimforge/rapier3d-compat`: o pacote compat embute o WebAssembly no modulo JavaScript. O pacote inclui tambem o binario `.wasm`, mas trocar o carregador pode afetar o uso compartilhado no navegador e no servidor Node.js.
+- A tarefa de reducao permanece aberta. Proximo passo tecnico: avaliar uma distribuicao/carregador com WebAssembly externo e medir os bundles nos dois ambientes antes de alterar a dependencia. Dividir artificialmente o chunk nao reduziria o total transferido.
+
+### CI Linux para install limpo e verificacoes - 2026-12-10
+
+- Adicionado `.github/workflows/ci.yml`: em pull requests e pushes para `main`, usa Ubuntu, Node.js 24, pnpm 10.32.1 e instala com `pnpm install --frozen-lockfile`; em seguida executa testes, typecheck e build.
+- O workflow foi criado, mas ainda nao executou no GitHub. Portanto a validacao real de instalacao Linux, incluindo permissao de links do pnpm, permanece pendente ate o primeiro run remoto.
+
+### E2E multiplayer evoluido para a quadra online - 2026-12-10
+
+- O teste de dois clientes deixou de parar na mensagem antiga de lobby: agora segue ate os dois receberem a tela de partida, verifica placar/controles e espera a confirmacao autoritativa de movimento. A limpeza das duas paginas ocorre tambem em caso de falha.
+- O CI agora instala Chromium e executa a suite E2E, guardando `coverage/playwright/` como artefato se houver falha. `pnpm exec playwright test --list --project=chromium` reconheceu os seis cenarios; `pnpm test` passou com 163 testes/35 arquivos e `pnpm typecheck` com 10 tarefas.
+- O E2E de runtime ainda nao foi executado nesta maquina para respeitar a restricao de nao iniciar o jogo/servidor local; o CI remoto e o proximo local de execucao.
+
+### Bloqueio observado na VPS HostGator - 2026-12-10
+
+- Confirmados visualmente no painel o produto VPS OCI NVMe 4 e o endereco `143.95.217.57`. A constancia do IP e o sistema operacional ainda nao estao visiveis.
+- `Gerenciar` esta desabilitado e o painel sinaliza fatura(s) vencida(s) com possivel interrupcao do servico. Nenhuma transacao financeira foi feita. Provisionamento, deploy e firewall ficam bloqueados ate o painel liberar o gerenciamento.
+- Pendencia para o responsavel: conferir e resolver a situacao da conta no painel HostGator e retornar quando o gerenciamento da VPS estiver acessivel. Na retomada, verificar sistema operacional, acesso SSH/chave, dominio e DNS antes de aplicar automacao.
+
+### Acesso administrativo e requisitos restantes da VPS - 2026-12-10
+
+- Inventario HostGator confirmado: Ubuntu 22.04, 2 vCPUs, 4 GB RAM, 100 GB, Sao Paulo, IP `143.95.217.57`, SSH 22022/root; painel indica servidor `Online`.
+- Console VNC chega ao prompt Linux, mas exige autenticacao. Existe uma chave publica `fujisys-vps-admin`; a chave privada correspondente nao esta no perfil local. Nao houve alteracao de senha nem tentativa de login no servidor.
+- Para continuar sem expor credenciais, escolher uma destas acoes: (a) inserir a senha root diretamente no console VNC pelo navegador, ou (b) aprovar agora a criacao e instalacao de uma chave de deploy dedicada e definir seu destino seguro no CI. Informar tambem o dominio/subdominio que deve resolver para a VPS para configurar HTTPS/WSS.
+- Sem esses dados/acessos, nao executar provisionamento remoto, firewall, deploy ou alteracao de SSH. O painel e console permanecem abertos.
+
+### Chave SSH preparada; inclusao no painel falhou - 2026-12-10
+
+- Par Ed25519 exclusivo criado fora do repo com ACL restrita. O painel HostGator rejeitou a inclusao da chave publica com erro generico e continua mostrando apenas a chave antiga ativa; nao foi feita segunda tentativa.
+- Para destravar sem revelar credenciais: o responsavel precisa autenticar diretamente no console VNC, no prompt root ja aberto. Depois desse login, continuar a instalacao da chave e o deploy via SSH. Nao compartilhar senha root no chat.
+
+### Acesso SSH pelo usuario de deploy confirmado - 2026-12-11
+
+- O usuario confirmou conexao bem-sucedida pelo Windows com `ssh -o IdentitiesOnly=yes -i "$env:USERPROFILE\.ssh\tennis-game-vps-deploy" -p 22022 tennis-game-vps-deploy@143.95.217.57`.
+- O par Ed25519 do desktop existe em `C:\Users\Pichau\.ssh\tennis-game-vps-deploy` e `.pub`. Nunca registrar ou copiar a chave privada no repositorio.
+- Uma tentativa desta sessao de abrir SSH terminou antes da autenticacao com `ssh: connect to host 143.95.217.57 port 22022: Permission denied`; nenhum comando remoto foi executado. Para continuar a configuracao, e necessario um terminal SSH com acesso de rede a VPS.
+- Ainda nao foi verificado se `tennis-game-vps-deploy` tem sudo. O acesso SSH nao comprova configuracao, firewall, dominio, TLS/WSS, deploy ou health check; todos permanecem pendentes.
+- O usuario forneceu a saida de `whoami`, `id`, `hostname` e `/etc/os-release`: Ubuntu 22.04.5, `tennis-game-vps-deploy` pertence ao grupo `sudo`, mas `sudo -n true` retorna `SUDO_REQUIRED`. Nenhuma senha foi compartilhada; comandos administrativos precisarao de senha digitada diretamente no terminal SSH.

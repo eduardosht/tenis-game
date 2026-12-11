@@ -1,11 +1,31 @@
 # Contratos multiplayer — RECOMMENDED
 
-Mensagens versionadas, validadas em runtime; identidade derivada da sessão, nunca do payload.
+## Estado implementado da partida - 2026-12-10
+
+Política de fase aplicada no servidor: movimento e cancelamento de carga são aceitos durante intervalos da partida; início e liberação de golpe exigem um ponto em jogo; `jump`, `dive` e `ability` são rejeitados até entrarem no recorte online implementado.
+
+Se uma sessão sair durante uma partida, a sala passa para `interrupted`, remove o jogador desconectado, limpa cargas/swing pendentes e para a simulação. O cliente restante recebe o estado interrompido; não há vitória automática nem retomada. Reconexão, abandono com resultado e revanche continuam pendentes de decisão.
+
+O contrato abaixo continua sendo a referência recomendada; esta seção registra o recorte já conectado ao código. `MatchRoom` aceita `move`, `chargeStart`, `chargeRelease` e `chargeCancel`, usa sequência crescente por sessão, calcula carga e stamina no servidor, valida lado do saque e uma zona espacial provisória de alcance, simula a bola com Rapier e publica bola/placar. O cliente online envia movimento, mira e carga e renderiza o estado da sala.
+
+O servidor aceita `tick` observado até 120 ticks atrás ou 6 à frente; limita mensagens de movimento a 60 por segundo (burst 60) e comandos pontuais a 8 por segundo (burst 10), rejeita input decodificado acima de 1.024 caracteres JSON e limita cada mensagem bruta WebSocket a 4 KiB. `move` continua coalescido/amostrado a no máximo 30 Hz. O cliente prediz o movimento local e reconcilia posição/stamina com o estado privado e a sequência confirmada pelo servidor, reaplicando comandos pendentes; o rival continua interpolado e a bola usa buffer de snapshots com extrapolação curta por velocidade/gravidade para renderização, sempre corrigida pelo servidor. Cargas agora são canceladas em perda de foco/ponteiro e expiram no servidor após o limite máximo mais 5 s. Ainda faltam `jump`/`dive`/poderes online e colisão física da raquete animada. O limite bruto ainda precisa ser validado com o handshake/patch do Colyseus e o ciclo de dois clientes.
+
+Mensagens versionadas, validadas em runtime; identidade derivada da sessão, nunca do payload. A primeira fatia do servidor usa versão provisória `1` para as opções de criação/entrada e rejeita campos extras nos comandos do lobby.
+
+O nome de exibição aceita provisoriamente de 1 a 24 caracteres sem espaço externo ou caracteres de controle. O payload de configuração é `{ setsPerMatch: 1 | 3 | 5, gamesPerSet: 1 | 3 | 6 }`; prontidão é `{ ready: boolean }`; início exige objeto vazio. A sala não usa identidade enviada pelo cliente.
 
 ```ts
-type Input = {seq:number; tick:number; action: "move"|"chargeStart"|"chargeRelease"|"smash"|"jump"|"dive"|"ability"; direction?: {x:number;z:number}; aim?:{x:number;z:number}; slot?:0|1|2; sprint?:boolean};
-type Snapshot = {tick:number; phase:string; ball:{position:number[];velocity:number[]}; players:{id:string;position:number[];animation:string}[]; score:{points:number[];games:number[];sets:number[]}; effects:string[]};
-type PrivateState = {ackSeq:number; stamina:number; energy:number; cooldownMs:number[]};
+type InputBase = {seq:number; tick:number}; // tick observado; o servidor define o tick de execução
+type Input =
+  | (InputBase & {action:"move"; direction:{x:number;z:number}; sprint:boolean; aim?:{x:number;z:number}})
+  | (InputBase & {action:"chargeStart"; shotType:"regular"|"smash"})
+  | (InputBase & {action:"chargeRelease"})
+  | (InputBase & {action:"chargeCancel"})
+  | (InputBase & {action:"jump"})
+  | (InputBase & {action:"dive"; direction?:{x:number;z:number}})
+  | (InputBase & {action:"ability"; slot:0|1|2});
+type ProposedSnapshot = {serverTick:number; phase:string; ball:{position:number[];velocity:number[]}; players:{id:string;position:number[];velocity:number[];animation:string}[]; score:{points:number[];games:number[];sets:number[]}; effects:string[]};
+type PrivateState = {ackSeq:number; position:Vector2; serverTick:number; stamina:number; energy:number; cooldownMs:number[]};
 ```
 
 | Mensagem | Direção | Validação |
@@ -14,10 +34,95 @@ type PrivateState = {ackSeq:number; stamina:number; energy:number; cooldownMs:nu
 | joinRoom | cliente → servidor | convite válido, vaga disponível |
 | selectLoadout | cliente → servidor | lobby, três poderes distintos |
 | ready/start | cliente → servidor | ambos prontos, start só anfitrião |
-| input | cliente → servidor | sequência, tick limitado, fase, valores finitos, recursos |
+| input | cliente → servidor | sequência crescente, tick estrutural, ação/campos válidos; fase e recursos verificados na sala |
 | snapshot/patch | servidor → cliente | versão, tick crescente, base conhecida |
 | privateState | servidor → dono | nunca enviar ao rival |
 | reconnect | cliente → servidor | credencial exclusiva e prazo |
 | rematch/abandon | cliente → servidor | fase válida, consentimento bilateral para revanche |
 
 Predição local de movimento, confirmação de sequência e replay de comandos pendentes; interpolação do rival e bola. Compensação de rebatidas por histórico limitado de poses e bola, nunca confiar em timestamp arbitrário; limite TBD. Rejeitar mensagens duplicadas, fora de ordem ou inválidas; limitar frequência. Snapshot completo após reconexão ou perda de base. WSS (WebSocket Secure).
+
+## Rascunho do contrato para gameplay online - RECOMMENDED
+
+Esta seção esclarece semântica e responsabilidades para orientar o próximo incremento. O baseline foi aprovado em 2026-12-10, mas não altera o protocolo do lobby já implementado. Os pontos explicitamente TBD precisam de decisão antes da integração ao transporte.
+
+Para comparação de valores candidatos, trade-offs e critérios de aceite, consulte a [proposta de decisões do protocolo](protocol-decisions-proposal.md). Ela também permanece RECOMMENDED.
+
+### Responsabilidades
+
+- O servidor associa cada comando ao `sessionId` Colyseus que o enviou. A identidade, lado da quadra, energia, stamina, resultado do golpe e placar nunca são aceitos do payload como autoridade.
+- O servidor simula física e regras em passo fixo. O cliente envia intenção de controle, renderiza snapshots e pode predizer somente o movimento local sujeito a reconciliação.
+- A carga de um golpe decorre do tempo/ticks que o servidor observou entre início e liberação. O cliente não envia potência final nem declara que houve contato.
+- O tempo de colisão e o estado da bola no instante do contato vêm da simulação autoritativa. Timestamps do cliente podem auxiliar exibição/diagnóstico, mas não reescrevem o passado.
+
+### Semântica proposta para comandos
+
+| Ação atual | Interpretação proposta no servidor | Campos e validação |
+|---|---|---|
+| `move` | Estado contínuo de direção, corrida e mira até ser substituído pelo próximo comando | `direction` finita, normalizada/clampada pelo servidor; `sprint` booleano; `aim` validada e limitada à quadra adversária. Definir se direção zero é comando de parada. |
+| `chargeStart` | Começa uma tentativa de golpe normal ou smash | Proposta: identificar o tipo (`regular`/`smash`) e capturar a tentativa atual. A mira continua recebida como estado contínuo e validado. O contrato atual não distingue claramente o tipo. |
+| `chargeRelease` | Finaliza carga e solicita o golpe iniciado pelo mesmo jogador | Exigir tentativa ativa, fase permitida e ordem de sequência; servidor calcula a carga observada e usa a mira validada mais recente. Limitar a duração da carga no servidor e rejeitar liberação sem início; `chargeCancel` descarta a tentativa sem disparar. |
+| `chargeCancel` | Cancela uma carga sem executar o golpe | Permitido ao perder foco, receber `pointercancel` ou abandonar a tentativa; sem carga ativa, é idempotente. O servidor também expira cargas esquecidas após a carga máxima mais uma tolerância de 5 s. |
+| `smash` | Removido como ação independente pelo baseline aprovado | Informar `shotType: "smash"` em `chargeStart`; entradas antigas com `action: "smash"` são rejeitadas pelo validador. |
+| `jump` / `dive` | Solicita ação uma vez; física e stamina decidem se é permitida | Sem custos/resultado fornecidos pelo cliente; validar fase, cooldown/recuperação, chão e recurso no servidor. |
+| `ability` | Solicita ativação de poder equipado | `slot` limitado a `0..2`; servidor valida poder escolhido, energia, cooldown, fase e alvo. Habilidades não entram na primeira fatia jogável sem serem planejadas separadamente. |
+
+O validador estrutural exige `seq` inteiro seguro positivo, `tick` inteiro seguro não negativo, direção por eixo em `[-1, 1]` e `shotType` em `chargeStart`; `smash` não é uma ação independente. `InputSessionGuard` verifica sequência crescente e a sala coalesce o movimento a no máximo 30 amostras/s. Permanecem pendentes janela temporal de tick, limite bruto de payload, rate limit de transporte/eventos, negociação de versão e compensação de contato. A mira é finita e assistida, mas ainda precisa de limites de protocolo específicos.
+
+### Estado replicado proposto
+
+- **Público:** versão de contrato acordada, tick do servidor, fase, posições/velocidades necessárias para renderizar jogadores e bola, estado de saque/rally, placar e eventos visíveis.
+- **Privado por jogador:** sequência confirmada, stamina, energia e cooldowns; enviar apenas ao dono da sessão. O servidor retém a cópia autoritativa.
+- Enviar snapshot completo ao entrar/reconectar; patches só podem depender de uma base identificada. O cliente descarta patches com base ausente e solicita/requer um snapshot completo conforme fluxo a definir.
+- O snapshot deve distinguir fase de lobby, jogo, intervalo, encerramento e desconexão. A máquina final de estados ainda precisa ser especificada junto ao fluxo de saque e ponto.
+
+### Decisões pendentes antes do transporte
+
+- Se protocolo `1` continua compatível ou se gameplay requer versão/envelope novo; comportamento para cliente incompatível.
+- Tipo do golpe no contrato, semântica de direção/mira e liberação sem carga ativa.
+- Tipo inteiro e inicial de `seq`/`tick`, janela permitida, limites de comando por segundo, tamanho máximo de payload, rate limiting (limitação de frequência) e reação a flood.
+- Limites dos vetores por eixo e política para normalizar, limitar ou rejeitar direção/mira fora do intervalo.
+- Frequências efetivas de simulação/publicação, tratamento de atraso do servidor e compensação máxima de contato.
+- Comportamento de desconexão no meio de um ponto e retomada do estado. Reconexão permanece fora da primeira fatia, mas a partida precisa de uma regra provisória para abandono.
+
+## Estado implementado - 2026-12-10
+
+- O cliente envia `move` em frequência nominal de 30 Hz, `chargeStart` e `chargeRelease` com sequência compartilhada. O servidor observa o tempo de carga e a janela de swing; o cliente não envia potência nem declara qualidade do golpe.
+- Ao iniciar, a sala cria um mundo Rapier por partida. A bola usa dois passos de física de 1/120 s por tick de jogo nominal de 1/60 s; estado público inclui posição, velocidade, atividade e evento. Os intervalos de ponto são conduzidos pelo motor de pontuação do servidor.
+- A velocidade considera carga, qualidade Perfect/Good, stamina, smash e aceleração de rally; a mira recebe retenção maior no Perfect. A liberação inicia um swing e o servidor tenta contato durante a janela, usando ainda uma caixa de alcance configurada, não a trajetória de uma raquete animada.
+- Rede, bola fora, primeiro quique e segundo quique encerram/continuam o rally conforme a regra; o servidor converte os eventos terminais em pontos e replica o placar. Stamina e confirmação de sequência seguem privadas.
+A tela online renderiza bola e placar, permite mirar pelo mouse e mostra Perfect/Good/Miss. O movimento local tem predição com replay de comandos não confirmados; as correções do servidor atualizam posição, stamina e ack, enquanto o rival segue interpolado. Ainda faltam teste ao vivo com dois clientes, contato da raquete física e validação do teto bruto de transporte com handshake/patch do Colyseus.
+
+### Bloqueio de comandos após encerramento - 2026-12-10
+
+- A fase `match-over` bloqueia comandos de movimento e início de golpe no servidor; a interface para de enviar movimento e não inicia carga fora da fase `playing`.
+- `between-points`, `between-games` e `between-sets` continuam permitindo movimento, sem permitir nova carga de golpe.
+
+### Encerramento estável da partida - 2026-12-10
+
+- `completed` é a fase terminal após `match-over`; não é convertida em `interrupted` quando alguém sai depois do resultado.
+- A sessão mantém a tela de resultado ao participante restante; nova sala exige sair da sala concluída.
+
+### Limites autoritativos para mira online - 2026-12-10
+
+- `move.aim` agora recebe validação de domínio no servidor, limitada à área de simples do lado adversário conforme os parâmetros compartilhados da quadra. O validador estrutural continua verificando formato e finitude.
+- Entradas fora da área não consomem `seq`; a mira permanece privada por sessão e a direção do golpe continua calculada pela simulação autoritativa.
+
+### Contato varrido da bola na zona de alcance - 2026-12-10
+
+- A sala usa os segmentos da trajetória recente da bola nos subpassos de física, aplica teste de interseção com o AABB de alcance e reposiciona o início da devolução no primeiro contato calculado.
+- A colisão ainda não segue uma raquete animada. Dimensões do volume e leitura do golpe continuam sujeitas a playtest.
+
+### Classificação do timing no instante de contato - 2026-12-10
+
+- O servidor ajusta o elapsed do swing pela fração da trajetória da bola que toca o volume no passo atual. A qualidade de devolução fica referenciada ao contato e não ao fim do tick de 60 Hz.
+- O saque segue seu caminho sem trajetória inicial de bola; usa a janela temporal própria. A cadência e o ajuste precisam de validação em partida ao vivo.
+
+### Swing visível sincronizado na partida online - 2026-12-10
+
+- Servidor replica tipo e tick de início do swing por jogador; o cliente desenha o modelo de raquete e anima smash com arco mais alto que o golpe comum.
+- O timer visual é limitado pela duração da animação configurada no servidor. A colisão continua baseada na caixa de alcance varrida; não sincroniza poses físicas do modelo.
+
+#### Razão de carga replicada para a pose do swing - 2026-12-10
+
+Após `chargeRelease` válido, o estado público do jogador inclui `swingType`, `swingStartTick` e `swingChargeRatio` para reproduzir os keyframes de preparação e acompanhamento no cliente. A razão é calculada pelo servidor no instante da soltura, limitada pelo tempo máximo de carga e zerada quando a pose expira ou é limpa. Não inclui a mira privada. O servidor continua decidindo contato, potência e resultado; a pose da raquete não é fonte de colisão.

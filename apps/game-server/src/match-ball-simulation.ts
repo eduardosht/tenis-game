@@ -1,0 +1,328 @@
+import {
+  applyChargeToAim,
+  findNetImpactVelocity,
+  findAssistedServiceShot,
+  findAssistedOpponentShot,
+  type Vector2,
+  type Vector3,
+  type HitQuality,
+} from "@tennis-duel/game-core";
+import type { ServeSide } from "@tennis-duel/game-core";
+import { trainingDefaults } from "@tennis-duel/game-config";
+import { createMatchPhysicsWorld, type MatchPhysicsWorld } from "@tennis-duel/game-physics/match-world";
+import type { MatchPlayerId } from "./lobby-session.js";
+import { getSegmentAabbContactFraction } from "./swept-aabb-contact.js";
+
+export const MATCH_PHYSICS_SUBSTEPS_PER_TICK = 2;
+
+export type BallEvent = "waiting" | "flying" | "net" | "serve_fault" | "bounce" | "double_bounce" | "out";
+
+export type MatchBallSnapshot = Readonly<{
+  active: boolean;
+  position: Vector3;
+  velocity: Vector3;
+  lastHitter: MatchPlayerId | null;
+  event: BallEvent;
+}>;
+
+export type BallLaunchResult =
+  | { launched: true; velocity: Vector3 }
+  | { launched: false; reason: "ball_out_of_reach" | "invalid_shot" | "unreachable" };
+
+export type RacketContact = Readonly<{
+  position: Vector3;
+  frameFraction: number;
+}>;
+
+const court = trainingDefaults.court;
+const ball = trainingDefaults.ball;
+const physicsSettings = {
+  gravity: trainingDefaults.physics.gravity,
+  fixedStepSeconds: trainingDefaults.physics.fixedStepSeconds,
+  court: {
+    halfWidth: court.singlesWidth / 2,
+    halfLength: court.length / 2,
+    sideRunoff: court.sideRunoff,
+    baselineRunoff: court.baselineRunoff,
+    netHeight: court.netHeight,
+  },
+  ball: { radius: ball.radius, restitution: ball.restitution },
+};
+
+const shotSettings = {
+  halfWidth: court.singlesWidth / 2,
+  halfLength: court.length / 2,
+  netClearance: court.netClearance,
+  netHeight: court.netHeight,
+  ballRadius: ball.radius,
+  landingMarginMeters: trainingDefaults.shot.aimAssistOffsetMeters,
+  elevationLimitDegrees: trainingDefaults.shot.elevationLimitDegrees,
+  netSafetyMarginMeters: trainingDefaults.shot.netSafetyMarginMeters,
+  searchSteps: trainingDefaults.shot.aimSearchSteps,
+};
+
+/** Server-owned Rapier world and ball. Each server tick advances two 120 Hz physics steps. */
+export class MatchBallSimulation {
+  private active = false;
+  private lastHitter: MatchPlayerId | null = null;
+  private event: BallEvent = "waiting";
+  private successfulRallies = 0;
+  private serveInFlight = false;
+  private currentServeSide: ServeSide = "deuce";
+  private groundWasContact = false;
+  private groundBounces = 0;
+  private recentBallPath: Vector3[] = [];
+
+  private constructor(private readonly physics: MatchPhysicsWorld) {}
+
+  static async create(): Promise<MatchBallSimulation> {
+    return new MatchBallSimulation(await createMatchPhysicsWorld(physicsSettings));
+  }
+
+  launch(
+    playerId: MatchPlayerId,
+    playerPosition: Vector2,
+    aim: Vector2 = { x: 0, z: -court.length * 0.35 },
+    speed = ball.initialSpeed,
+    chargeRatio = 0.5,
+    serveSide: ServeSide = "deuce",
+    quality: Exclude<HitQuality, "Miss"> = "Good",
+  ): BallLaunchResult {
+    if (!isFiniteVector2(playerPosition) || !isFiniteVector2(aim) || !Number.isFinite(speed) || speed <= 0) {
+      return { launched: false, reason: "invalid_shot" };
+    }
+    const isReturn = this.active;
+    const contact = isReturn ? this.getRacketContact(playerId, playerPosition) : null;
+    if (isReturn && !contact) {
+      return { launched: false, reason: "ball_out_of_reach" };
+    }
+    this.serveInFlight = !isReturn;
+    if (!isReturn) this.currentServeSide = serveSide;
+
+    const localPlayer = this.toPlayerLocal(playerId, playerPosition);
+    const localBall = contact?.position ?? this.toPlayerLocal(playerId, this.physics.ballBody.translation());
+    const localStart = this.active
+      ? { x: localBall.x, y: Math.max(localBall.y, ball.radius + 0.25), z: localBall.z }
+      : {
+          x: serveSide === "deuce" ? court.singlesWidth / 4 : -court.singlesWidth / 4,
+          y: 1.1,
+          z: localPlayer.z - 0.55,
+        };
+    const chargedAim = applyChargeToAim(
+      aim,
+      chargeRatio,
+      court.netClearance,
+      trainingDefaults.shot.minimumChargeMultiplier,
+      trainingDefaults.shot.maximumChargeMultiplier,
+    );
+    const assisted = isReturn
+      ? findAssistedOpponentShot(
+          localStart,
+          chargedAim,
+          speed,
+          trainingDefaults.physics.gravity.y,
+          quality === "Perfect" ? 1 : trainingDefaults.shot.goodAimRetention,
+          shotSettings,
+        )
+      : findAssistedServiceShot(
+          localStart,
+          chargedAim,
+          speed,
+          trainingDefaults.physics.gravity.y,
+          court.netHeight,
+          ball.radius,
+          trainingDefaults.shot.elevationLimitDegrees,
+          trainingDefaults.shot.netSafetyMarginMeters,
+          getServiceBox(serveSide),
+        );
+    const velocityLocal = assisted?.velocity ?? findNetImpactVelocity(
+      localStart,
+      chargedAim.x,
+      speed,
+      trainingDefaults.physics.gravity.y,
+      court.netHeight,
+      ball.radius,
+    );
+    if (!velocityLocal) return { launched: false, reason: "unreachable" };
+
+    const velocity = this.toCanonicalVector(playerId, velocityLocal);
+    this.physics.ballBody.setTranslation(this.toCanonicalVector(playerId, localStart), true);
+    this.physics.ballBody.setLinvel(velocity, true);
+    this.physics.ballBody.wakeUp();
+    this.recentBallPath = [{ ...this.physics.ballBody.translation() }];
+    this.active = true;
+    this.successfulRallies = isReturn ? this.successfulRallies + 1 : 0;
+    this.groundWasContact = false;
+    this.groundBounces = 0;
+    this.lastHitter = playerId;
+    this.event = "flying";
+    return { launched: true, velocity };
+  }
+
+  step(ticks = 1): MatchBallSnapshot {
+    if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks > 8) {
+      throw new RangeError("A quantidade de ticks deve ser um inteiro entre 0 e 8.");
+    }
+    if (!this.active) return this.getSnapshot();
+
+    this.recentBallPath = [{ ...this.physics.ballBody.translation() }];
+    for (let tick = 0; tick < ticks && this.active; tick += 1) {
+      for (let substep = 0; substep < MATCH_PHYSICS_SUBSTEPS_PER_TICK; substep += 1) {
+        this.physics.world.step();
+        this.recentBallPath.push({ ...this.physics.ballBody.translation() });
+        const contact = this.detectContactEvent();
+        if (contact) {
+          this.event = contact.event;
+        }
+        if (contact?.terminal) {
+          this.active = false;
+          this.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          break;
+        }
+      }
+    }
+    return this.getSnapshot();
+  }
+
+  getSnapshot(): MatchBallSnapshot {
+    const position = this.physics.ballBody.translation();
+    const velocity = this.physics.ballBody.linvel();
+    return {
+      active: this.active,
+      position: { x: position.x, y: position.y, z: position.z },
+      velocity: { x: velocity.x, y: velocity.y, z: velocity.z },
+      lastHitter: this.lastHitter,
+      event: this.event,
+    };
+  }
+
+  getSuccessfulRallies(): number {
+    return this.successfulRallies;
+  }
+
+  dispose(): void {
+    this.physics.dispose();
+  }
+
+  isWithinRacketReach(playerId: MatchPlayerId, playerPosition: Vector2): boolean {
+    return this.getRacketContact(playerId, playerPosition) !== null;
+  }
+
+  getRacketContact(playerId: MatchPlayerId, playerPosition: Vector2): RacketContact | null {
+    if (!this.active || !isFiniteVector2(playerPosition)) return null;
+    const localPlayer = this.toPlayerLocal(playerId, playerPosition);
+    const reach = trainingDefaults.racket.contactReach;
+    const bounds = {
+      minX: localPlayer.x + reach.minX,
+      maxX: localPlayer.x + reach.maxX,
+      minY: reach.minY,
+      maxY: reach.maxY,
+      minZ: localPlayer.z + reach.minZ,
+      maxZ: localPlayer.z + reach.maxZ,
+    };
+    const path = this.recentBallPath.length > 0
+      ? this.recentBallPath
+      : [{ ...this.physics.ballBody.translation() }];
+
+    for (let index = 1; index < path.length; index += 1) {
+      const start = this.toPlayerLocal(playerId, path[index - 1]!);
+      const end = this.toPlayerLocal(playerId, path[index]!);
+      const fraction = getSegmentAabbContactFraction(start, end, bounds);
+      if (fraction === null) continue;
+      return {
+        position: {
+          x: start.x + (end.x - start.x) * fraction,
+          y: start.y + (end.y - start.y) * fraction,
+          z: start.z + (end.z - start.z) * fraction,
+        },
+        frameFraction: (index - 1 + fraction) / (path.length - 1),
+      };
+    }
+
+    if (path.length === 1) {
+      const point = this.toPlayerLocal(playerId, path[0]!);
+      const fraction = getSegmentAabbContactFraction(point, point, bounds);
+      if (fraction !== null) return { position: point, frameFraction: 1 };
+    }
+    return null;
+  }
+
+  private detectContactEvent(): {
+    event: Exclude<BallEvent, "waiting" | "flying">;
+    terminal: boolean;
+  } | null {
+    const position = this.physics.ballBody.translation();
+    const isBeyondPlayableCourt =
+      Math.abs(position.x) > court.singlesWidth / 2 + ball.radius ||
+      Math.abs(position.z) > court.length / 2 + ball.radius;
+    if (isBeyondPlayableCourt || position.y < -ball.radius) {
+      return {
+        event: this.groundBounces > 0 ? "double_bounce" : this.serveInFlight ? "serve_fault" : "out",
+        terminal: true,
+      };
+    }
+
+    let hitNet = false;
+    this.physics.world.contactPair(this.physics.ballCollider, this.physics.netCollider, () => {
+      hitNet = true;
+    });
+    if (hitNet) return { event: this.serveInFlight ? "serve_fault" : "net", terminal: true };
+
+    let hitGround = false;
+    this.physics.world.contactPair(this.physics.ballCollider, this.physics.groundCollider, () => {
+      hitGround = true;
+    });
+    if (!hitGround) {
+      this.groundWasContact = false;
+      return null;
+    }
+    if (this.groundWasContact) return null;
+    this.groundWasContact = true;
+
+    const { x, z } = this.physics.ballBody.translation();
+    const opponentHalf = this.lastHitter === "player1" ? z < 0 : z > 0;
+    const inSinglesCourt =
+      Math.abs(x) <= court.singlesWidth / 2 && Math.abs(z) <= court.length / 2;
+    if (!opponentHalf || !inSinglesCourt) {
+      return { event: this.serveInFlight ? "serve_fault" : "out", terminal: true };
+    }
+
+    if (this.serveInFlight && this.lastHitter) {
+      const localPosition = this.toPlayerLocal(this.lastHitter, { x, y: position.y, z });
+      const box = getServiceBox(this.currentServeSide);
+      if (
+        localPosition.x < box.minX - ball.radius || localPosition.x > box.maxX + ball.radius ||
+        localPosition.z < box.minZ - ball.radius || localPosition.z > box.maxZ + ball.radius
+      ) return { event: "serve_fault", terminal: true };
+    }
+
+    this.groundBounces += 1;
+    this.serveInFlight = false;
+    return this.groundBounces >= 2
+      ? { event: "double_bounce", terminal: true }
+      : { event: "bounce", terminal: false };
+  }
+
+  private toPlayerLocal<T extends Vector2 | Vector3>(playerId: MatchPlayerId, vector: T): T {
+    return playerId === "player1" ? vector : { ...vector, x: -vector.x, z: -vector.z };
+  }
+
+  private toCanonicalVector<T extends Vector3>(playerId: MatchPlayerId, vector: T): T {
+    return playerId === "player1" ? vector : { ...vector, x: -vector.x, z: -vector.z };
+  }
+}
+
+function isFiniteVector2(value: Vector2): boolean {
+  return Number.isFinite(value.x) && Number.isFinite(value.z);
+}
+
+function getServiceBox(side: ServeSide): { minX: number; maxX: number; minZ: number; maxZ: number } {
+  const halfWidth = court.singlesWidth / 2;
+  const lineMargin = ball.radius + 0.25;
+  return {
+    minX: side === "deuce" ? -halfWidth + lineMargin : lineMargin,
+    maxX: side === "deuce" ? -lineMargin : halfWidth - lineMargin,
+    minZ: -court.serviceLineDistance + lineMargin,
+    maxZ: -court.netClearance - lineMargin,
+  };
+}

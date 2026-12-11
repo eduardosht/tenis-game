@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./input-session-guard": {
+      "types": "./dist/input-session-guard.d.ts",
+      "import": "./dist/input-session-guard.js"
     }
   },
   "scripts": {

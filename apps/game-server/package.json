@@ -11,7 +11,11 @@
   "dependencies": {
     "@colyseus/core": "^0.18.1",
     "@colyseus/schema": "^5.0.8",
-    "@colyseus/ws-transport": "^0.18.1"
+    "@colyseus/ws-transport": "^0.18.1",
+    "@tennis-duel/game-config": "workspace:*",
+    "@tennis-duel/game-core": "workspace:*",
+    "@tennis-duel/game-physics": "workspace:*",
+    "@tennis-duel/game-protocol": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

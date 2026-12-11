@@ -13,6 +13,10 @@ const httpServer = createServer((request, response) => {
     return;
   }
 
+  if (response.headersSent || response.writableEnded) {
+    return;
+  }
+
   response.writeHead(404, { "content-type": "application/json; charset=utf-8" });
   response.end(JSON.stringify({ error: "not_found" }));
 });

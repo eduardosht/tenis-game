@@ -3,24 +3,67 @@ export type Vector2 = {
   z: number;
 };
 
+export const MULTIPLAYER_PROTOCOL_VERSION = 1 as const;
+export const PROTOTYPE_DISPLAY_NAME_MAX_LENGTH = 24;
+
+export type MatchPlayerId = "player1" | "player2";
+export type MatchSettings = {
+  setsPerMatch: 1 | 3 | 5;
+  gamesPerSet: 1 | 3 | 6;
+};
+
+export type RoomJoinOptions = {
+  protocolVersion: typeof MULTIPLAYER_PROTOCOL_VERSION;
+  displayName: string;
+};
+
+export type RoomCreateOptions = RoomJoinOptions & {
+  matchSettings?: MatchSettings;
+};
+
+export type ReadyMessage = { ready: boolean };
+export type SetMatchSettingsMessage = MatchSettings;
+export type StartMatchMessage = Record<string, never>;
+
+export type RoomError = {
+  code:
+    | "invalid_message"
+    | "invalid_phase"
+    | "host_only"
+    | "players_not_ready"
+    | "room_closed"
+    | "stale_input"
+    | "input_rate_limited"
+    | "charge_expired";
+};
+
 export type InputAction =
   | "move"
   | "chargeStart"
   | "chargeRelease"
-  | "smash"
+  | "chargeCancel"
   | "jump"
   | "dive"
   | "ability";
 
-export type Input = {
+type SequencedInput = {
   seq: number;
   tick: number;
-  action: InputAction;
-  direction?: Vector2;
-  aim?: Vector2;
-  slot?: 0 | 1 | 2;
-  sprint?: boolean;
 };
+
+export type Input =
+  | (SequencedInput & {
+      action: "move";
+      direction: Vector2;
+      sprint: boolean;
+      aim?: Vector2;
+    })
+  | (SequencedInput & { action: "chargeStart"; shotType: "regular" | "smash" })
+  | (SequencedInput & { action: "chargeRelease" })
+  | (SequencedInput & { action: "chargeCancel" })
+  | (SequencedInput & { action: "jump" })
+  | (SequencedInput & { action: "dive"; direction?: Vector2 })
+  | (SequencedInput & { action: "ability"; slot: 0 | 1 | 2 });
 
 export type Snapshot = {
   tick: number;
@@ -45,6 +88,8 @@ export type Snapshot = {
 export type PrivateState = {
   ackSeq: number;
   stamina: number;
+  position: Vector2;
+  serverTick: number;
   energy: number;
   cooldownMs: number[];
 };
@@ -70,7 +115,7 @@ const INPUT_ACTIONS: readonly InputAction[] = [
   "move",
   "chargeStart",
   "chargeRelease",
-  "smash",
+  "chargeCancel",
   "jump",
   "dive",
   "ability",
@@ -84,7 +129,55 @@ const INPUT_KEYS = [
   "aim",
   "slot",
   "sprint",
+  "shotType",
 ] as const;
+
+const ROOM_JOIN_KEYS = ["protocolVersion", "displayName"] as const;
+const ROOM_CREATE_KEYS = [...ROOM_JOIN_KEYS, "matchSettings"] as const;
+
+export function isMatchSettings(value: unknown): value is MatchSettings {
+  if (!isRecord(value) || !hasOnlyKeys(value, ["setsPerMatch", "gamesPerSet"])) {
+    return false;
+  }
+
+  return (value.setsPerMatch === 1 || value.setsPerMatch === 3 || value.setsPerMatch === 5) &&
+    (value.gamesPerSet === 1 || value.gamesPerSet === 3 || value.gamesPerSet === 6);
+}
+
+function isValidDisplayName(value: unknown): value is string {
+  return typeof value === "string" &&
+    value.trim().length > 0 &&
+    value.trim().length <= PROTOTYPE_DISPLAY_NAME_MAX_LENGTH &&
+    value === value.trim() &&
+    !/[\u0000-\u001f\u007f]/u.test(value);
+}
+
+export function isRoomJoinOptions(value: unknown): value is RoomJoinOptions {
+  return isRecord(value) &&
+    hasOnlyKeys(value, ROOM_JOIN_KEYS) &&
+    value.protocolVersion === MULTIPLAYER_PROTOCOL_VERSION &&
+    isValidDisplayName(value.displayName);
+}
+
+export function isRoomCreateOptions(value: unknown): value is RoomCreateOptions {
+  if (!isRecord(value) || !hasOnlyKeys(value, ROOM_CREATE_KEYS)) return false;
+  if (!isRoomJoinOptions({ protocolVersion: value.protocolVersion, displayName: value.displayName })) {
+    return false;
+  }
+  return !("matchSettings" in value) || isMatchSettings(value.matchSettings);
+}
+
+export function isReadyMessage(value: unknown): value is ReadyMessage {
+  return isRecord(value) && hasOnlyKeys(value, ["ready"]) && typeof value.ready === "boolean";
+}
+
+export function isSetMatchSettingsMessage(value: unknown): value is SetMatchSettingsMessage {
+  return isMatchSettings(value);
+}
+
+export function isStartMatchMessage(value: unknown): value is StartMatchMessage {
+  return isRecord(value) && Object.keys(value).length === 0;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -105,7 +198,13 @@ function isFiniteVector2(value: unknown): value is Vector2 {
     Number.isFinite(value.z);
 }
 
-/** Structural validation for the documented input payload; protocol limits remain TBD. */
+function isMovementVector(value: unknown): value is Vector2 {
+  return isFiniteVector2(value) &&
+    value.x >= -1 && value.x <= 1 &&
+    value.z >= -1 && value.z <= 1;
+}
+
+/** Validates the approved structural input contract; room state rules remain server-side. */
 export function isInput(value: unknown): value is Input {
   if (!isRecord(value) || !hasOnlyKeys(value, INPUT_KEYS)) {
     return false;
@@ -113,26 +212,36 @@ export function isInput(value: unknown): value is Input {
 
   if (
     typeof value.seq !== "number" ||
-    !Number.isFinite(value.seq) ||
+    !Number.isSafeInteger(value.seq) ||
+    value.seq <= 0 ||
     typeof value.tick !== "number" ||
-    !Number.isFinite(value.tick) ||
+    !Number.isSafeInteger(value.tick) ||
+    value.tick < 0 ||
     typeof value.action !== "string" ||
     !INPUT_ACTIONS.includes(value.action as InputAction)
   ) {
     return false;
   }
 
-  if ("direction" in value && !isFiniteVector2(value.direction)) {
-    return false;
-  }
+  if ("aim" in value && !isFiniteVector2(value.aim)) return false;
 
-  if ("aim" in value && !isFiniteVector2(value.aim)) {
-    return false;
+  switch (value.action as InputAction) {
+    case "move":
+      return hasOnlyKeys(value, ["seq", "tick", "action", "direction", "sprint", "aim"]) &&
+        isMovementVector(value.direction) &&
+        typeof value.sprint === "boolean";
+    case "chargeStart":
+      return hasOnlyKeys(value, ["seq", "tick", "action", "shotType"]) &&
+        (value.shotType === "regular" || value.shotType === "smash");
+    case "chargeRelease":
+    case "chargeCancel":
+    case "jump":
+      return hasOnlyKeys(value, ["seq", "tick", "action"]);
+    case "dive":
+      return hasOnlyKeys(value, ["seq", "tick", "action", "direction"]) &&
+        (!("direction" in value) || isMovementVector(value.direction));
+    case "ability":
+      return hasOnlyKeys(value, ["seq", "tick", "action", "slot"]) &&
+        (value.slot === 0 || value.slot === 1 || value.slot === 2);
   }
-
-  if ("slot" in value && value.slot !== 0 && value.slot !== 1 && value.slot !== 2) {
-    return false;
-  }
-
-  return !("sprint" in value) || typeof value.sprint === "boolean";
 }

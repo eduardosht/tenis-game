@@ -2,6 +2,8 @@
 
 Status: APPROVED — requisitos da entrevista v1.0.
 
+Na fatia local de treino, a largura da quadra é ampliada para 11 m como ajuste visual/jogável provisório solicitado pelo usuário. Isso não redefine as dimensões da quadra de partidas oficiais; validar a leitura e o alcance manualmente.
+
 ## TRN-001
 Quadra livre individual compartilhada com multiplayer
 

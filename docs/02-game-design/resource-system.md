@@ -7,6 +7,8 @@ Stamina consumida por corrida e golpes potentes
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
+**Regra aprovada em 2026-12-08:** o smash acionado pelo botão direito consome 40% da stamina máxima por rebatida bem-sucedida, independentemente do tempo de carga. Em uma barra de 100%, o custo é de 40 pontos. O golpe normal conserva o custo proporcional à carga; o modo de treino com stamina infinita continua sem consumo.
+
 ## RES-002
 Regeneração passiva constante de stamina
 

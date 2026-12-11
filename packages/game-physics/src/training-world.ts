@@ -1,7 +1,8 @@
-import type { Collider, RigidBody, World } from "@dimforge/rapier3d";
+import type { Collider, RigidBody, World } from "@dimforge/rapier3d-compat";
 import { createPhysicsWorld, type PhysicsGravity } from "./index.js";
+import { loadRapier } from "./rapier.js";
 
-type RapierModule = typeof import("@dimforge/rapier3d");
+type RapierModule = Awaited<ReturnType<typeof loadRapier>>;
 
 export type TrainingPhysicsSettings = Readonly<{
   gravity: PhysicsGravity;
@@ -12,6 +13,10 @@ export type TrainingPhysicsSettings = Readonly<{
     sideRunoff: number;
     baselineRunoff: number;
     netHeight: number;
+  }>;
+  player: Readonly<{
+    start: Readonly<{ x: number; z: number }>;
+    collider: Readonly<{ halfHeight: number; radius: number; centerHeight: number }>;
   }>;
   ball: Readonly<{
     radius: number;
@@ -25,6 +30,8 @@ export type TrainingPhysicsSettings = Readonly<{
 export type TrainingPhysicsWorld = Readonly<{
   rapier: RapierModule;
   world: World;
+  playerBody: RigidBody;
+  playerCollider: Collider;
   ballBody: RigidBody;
   ballCollider: Collider;
   racketBody: RigidBody;
@@ -36,7 +43,7 @@ export type TrainingPhysicsWorld = Readonly<{
 export async function createTrainingPhysicsWorld(
   settings: TrainingPhysicsSettings,
 ): Promise<TrainingPhysicsWorld> {
-  const rapier = await import("@dimforge/rapier3d");
+  const rapier = await loadRapier();
   const world = await createPhysicsWorld(settings.gravity, settings.fixedStepSeconds);
 
   const floor = world.createRigidBody(
@@ -53,6 +60,25 @@ export async function createTrainingPhysicsWorld(
     floor,
   );
 
+  const playerBody = world.createRigidBody(
+    rapier.RigidBodyDesc.dynamic()
+      .setTranslation(settings.player.start.x, 0, settings.player.start.z)
+      .setCanSleep(false)
+      .lockRotations()
+      .setLinearDamping(0.5),
+  );
+  const playerCollider = world.createCollider(
+    rapier.ColliderDesc.capsule(
+      settings.player.collider.halfHeight,
+      settings.player.collider.radius,
+    )
+      .setTranslation(0, settings.player.collider.centerHeight, 0)
+      .setFriction(0.8)
+      .setRestitution(0)
+      .setRestitutionCombineRule(rapier.CoefficientCombineRule.Min),
+    playerBody,
+  );
+
   const net = world.createRigidBody(
     rapier.RigidBodyDesc.fixed().setTranslation(0, settings.court.netHeight / 2, 0),
   );
@@ -61,7 +87,9 @@ export async function createTrainingPhysicsWorld(
       settings.court.halfWidth + settings.court.sideRunoff,
       settings.court.netHeight / 2,
       0.04,
-    ),
+    )
+      .setRestitution(0)
+      .setRestitutionCombineRule(rapier.CoefficientCombineRule.Min),
     net,
   );
 
@@ -93,6 +121,8 @@ export async function createTrainingPhysicsWorld(
   return {
     rapier,
     world,
+    playerBody,
+    playerCollider,
     ballBody,
     ballCollider,
     racketBody,

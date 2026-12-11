@@ -2,6 +2,11 @@
 
 Status: APPROVED — requisitos da entrevista v1.0.
 
+## PHY-006
+Bola que não consegue passar acima da rede colide com ela e cai
+
+**Aceite:** um golpe abaixo da altura da rede toca a colisão física, perde o movimento horizontal e cai; um golpe com trajetória suficiente continua cruzando normalmente.
+
 ## PHY-001
 Aceleração por rebatida definida em testes
 

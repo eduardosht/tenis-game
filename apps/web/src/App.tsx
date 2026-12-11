@@ -1,20 +1,32 @@
-import { useState } from "react";
-import { TrainingScene } from "./game/TrainingScene";
+import { lazy, Suspense, useState } from "react";
 import { useTrainingStore } from "./game/training-store";
 import "./App.css";
 
+const TrainingScene = lazy(() => import("./game/TrainingScene").then((module) => ({ default: module.TrainingScene })));
+const LobbyScreen = lazy(() => import("./multiplayer/LobbyScreen").then((module) => ({ default: module.LobbyScreen })));
+
 export function App() {
-  const [screen, setScreen] = useState<"home" | "training">("home");
+  const [screen, setScreen] = useState<"home" | "training" | "multiplayer">("home");
   const resetTraining = useTrainingStore((state) => state.reset);
 
   if (screen === "training") {
     return (
-      <TrainingScene
-        onExit={() => {
-          resetTraining();
-          setScreen("home");
-        }}
-      />
+      <Suspense fallback={<main className="screen-loading" role="status">Preparando o treino…</main>}>
+        <TrainingScene
+          onExit={() => {
+            resetTraining();
+            setScreen("home");
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  if (screen === "multiplayer") {
+    return (
+      <Suspense fallback={<main className="screen-loading" role="status">Conectando à sala…</main>}>
+        <LobbyScreen onExit={() => setScreen("home")} />
+      </Suspense>
     );
   }
 
@@ -43,7 +55,9 @@ export function App() {
           >
             Entrar no treino <span aria-hidden="true">↗</span>
           </button>
-          <p className="local-note"><span /> Jogo local · sem cadastro ou conexão
+          <button className="secondary-cta" onClick={() => setScreen("multiplayer")} type="button">
+            Jogar com um amigo
+          </button>          <p className="local-note"><span /> Jogo local · sem cadastro ou conexão
           </p>
         </div>
 

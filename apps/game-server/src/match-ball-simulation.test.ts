@@ -1,0 +1,87 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { MatchBallSimulation } from "./match-ball-simulation.js";
+
+describe("MatchBallSimulation", () => {
+  let simulation: MatchBallSimulation | undefined;
+
+  afterEach(() => {
+    simulation?.dispose();
+    simulation = undefined;
+  });
+
+  it("launches a server-generated shot into the opponent half", async () => {
+    simulation = await MatchBallSimulation.create();
+
+    const result = simulation.launch("player1", { x: 0, z: 9.4 });
+
+    expect(result.launched).toBe(true);
+    expect(simulation.getSnapshot()).toMatchObject({ active: true, event: "flying", lastHitter: "player1" });
+    if (result.launched) expect(result.velocity.z).toBeLessThan(0);
+  });
+
+  it("mirrors the second player's shot back through canonical coordinates", async () => {
+    simulation = await MatchBallSimulation.create();
+
+    const result = simulation.launch("player2", { x: 0, z: -9.4 });
+
+    expect(result.launched).toBe(true);
+    if (result.launched) expect(result.velocity.z).toBeGreaterThan(0);
+    expect(simulation.getSnapshot().lastHitter).toBe("player2");
+  });
+
+  it("keeps a low-power serve inside the selected diagonal service box", async () => {
+    simulation = await MatchBallSimulation.create();
+
+    const result = simulation.launch("player1", { x: 0, z: 9.4 }, { x: 0, z: -8 }, 11, 0.1);
+
+    expect(result.launched).toBe(true);
+    if (result.launched) expect(result.velocity.z).toBeLessThan(0);
+    let snapshot = simulation.getSnapshot();
+    for (let index = 0; index < 1_500 && snapshot.active && snapshot.event !== "bounce"; index += 1) {
+      snapshot = simulation.step(1);
+    }
+    expect(snapshot.event).toBe("bounce");
+    expect(snapshot.active).toBe(true);
+    expect(snapshot.position.x).toBeLessThan(0);
+    expect(snapshot.position.z).toBeGreaterThan(-6.6);
+    expect(snapshot.position.z).toBeLessThan(-0.5);
+  });
+
+  it("mirrors the target service box when the server changes court side", async () => {
+    simulation = await MatchBallSimulation.create();
+
+    const result = simulation.launch("player1", { x: 0, z: 9.4 }, { x: 0, z: -4 }, 20, 0.5, "ad");
+    expect(result.launched).toBe(true);
+
+    let snapshot = simulation.getSnapshot();
+    for (let index = 0; index < 1_500 && snapshot.active && snapshot.event !== "bounce"; index += 1) {
+      snapshot = simulation.step(1);
+    }
+    expect(snapshot.event).toBe("bounce");
+    expect(snapshot.position.x).toBeGreaterThan(0);
+    expect(snapshot.position.z).toBeGreaterThan(-6.6);
+    expect(snapshot.position.z).toBeLessThan(-0.5);
+  });
+
+  it("rejects a launch outside racket reach and detects a terminal contact", async () => {
+    simulation = await MatchBallSimulation.create();
+    const first = simulation.launch("player1", { x: 0, z: 9.4 });
+    expect(first.launched).toBe(true);
+    expect(simulation.launch("player2", { x: 0, z: -9.4 })).toEqual({
+      launched: false,
+      reason: "ball_out_of_reach",
+    });
+
+    let snapshot = simulation.getSnapshot();
+    for (let index = 0; index < 1_500 && snapshot.active && snapshot.event !== "bounce"; index += 1) {
+      snapshot = simulation.step(1);
+    }
+
+    expect(snapshot.event).toBe("bounce");
+    expect(snapshot.active).toBe(true);
+    for (let index = 0; index < 100 && snapshot.active; index += 1) snapshot = simulation.step(8);
+    expect(snapshot.event).toBe("double_bounce");
+    expect(snapshot.active).toBe(false);
+    expect(["net", "double_bounce", "out"]).toContain(snapshot.event);
+  });
+});

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createPhysicsWorld, PHYSICS_STEP_SECONDS } from "./index.js";
+import { loadRapier } from "./rapier.js";
 
 const worlds: Awaited<ReturnType<typeof createPhysicsWorld>>[] = [];
 
@@ -14,7 +15,7 @@ describe("Rapier physics foundation", () => {
     const world = await createPhysicsWorld({ x: 0, y: 0, z: 0 });
     worlds.push(world);
 
-    expect(world.timestep).toBe(PHYSICS_STEP_SECONDS);
+    expect(world.timestep).toBeCloseTo(PHYSICS_STEP_SECONDS, 8);
   });
 
   it("rejects non-finite gravity instead of creating an invalid world", async () => {
@@ -24,7 +25,7 @@ describe("Rapier physics foundation", () => {
   });
 
   it("prevents a fast body from tunneling through a kinematic collider with CCD", async () => {
-    const rapier = await import("@dimforge/rapier3d");
+    const rapier = await loadRapier();
     const world = await createPhysicsWorld({ x: 0, y: 0, z: 0 });
     worlds.push(world);
 

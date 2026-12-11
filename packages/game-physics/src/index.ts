@@ -1,4 +1,5 @@
-import type { World } from "@dimforge/rapier3d";
+import type { World } from "@dimforge/rapier3d-compat";
+import { loadRapier } from "./rapier.js";
 
 export type PhysicsGravity = Readonly<{
   x: number;
@@ -28,7 +29,7 @@ export async function createPhysicsWorld(
     throw new RangeError("O passo da física deve ser um número positivo e finito.");
   }
 
-  const rapier = await import("@dimforge/rapier3d");
+  const rapier = await loadRapier();
   const world = new rapier.World({ ...gravity });
   world.timestep = timeStepSeconds;
 

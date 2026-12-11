@@ -4,7 +4,7 @@
 
 Esta build serve para experimentar uma sessão individual na quadra 3D. Ela reutiliza o Game Core e a física Rapier para movimento, colisões e golpes. Os defaults ficam centralizados em `packages/game-config/src/training.ts` e foram autorizados para teste como provisórios e editáveis; nenhum deles aprova o balanceamento final.
 
-Requisitos diretamente exercitados nesta etapa: PRD-004, PRD-005, PRD-010; MOV-001 a MOV-005 e MOV-007 a MOV-010; SHT-001, SHT-003 a SHT-010; PHY-002, PHY-004 e PHY-005; TRN-001 a TRN-004, TRN-006 e TRN-008; ART-004, ART-009, ART-012, ART-015 e ART-017; UX-005 e UX-016.
+Requisitos diretamente exercitados nesta etapa: PRD-004, PRD-005, PRD-010; MOV-001 a MOV-005, MOV-007 a MOV-010, MOV-012 e MOV-014 a MOV-016; SHT-001, SHT-003 a SHT-010; PHY-002, PHY-004 e PHY-005; TRN-001 a TRN-004, TRN-006 e TRN-008; CHR-011; ART-004, ART-007, ART-009, ART-012, ART-015, ART-017 e ART-018; UX-005 e UX-016.
 
 ## Iniciar
 
@@ -17,28 +17,71 @@ pnpm dev
 
 Abra `http://localhost:5173`, entre no treino e aguarde a contagem inicial. Para finalizar a sessão, use **Menu** no topo da tela.
 
-O Vite usa o carregador nativo de configuração do Node.js 24 e mantém o cache em `.vite/web`, fora de `node_modules`. O servidor Colyseus inicia com o registro de salas vazio, conforme o escopo desta versão.
+O Vite usa o carregador nativo de configuração do Node.js 24 e mantém o cache em `.vite/web`, fora de `node_modules`. O servidor Colyseus registra a sala privada `match`; a interface ainda não se conecta a ela. A física usa `@dimforge/rapier3d-compat` 0.21.0 e aguarda sua inicialização WebAssembly antes de criar o mundo.
 
 ## Roteiro
 
 1. Na tela inicial, confirme que o acesso disponível é o treino local.
-2. Entre no treino. A contagem deve começar em 3 e o lançador deve iniciar sozinho.
-3. Use `W`, `A`, `S`, `D` para se deslocar. Tente as diagonais, corra com `Shift` e confirme que o mascote não atravessa a rede nem sai dos limites definidos.
+2. Entre no treino. A contagem deve começar em 3 e o lançador deve iniciar sozinho. Confirme que o personagem aparece inteiro na quadra antes e depois da contagem; repita a verificação após movimento, golpe, salto, mergulho e recuperação.
+3. Deixe o foco no controle de velocidade e use `W`, `A`, `S`, `D` para se deslocar; confirme que as diagonais funcionam, que as setas ainda ajustam o controle e que soltar WASD interrompe o movimento. Corra com `Shift` e verifique os limites da quadra. Observe se as pernas alternam com o passo e se o tronco acompanha a direção sem parecer rígido.
 4. Mova o mouse sobre a quadra para alterar a mira. A mira é mantida somente no lado adversário.
-5. Segure o botão esquerdo e solte para iniciar o golpe. Varie o instante da soltura para observar `Perfeito`, `Bom` e erros no contato.
-6. Use o botão direito quando a bola estiver próxima para tentar o smash.
-7. Recolha e reabra o painel. Ajuste a velocidade do lançador entre os extremos do controle e confirme que a bola continua sendo lançada.
-8. Desative **Stamina infinita**, corra com movimento, deixe a barra regenerar e faça um golpe carregado para perceber o efeito provisório da stamina na potência.
-9. Confirme que o resumo de bolas, rebatidas, erros e percentual muda. Saia ao menu e entre novamente para verificar que a sessão reinicia.
+5. Observe o marcador no saibro do seu lado: ele deve indicar a queda estimada da bola e acompanhar a trajetória; compare-o com a sombra que fica diretamente sob a bola.
+6. Segure o botão esquerdo: confirme que a raquete prepara o golpe enquanto carrega. Solte e observe o deslocamento lateral, a elevação para bolas mais altas, o contato, a continuação e o retorno à posição inicial. Observe também a rotação do tronco e a transferência de peso; tente clicar novamente durante a animação, que não deve reiniciar. Varie o instante da soltura para observar `Perfeito`, `Bom` e erros no contato. Registre se a sequência parece natural em forehand, bolas altas e smash; essa avaliação manual continua aberta.
+7. Em um golpe `Perfeito` ou `Bom`, mire perto da rede e confirme que a assistência ajusta a queda para dentro da quadra adversária e que a trajetória passa acima da rede. Repita mirando para as laterais e o fundo.
+8. Use o botao direito quando a bola estiver proxima: confirme a preparacao do corpo e da raquete acima da postura normal, a varredura lateral, o contato e uma devolucao mais potente. Confira se a bola continua cruzando a rede e respeita o teto de velocidade.
+9. Recolha e reabra o painel. Ajuste a velocidade do lançador entre os extremos do controle e confirme que a bola continua sendo lançada.
+10. Desative **Stamina infinita**, corra com movimento, deixe a barra regenerar e faça um golpe carregado para perceber o efeito provisório da stamina na potência.
+11. Confirme que o resumo de bolas, rebatidas, erros e percentual muda. Saia ao menu e entre novamente para verificar que a sessão reinicia.
+12. Observe a bola em voo contra o saibro, linhas e fundo. Confirme se o tamanho e o amarelo facilitam acompanhar sua trajetória sem fazer o contato parecer ocorrer antes da sobreposição visual com a raquete.
+13. Desative **Stamina infinita** e pressione `Espaço` em pé. Confirme a elevação do personagem e a redução da barra; aguarde aterrissar antes de continuar.
+14. Espere a bola vir baixa, quase tocando o chão. Segure `W` em direção à bola e pressione `F`: confirme o mergulho com extensão da raquete, a tentativa automática de devolução sem clique e o consumo de stamina. A rebatida só deve contar se o sensor físico alcançar a bola abaixo do limite provisório. Confirme o bloqueio do movimento durante a recuperação e que ele volta após levantar.
+15. Repita o mergulho sem tecla direcional e com stamina abaixo do custo configurado. Observe o direcionamento padrão e confirme que, sem stamina suficiente, nem o mergulho nem a tentativa de golpe começam. A direção, o alcance, a altura máxima de contato e a força da devolução são defaults ainda sujeitos ao playtest.
 
+### Checagem adicional do deslocamento e do mascote
+
+- Pressione D e depois A por cerca de um segundo. O jogador deve correr de lado mantendo o rosto voltado para a quadra; as pernas e os joelhos alternam o passo sem virar as costas.
+- Pressione `S` primeiro em repouso e depois logo apos correr com `W`. O jogador deve recuar em marcha a re enquanto preserva o angulo de frente atual; confira o passo invertido, a inclinacao para tras e que ele nao gire para o sentido do deslocamento.
+- Observe tronco, braco livre, cotovelos, pernas e joelhos durante caminhada e corrida com Shift. A passada lateral deve ter movimento proprio e retornar suavemente a postura de espera.
+- Confirme que a mao azul tem palma, dedos e polegar ao redor do cabo e que permanece presa a empunhadura ao parar, carregar, golpear e mergulhar.
+- Confira a silhueta arredondada e mais alongada, o aro suave do painel facial e os dois olhos; compare de frente e de costas com a referencia. O personagem nao deve desaparecer nem sair da tela nas poses testadas.
+- No smash com botao direito, compare preparacao do corpo e elevacao da raquete com o golpe normal. Observe o ponto de contato, a potencia da bola, o cruzamento da rede e se a bola cai dentro da quadra adversaria.
+- Repita com Shift e em diagonal. Registre passos cruzados, deslizamento aparente, mao separada do grip ou oscilacao excessiva; os valores atuais continuam provisionais.
+- Na raquete (ART-018), confira aro oval, cordas, ponte, grip e continuidade visual durante carga, contato e mergulho. A escala visual `0.90` e o sensor `0.34 x 0.32 x 0.19 m` devem manter contato previsivel sem ampliar o alcance configurado.
 ## Testes automatizados relacionados
 
+### Profundidade por carga do golpe
+
+- Mire na mesma região horizontal e compare um toque, uma carga parcial e a carga completa, mantendo stamina e timing semelhantes. A bola deve aterrissar progressivamente mais longe da rede conforme a barra carrega, sem ultrapassar os limites da quadra.
+- Confira o medidor durante a carga: o preenchimento deve ficar restrito ao anel externo e usar cores intensas e brilho progressivo ao lado do personagem.
+- Faça uma devolução com pouca força e confirme que a bola toca a rede, perde o movimento horizontal e cai junto a ela.
+- Repita com força suficiente e confirme que a bola cruza a rede.
+
 - `packages/game-config/src/training.test.ts`: defaults provisórios e limite do controle de velocidade.
-- `packages/game-core/src/training.test.ts`: normalização, limites da quadra, movimento, stamina, mira, timing, potência, limite de velocidade e trajetória balística.
+- `apps/web/src/game/racket-animation.test.ts`: pose em repouso, preparação carregada, movimento lateral, contato na altura estimada, continuação, retorno, elevação do smash e limites da animação.
+- `apps/web/src/game/character-animation.test.ts` e `apps/web/src/game/racket-model.test.ts`: direção e suavidade da rotação, passada alternada com flexão de joelhos, parâmetros provisórios e ponto de pegada dentro do grip.
+- `apps/web/src/game/mascot-model.test.ts`: limites e proporcoes do corpo bean, painel facial, olhos, palma e dedos da mao.
+- `packages/game-core/src/training.test.ts`: normalização, limites da quadra, movimento, stamina, mira, timing, potência, limite de velocidade, previsão de queda e assistência de trajetória com margem sobre a rede.
 - `packages/game-physics/src/ccd.test.ts`: passo de física e prevenção de atravessamento por objeto rápido.
+- `packages/game-physics/src/initialization.test.ts`: inicialização concorrente do WebAssembly antes do primeiro passo de física.
 - `packages/game-physics/src/training-world.test.ts`: passo de 120 atualizações por segundo e contato do sensor de raquete com a bola.
 - `apps/web/src/game/training-setup.test.ts`: alcance do alvo do lançador nas velocidades mínima e máxima.
 - `apps/web/src/game/training-store.test.ts`: estatísticas e controles do treino.
+- `apps/web/e2e/training.spec.ts`: contagem, personagem com malhas visíveis e dimensão mínima dentro da câmera em repouso, carga, golpe, movimento, salto, mergulho e recuperação; rotação gradual ao correr para ambos os lados, articulação de cotovelos/joelhos, mão ancorada ao grip, movimento da raquete, marcador de queda, posição 3D do jogador, lançamento automático, devolução que cruza a rede, contato Rapier, custo de stamina, bloqueio durante a recuperação e ausência de erros no navegador.
+- `docs/08-planning/testing-strategy.md`: camadas, comandos e critérios de aceite de testes.
+
+### Registro da alteração de carga e medidor - 2026-12-09
+
+- `pnpm test`: passou, 75 testes em 15 arquivos.
+- `pnpm typecheck`: passou, 9 tarefas.
+- `pnpm build`: passou, 6 tarefas. O Vite reportou o aviso existente de chunk maior que 500 kB.
+- Teste E2E e validação visual/manual: pendentes; não foram executados nesta alteração.
+
+### Registro das cores do medidor e colisão na rede - 2026-12-09
+
+- `pnpm test`: passou, 77 testes em 15 arquivos.
+- `pnpm typecheck`: passou, 9 tarefas.
+- `pnpm build`: passou, 6 tarefas. O Vite manteve o aviso de chunk maior que 500 kB.
+- Teste E2E e validação visual/manual: pendentes; a colisão da bola com a rede foi verificada no teste automatizado do mundo Rapier.
 
 Execute `pnpm test`, `pnpm typecheck` e `pnpm build` depois de instalar as dependências. Registre aqui os resultados reais antes de considerar a build verificada.
 
@@ -61,12 +104,433 @@ Os itens bloqueados não são considerados aprovados. Repetir as verificações 
 - Smoke check do Vite com o plugin React e cache fora de `node_modules`: a página e `src/main.tsx` responderam com status 200.
 - `pnpm dev` completo após essas alterações: não executado. O clone fornecido está somente para leitura neste ambiente; a instalação offline em uma cópia gravável também foi bloqueada pela permissão de criar links simbólicos do pnpm. Revalidar localmente após atualizar o clone.
 
+### Correção do congelamento do treino - 2026-12-04
+
+- O Chrome em modo headless reproduziu erros não tratados durante `world.step()`: o Vite servia o WebAssembly do pacote Rapier padrão como um arquivo, deixando as funções WebAssembly indisponíveis. Isso interrompia o ciclo de quadros antes de atualizar a contagem e o movimento.
+- A física agora usa o pacote oficial compatível com bundlers, na mesma versão Rapier 0.21.0, e compartilha uma inicialização aguardada antes de construir mundos. Foi adicionado um teste de regressão para executar o primeiro passo físico.
+- Os testes direcionados e os limites da validação após a correção estão registrados na seção **Revalidação da correção** abaixo.
+
+### Revalidação da correção - 2026-12-04
+
+- `pnpm test -- packages/game-physics/src/initialization.test.ts packages/game-physics/src/ccd.test.ts packages/game-physics/src/training-world.test.ts` foi executado, mas quatro casos que criam mundo falharam porque `@dimforge/rapier3d-compat` não está instalado neste ambiente; um caso de validação de entrada passou.
+- `pnpm --filter @tennis-duel/game-physics typecheck` também foi executado e bloqueado pela mesma dependência ausente.
+- `pnpm install --lockfile-only --ignore-scripts` foi tentado, mas o sandbox bloqueou a criação de um link simbólico do pnpm com `EPERM`. `pnpm-lock.yaml` permanece sem a nova resolução; o lockfile, já não versionado antes desta correção, precisa ser regenerado em um ambiente que permita ao pnpm concluir.
+- A validação manual no navegador após a correção continua pendente. Depois de instalar as dependências, rode `pnpm install`, `pnpm test`, `pnpm typecheck`, `pnpm build` e `pnpm dev`.
+
+### Nova falha no navegador - 2026-12-04
+
+- Após a contagem terminar, a captura mostra `Cannot read properties of undefined (reading '__wbindgen_export')` no painel e o jogador não responde. A troca anterior do pacote, portanto, não passou no aceite de navegador.
+- O carregador agora usa o import padrão documentado pelo Rapier. A suíte Playwright valida posição real do jogador, primeiro lançamento, erro do painel e erros de console; resultado depende de instalar e executar a dependência correta no navegador.
+- A origem interna exata da referência `__wbindgen_export` permanece pendente até coletar o rastreamento completo com a versão do pacote confirmada.
+
+### Execução da camada de testes - 2026-12-04
+
+- Testes de unidade de Game Core, configuração e estado: 17 passaram em 4 arquivos.
+- Build e verificação de tipos de `game-core` e `game-config`: passaram; os pacotes agora emitem declarações `.d.ts` para os consumidores TypeScript.
+- Testes e verificação de tipos de `game-physics`: bloqueados porque `@dimforge/rapier3d-compat` não está instalado neste ambiente.
+- Verificação de tipos de `apps/web`: bloqueada porque `game-physics` não pôde gerar suas declarações sem a dependência anterior.
+- `pnpm test:e2e`: não executado; o executável Playwright ainda não está instalado. A tentativa de atualizar o lockfile segue bloqueada por `EPERM` ao criar link simbólico do pnpm.
+- Não foi feita nova validação visual após a troca para importação padrão do Rapier. O aceite permanece pendente até instalar dependências, executar o teste no navegador e repetir o roteiro manual.
+
+### Revalidação após atualizar o lockfile - 2026-12-04
+
+- `pnpm-lock.yaml` agora registra `@dimforge/rapier3d-compat@0.21.0` e `@playwright/test@1.65.2`, com os pacotes transitivos correspondentes. As licenças diretas verificadas são Apache-2.0; a auditoria de dependências transitivas continua pendente.
+- `pnpm install --lockfile-only --frozen-lockfile --ignore-scripts --offline --store-dir .pnpm-store`: passou. Valida que manifestos e lockfile são consistentes, mas não baixa nem instala dependências.
+- `pnpm install --lockfile-only --ignore-scripts`: bloqueado por `EPERM` ao criar o link simbólico do registro de projetos do pnpm. Uma tentativa com o armazenamento dentro do projeto evitou esse bloqueio, mas a resolução online parou em `ENOTFOUND registry.npmjs.org`.
+- `pnpm test`: 23 testes passaram em 7 arquivos; 3 suítes de física não iniciaram porque `@dimforge/rapier3d-compat` não está instalado.
+- `pnpm --filter @tennis-duel/game-config typecheck` e `pnpm --filter @tennis-duel/game-core typecheck`: passaram.
+- `git diff --check`: passou; mostrou apenas avisos de conversão de finais de linha em dois documentos existentes.
+- A integração física e a verificação de tipos de `apps/web` seguem bloqueadas pela dependência ausente. Playwright e navegador também não foram instalados, então o teste E2E e a validação visual continuam pendentes.
+
+### Revalidação no VSCode - 2026-12-06
+
+- O repositório correto abriu no VSCode. O terminal Git Bash integrado apresentou erros de sincronização (`get_proc_lock`) e não executou o comando de instalação de forma confiável.
+- No terminal do projeto, `pnpm dev` foi executado, mas falhou porque `turbo` não está instalado/ligado em `node_modules`.
+- `pnpm test` foi executado, mas falhou porque `vitest` não está instalado/ligado em `node_modules`.
+- `pnpm install --offline --store-dir .pnpm-store` foi bloqueado porque falta o tarball `playwright@1.65.2` no cache local. A tentativa filtrada para `@tennis-duel/web` também foi bloqueada pela ausência de `@react-three/fiber@9.8.2`. A tentativa online anterior falhou com `ENOTFOUND registry.npmjs.org`.
+- Revisão do fluxo encontrou que o listener de teclado descartava WASD quando um controle não textual do painel tinha foco. O treino agora aceita movimento com foco no controle deslizante de velocidade, e o teste E2E cobre esse caso sem remover o foco.
+- O teste E2E, a física Rapier e a execução visual continuam pendentes: as dependências ausentes impedem iniciar o app e reproduzir a origem completa de `__wbindgen_export` nesta rodada.
+- `git -c core.whitespace=cr-at-eol diff --check`: passou.
+
+### Revalidação da raquete e da bola visível - 2026-12-07
+
+- Foram adicionados keyframes provisórios para repouso, preparação, contato e continuação. A animação gráfica e o corpo cinemático da raquete recebem a mesma posição e orientação; o braço direito acompanha a empunhadura. Um golpe ativo não é substituído por uma nova entrada e continua até completar sua animação.
+- A esfera visível usa raio provisório de 0,045 m; o collider Rapier mantém 0,034 m. Material e sombra continuam amarelo e sombra no chão.
+- `pnpm test`: 34 testes passaram em 11 arquivos. `pnpm typecheck`: 9 tarefas passaram. `pnpm build`: 6 tarefas passaram; o bundle principal permanece acima do aviso de 500 kB.
+- `pnpm exec playwright test --project=chromium --list`: identificou o cenário E2E. A primeira tentativa sem configuração local não encontrou o Chromium gerenciado. Com `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` apontando para o Chrome instalado, `pnpm test:e2e` passou (1/1), cobrindo animação de carga, golpe não cancelável, retorno ao repouso, movimento, lançador e ausência de erros de runtime, rede e console.
+- Na tela local em `http://localhost:5173`, a cena voltou a mostrar `Simulação ativa`, a bola lançada e nenhum erro de simulação no painel. A tecla `W` moveu a quadra sob a câmera de acompanhamento. A validação visual não substitui o teste E2E nem o playtest de contato, smash e timing.
+- A tela inicialmente carregou uma otimização Vite antiga de `game-config` e mostrou `animation.rest` indefinido. Parar o Vite, limpar o cache gerado `.vite/web/deps` e reiniciar resolveu a falha. O servidor de desenvolvimento permanece ativo para validação local.
+- O E2E identificou um pedido de `favicon.ico` sem recurso (404); foi adicionado `apps/web/public/favicon.svg` e a verificação final de respostas HTTP passou.
+- `pnpm install --offline --frozen-lockfile --ignore-scripts --store-dir .pnpm-store` permaneceu bloqueado por `EPERM` na criação de link simbólico do workspace. Para completar a checagem de tipos neste ambiente, a cópia local ignorada de `game-config/dist` em `node_modules` foi atualizada manualmente; isso não altera os fontes versionados.
+
+### Revalidação local e no navegador - 2026-12-07
+
+- O workspace aberto no VSCode aponta para `C:\Users\Pichau\Projetos\tenis-game`; a aplicação local está disponível em `http://localhost:5173` e o servidor de jogo inicia na porta `2567`.
+- `pnpm test`: 28 testes passaram em 10 arquivos.
+- `pnpm typecheck`: 9 tarefas passaram em 6 pacotes.
+- `pnpm build`: 6 tarefas passaram. O bundle principal do navegador tem 5.500,93 kB após minificação, acima do aviso padrão de 500 kB; a compilação terminou sem falha.
+- `pnpm test:e2e` no Chromium: 1 teste passou. A contagem termina, WASD move o jogador mesmo com o slider focado, soltar W interrompe o movimento, o lançador dispara e a página não apresenta erro de runtime, painel ou console.
+- Conferência do treino local: estado `Simulação ativa`, sem mensagem de falha no painel. A contagem de bolas e erros aumentou enquanto a cena ficou sem comandos de rebatida; os acertos permaneceram em zero nesse período ocioso.
+- Uma tentativa exploratória de automatizar a rebatida com temporização de mouse no Chromium headless não foi estável e não foi incluída como critério aprovado. Rebatida, timing e smash seguem pendentes de validação manual.
+- A validação automatizada confirma inicialização, movimento, parada e lançamento. Ainda falta o roteiro manual de mira, rebatida, smash, stamina e reinício da sessão; o aceite dessas interações não é inferido a partir do teste E2E atual.
+
+### Revalidação das dinâmicas de rebatida e previsão - 2026-12-07
+
+- O Game Core agora procura uma queda assistida no lado adversário e só aceita a trajetória se o ponto de cruzamento superar a rede com uma margem configurável. Um teste E2E executa um golpe cronometrado e confirma que a bola segue para o lado adversário acima do topo da rede.
+- A raquete recebe um alvo de contato previsto pela posição e velocidade atuais da bola. A animação amplia o deslocamento lateral e ajusta sua altura no contato dentro de limites provisórios; o teste unitário verifica o alcance alto e o teste E2E verifica o deslocamento lateral e vertical durante a preparação.
+- O marcador de queda no lado do jogador usa a previsão de próximo contato com o solo. Continua separado da sombra que acompanha a bola no momento atual.
+- `pnpm test`: 38 testes passaram em 11 arquivos.
+- `pnpm typecheck`: 9 tarefas passaram em 6 pacotes.
+- `pnpm build`: 6 tarefas passaram. O bundle principal ficou em 5.506,59 kB, acima do aviso de 500 kB; a compilação terminou sem falha.
+- `pnpm test:e2e`: 2 testes passaram no Chrome instalado. Foram verificados movimento/preparação da raquete, marcador no lado do jogador, inicialização sem erros e uma devolução real que cruza a rede para o lado adversário.
+- O primeiro E2E encontrou uma cópia otimizada antiga do Game Core no cache gerado do Vite; limpar esse cache e reiniciar `pnpm dev` resolveu a tela em branco. A aplicação está novamente disponível em `http://localhost:5173`.
+- O teste automatizado não substitui a validação manual de alcance em bolas altas e laterais, de smash e de timing. Os limites de alcance, a margem da rede e o marcador permanecem provisórios.
+
+### Revalidação de salto e mergulho - 2026-12-07
+
+- `pnpm test`: passou com 41 testes em 11 arquivos, incluindo estados e custos de stamina no Game Core e integração de salto com o piso Rapier.
+- `pnpm typecheck`: passou com 9 tarefas em 6 pacotes.
+- `pnpm build`: passou com 6 tarefas. O bundle principal ficou em 5.510,54 kB (1.991,76 kB gzip), acima do aviso padrão de 500 kB; a compilação terminou sem falha.
+- `pnpm test:e2e` inicialmente não iniciou os cenários porque o Chromium gerenciado pelo Playwright não está instalado. Reexecutado com `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` apontando para o Chrome local, passou com 3 cenários em 24,9 s: contagem/movimento/lançador, devolução cruzando a rede, e salto/mergulho com custo e bloqueio durante a recuperação.
+- O E2E confirma o comportamento mecânico. O usuário validou salto, mergulho e recuperação; os parâmetros permanecem provisórios, e o refinamento visual/naturalidade foi registrado abaixo como pendente de `ART-007`.
+- A matriz de navegadores Firefox e Edge não foi executada. O servidor local continua disponível em `http://localhost:5173`.
+- Validação manual do usuário: salto, mergulho e recuperação foram aceitos mecanicamente. O movimento das pernas, do corpo e da raquete no golpe ainda não parecia natural; uma primeira camada procedural foi adicionada nesta iteração da fase 3. A aceitação subjetiva dessa camada ainda está pendente; a fase 8 mantém o refinamento esportivo definitivo de `ART-007`.
+
+### Primeira camada procedural de animação - 2026-12-07
+
+- `packages/game-config/src/training.ts` centraliza parâmetros provisórios para cadência dos passos, balanço das pernas, oscilação/inclinação do tronco, rotação de preparação e continuação, e transferência de peso.
+- A pose é calculada por função determinística e aplicada ao modelo atual durante deslocamento, corrida, salto, mergulho e golpe. A transformação visual da raquete continua sincronizada com o sensor Rapier; a física e o instante de contato não foram alterados.
+- Testes unitários verificam alternância de pernas, inclinação, poses de golpe e presença dos parâmetros. Playwright verifica o movimento renderizado e as poses durante o golpe. Capturas locais confirmam execução da cena; somente o playtest do usuário pode dizer se o resultado parece natural.
+- `pnpm test`: 47 testes passaram em 12 arquivos.
+- `pnpm typecheck`: 9 tarefas passaram.
+- `pnpm build`: 6 tarefas passaram; o bundle principal continua acima do aviso de 500 kB.
+- `pnpm test:e2e`: 3 cenários passaram no Chrome instalado, com `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` e `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5174`.
+- A validação subjetiva das pernas, do tronco e do golpe segue pendente; Firefox/Edge e a avaliação final com referências esportivas continuam na fase 8.
+
+### Postura lateral e devolução rasteira automática - 2026-12-07
+
+- A postura de espera usa rotação lateral provisória de `-0,48 rad` para deixar o braço e a raquete mais visíveis na câmera atual. O golpe normal por clique permanece inalterado.
+- O usuário confirmou que `F` deve rebater automaticamente. O mergulho agora anima a inclinação do corpo, extensão do braço de apoio e varredura baixa da raquete. A tentativa só registra ponto de contato se o sensor Rapier tocar uma bola até `0,66 m` de altura e dentro do alcance horizontal provisório de `1,55 m`; F ainda consome stamina e mantém o bloqueio até levantar.
+- A trajetória baixa atualiza o alvo da raquete enquanto a bola permanece rasteira e próxima, evitando que o jogador ultrapasse a bola durante o mergulho. O parâmetro de carga automática é `65%` e permanece provisório.
+- `pnpm test`: 51 testes passaram em 12 arquivos; `pnpm typecheck`: 9 tarefas passaram; `pnpm build`: 6 tarefas passaram.
+- `pnpm test:e2e`: 3 cenários passaram no Chrome instalado em 24,5 s. O cenário de mergulho observou uma bola baixa, executou `W` + `F` sem clique e confirmou uma rebatida real, custo de stamina e recuperação bloqueando movimento.
+- Capturas locais conferiram a postura de espera e o mergulho com a raquete visível. A naturalidade continua sob avaliação do usuário; velocidade de aproximação, altura máxima, alcance e força ainda são parâmetros de protótipo.
+
+### Proteção contra desaparecimento do personagem - 2026-12-07
+
+- A regressão foi reproduzida no servidor antigo em `localhost:5173`: a cena tinha malhas do personagem, mas o ângulo de postura veio indefinido da configuração otimizada em cache. Isso gerou rotação `NaN`, ocultando o boneco; ao usar `F`, a mesma instância também falhava por não conter a pose de mergulho `ready`.
+- `calculatePlayerRootRotation` agora mantém a transformação finita quando um valor de postura estiver ausente. A checagem visual E2E conta apenas malhas com limites finitos e valida que ocupem uma área mínima da tela, dentro da câmera.
+- O E2E confere o personagem em repouso, carregamento, golpe, movimento, salto, mergulho e recuperação. A previsão de queda é verificada logo após o primeiro lançamento, para não perder o estado transitório durante outras ações.
+- Para atualizar a instância de desenvolvimento, parei o `pnpm dev` antigo, removi somente o cache gerado `.vite/web/deps` e reiniciei `pnpm dev` pela raiz no VSCode. A tela voltou sem o erro do painel e com o personagem visível.
+- `pnpm test`: 52 testes passaram em 12 arquivos. `pnpm typecheck`: 9 tarefas passaram. `pnpm build`: 6 tarefas passaram; o bundle principal ficou em 5.517,88 kB, acima do aviso padrão de 500 kB.
+- `pnpm test:e2e` no Chromium local, contra `http://127.0.0.1:5173`: 3 cenários passaram, incluindo devolução que cruza a rede e salto/mergulho com personagem presente durante todas as etapas.
+- A validação automatizada não substitui o playtest subjetivo da naturalidade das animações. Firefox e Edge não foram executados nesta rodada.
+
 ## Limites conhecidos
 
 - Não há dois jogadores, salas, placar de tênis, saque, regras de game/set, reconexão ou validação no servidor.
 - Não há poderes, energia especial, troca de poderes nem cooldowns.
-- Salto e mergulho ainda não foram ligados aos controles.
+- Salto e mergulho estão ligados a `Espaço` e `F`; distância, velocidade inicial, custos e recuperação permanecem provisórios e pedem validação manual.
 - A stamina infinita se aplica ao treino; energia especial não está disponível porque o sistema de poderes está fora desta fatia.
 - O percentual usa sucessos e erros registrados. A definição de uma tentativa — por golpe ou por bola lançada — continua pendente de validação.
 - Velocidades, timing, custos e regeneração são valores provisórios. O resultado desta sessão deve orientar a próxima revisão.
-- A build precisa ser conferida nos navegadores-alvo e em diferentes proporções de tela. Testes de desempenho não foram executados nesta etapa.
+- A build precisa ser conferida nos navegadores-alvo e em diferentes proporções de tela. Testes de desempenho não foram executados nesta etapa; o bundle principal continua acima do limite que aciona o aviso de tamanho.
+
+### Validacao da passada lateral e da raquete - 2026-12-07
+
+- pnpm test: 58 testes passaram em 13 arquivos. pnpm typecheck: 9 tarefas passaram. pnpm build: 6 tarefas passaram; o bundle principal ficou em 5,522.15 kB após minificação e segue acima do aviso padrão de 500 kB.
+- pnpm test:e2e no Chromium local: 3 cenários passaram em 23.9 s. O primeiro cobre deslocamento A/D nos dois sentidos, alternância lateral das pernas, compensação do tronco/braço, orientação estável, personagem visível e modelo da raquete montado.
+- Os testes de geometria confirmam cabeça oval vazada, cordas cruzadas e volumes finitos para garganta, cabo, grip e tampa. A interface de teste verifica ao menos seis malhas, a cama de cordas e dimensões válidas durante a sessao.
+- O primeiro E2E encontrou que uma dependência local antiga podia omitir parâmetros novos e produzir rotação NaN. O fallback de animação foi coberto por teste unitário; a aparencia usa a geometria procedural provisória conforme ARC-024.
+- pnpm install offline frozen-lockfile nao concluiu neste ambiente: o Windows bloqueou a criação do link simbolico exigido pelo pnpm com EPERM. Para esta validação, o pacote local instalado foi sincronizado manualmente com o build do workspace; a reinstalação normal precisa ser feita em ambiente que permita esse link.
+
+### Corrida articulada e pega da raquete - 2026-12-07
+
+- Requisitos relacionados: `MOV-001`, `MOV-003` a `MOV-005`, `MOV-009`, `MOV-010`, `CHR-011`, `ART-007` e `ART-018`. Nenhum requisito aprovado foi alterado; o giro e os ajustes de animação são provisórios.
+- A passada agora alterna pernas e joelhos mantendo o rosto voltado para a quadra nos dois sentidos A/D. Bracos e pernas tem segmentos articulados; o deslocamento para os lados nao gira o personagem de costas.
+- A mão de golpe acompanha um ponto fixo na empunhadura do modelo em repouso, carga, golpe, corrida, salto, mergulho e recuperação. O E2E confere distância menor que `0,001` unidade entre a mão e o anchor do grip.
+- `pnpm test`: 61 testes passaram em 13 arquivos. `pnpm typecheck`: 9 tarefas passaram. `pnpm build`: 6 tarefas passaram; o bundle principal ficou em 5.526,63 kB, acima do aviso de 500 kB.
+- `pnpm test:e2e` no Chrome instalado: 3 cenários passaram em 25,8 s. O fluxo cobriu corrida A/D, orientação, articulação, contato da mão com o grip, golpes, salto, mergulho e visibilidade do personagem.
+- A tela local foi inspecionada e carregou com o personagem e a raquete visíveis. A aceitação da naturalidade pelo usuário e a matriz Firefox/Edge permanecem pendentes.
+
+### Smash com retorno mais potente - 2026-12-07
+
+- A assistencia de mira ganhou uma segunda busca para alvos mais profundos no lado adversario quando a velocidade do smash nao permite uma trajetoria curta segura. A busca respeita margem sobre a rede, elevacao maxima e limites da quadra.
+- `pnpm test`: 67 testes passaram em 14 arquivos; inclui calculo de trajetoria profunda a 24 m/s. `pnpm typecheck`: 9 tarefas passaram. `pnpm build`: 6 tarefas passaram; o bundle principal ficou em 5.528,19 kB e continua acima do aviso de 500 kB.
+- `pnpm test:e2e` passou em Chromium nos 4 cenarios em 31,5 s. O fluxo de smash confirmou preparo alto da raquete, contato real sem erro no painel, potencia superior e cruzamento da rede.
+- Validar manualmente a sensacao de potencia, o timing e a naturalidade da sequencia; Firefox e Edge continuam pendentes.
+
+### Bean alongado, raquete proporcional e recuo - 2026-12-07
+
+- Compare a silhueta frontal e lateral com a imagem de referência: corpo um pouco mais alto que largo, ainda arredondado; face clara deslocada com aro; olhos visíveis durante corrida e recuo.
+- Confira se a mão permanece no grip, se a raquete parece proporcional ao personagem e se o ajuste de escala não dificulta localizar o ponto de contato.
+- Pressione `S` parado e depois de avançar com `W`; confira marcha para trás com orientação preservada, pernas alternadas e tronco compensando o movimento. Repita `S+A` e `S+D` para validar diagonais sem giro em direção à rede.
+- Repita o mergulho `F` contra bolas baixas em 16 m/s. Confirme a rebatida automática quando a bola está ao alcance e observe a recuperação antes de voltar a mover.
+- A versão usa aproximação procedural da referência 2D. Para reproduzir um modelo 3D exato, ainda é necessário fornecer um arquivo GLB/GLTF com licença de uso definida.
+- Resultado automatizado desta rodada: 67 testes unitários, 9 tarefas de typecheck, 6 tarefas de build e 4 cenários E2E Chromium passaram; o teste de mergulho passou também em três repetições. A aceitação visual e a naturalidade continuam pendentes de validação manual.
+
+### Camera elevada, carga do smash, pegada e rastro - 2026-12-07
+
+1. Entre no treino e confirme que a camera elevada acompanha suavemente o jogador; veja as duas metades da quadra, a rede e os quatro cantos das linhas principais.
+2. Segure o clique esquerdo e depois o direito: o medidor circular deve aparecer sobre o personagem e encher ate 100%; solte e confirme golpe normal/smash, respectivamente. Compare cargas curtas e longas. A raquete e o corpo devem preparar o smash enquanto o botao estiver pressionado. Ao soltar, o golpe deve varrer de lado e para cima, atingir a bola no contato fisico e continuar o movimento sem salto de pose.
+3. Observe a palma na parte baixa do cabo durante repouso, preparacao, contato e continuacao. A mao nao deve atravessar ou se soltar da empunhadura.
+4. Acompanhe a bola durante o voo: deve haver um rastro azul-ciano curto, afunilado e com desaparecimento gradual. Confirme que ele nao permanece parado nem encobre a bola ou a quadra.
+5. Compare a forca de smash curto e carregado. Registre se a diferenca e perceptivel e se a bola continua dentro do limite de velocidade e da quadra adversaria.
+
+Os valores atuais de camera, carga, potencia e rastro sao defaults provisorios editaveis; este roteiro nao substitui a aprovacao manual desses parametros.
+
+### Revalidação do ambiente local - 2026-12-07
+
+- `pnpm test`: 72 testes passaram em 15 arquivos. `pnpm typecheck`: 9 tarefas passaram. `pnpm build`: 6 tarefas passaram; o bundle principal ficou em 5.534,51 kB e permanece acima do aviso de 500 kB.
+- A aba do Chrome em `http://localhost:5173/` abriu em branco. O console registrou que o módulo carregado de `@tennis-duel/game-core` não exportava `calculateSmashPowerMultiplier`, embora `packages/game-core/src/training.ts` e o build atual exportem a função.
+- A porta 5173 e o lock de desenvolvimento continuam ocupados por uma instância anterior. O ambiente desta validação não conseguiu encerrar esse processo; o teste E2E falhou ao iniciar/reutilizar o servidor e, portanto, não foi aprovado nem concluído nesta rodada.
+- É necessário parar o `pnpm dev` antigo no terminal que o iniciou e executar `pnpm dev` novamente. Depois, repetir `pnpm test:e2e` e confirmar manualmente que a aba não está branca, que o treino inicia e que os controles do roteiro funcionam.
+
+### Recompilação e tentativa de retomada - 2026-12-07
+
+- `pnpm exec turbo run build --force`: 6 tarefas passaram sem cache; o módulo compilado de `@tennis-duel/game-core` contém `calculateSmashPowerMultiplier`. `pnpm test`: 72 testes passaram em 15 arquivos. `pnpm typecheck`: 9 tarefas passaram. `pnpm exec playwright test --list`: 12 casos carregados.
+- `pnpm dev` iniciou o Vite em `localhost:5173` e o servidor Colyseus em `2567`, com reotimização das dependências pelo Vite. O navegador conectado a esta sessão não conseguiu alcançar a porta local para confirmar o conteúdo visual; não registrei a correção em runtime como validada.
+- O E2E no endereço padrão falhou ao iniciar por causa da instância antiga. A execução isolada em `127.0.0.1:5174`, agora com `--bypass-lock`, ficou aguardando a disponibilidade do servidor sem listar cenários e foi interrompida após 150 s. O teste de navegador continua pendente e não foi aprovado.
+
+### Correção da dependência local desatualizada e recompilação - 2026-12-08
+
+- A tela branca vinha da resolução de `@tennis-duel/game-core` para uma cópia antiga em `node_modules`, sem a exportação `calculateSmashPowerMultiplier`. O Vite agora aponta os três módulos usados pelo treino (`game-config`, `game-core` e `game-physics/training-world`) diretamente para o código-fonte do monorepo e os exclui da otimização de dependências. Isso evita servir cópias antigas desses módulos durante desenvolvimento e build.
+- `pnpm exec turbo run build --force`: 6 tarefas passaram sem cache; `vite build` transformou 47 módulos. O aviso de bundle acima de 500 kB permanece (5.534,51 kB).
+- `pnpm test`: 72 testes passaram em 15 arquivos. `pnpm typecheck`: 9 tarefas passaram. `pnpm exec playwright test --list`: 12 casos foram carregados.
+- Foi tentado `pnpm test:e2e` em `127.0.0.1:5174`, usando o Chrome local e o servidor isolado com `--bypass-lock`; o Playwright não detectou a URL de prontidão e não iniciou nenhum cenário. A tentativa foi interrompida, portanto E2E e confirmação no navegador continuam pendentes, sem serem marcados como aprovados.
+
+### Quadra, câmera fixa, medidor e leitura da bola - 2026-12-08
+
+- A largura da quadra local foi ampliada para 10,5 m; as linhas, rede, limites físicos, colisões e assistência de mira continuam vinculados ao mesmo parâmetro. A medida é provisória do treino arcade e não redefine quadras oficiais.
+- A câmera agora fica fixa e enquadra a quadra; o personagem se desloca sem a câmera acompanhar. O medidor de carga foi reduzido, removido o texto visível, posicionado ao lado do jogador e usa um arco circular azul-vermelho.
+- A esfera visível foi ampliada para raio de 0,07 m mantendo o collider físico inalterado em 0,034 m. O rastro passou a branco e teve a opacidade e a largura reduzidas para permanecer leve.
+- `pnpm test`: 73 testes passaram em 15 arquivos. `pnpm typecheck`: 9 tarefas passaram. `pnpm exec turbo run build --force`: 6 tarefas passaram; o bundle principal ficou em 5.534,05 kB, acima do aviso de 500 kB.
+- No Chrome em `localhost:5173`, o treino abriu, mostrou o mascote e enquadrou a quadra inteira com câmera fixa. O personagem se deslocou sem a câmera acompanhar. O shader do rastro agora declara o atributo `color` usado pela geometria; antes dessa correção o console havia registrado erro de compilação do shader.
+- `pnpm test:e2e` foi tentado contra o servidor ativo e em porta isolada, mas o processo de teste não conseguiu reutilizar `localhost:5173` e o servidor temporário esbarrou no lock do Vite. Nenhum cenário E2E iniciou; não está aprovado. Falta validar visualmente a carga durante o pressionamento e a leitura do rastro branco em movimento.
+
+### Zoom, anel de carga e custo do smash - 2026-12-08
+
+- A câmera recebeu aproximação leve, mantendo ângulo e campo de visão; conferir no playtest que os quatro cantos seguem visíveis.
+- O medidor circular permanece pequeno e sem texto, com centro transparente; a faixa de carga é azul-clara no início e progride até vermelho.
+- O smash do botão direito consome 40% da stamina máxima em cada rebatida bem-sucedida (40 pontos em 100), sem depender do tempo de carga. O custo do golpe normal segue proporcional à carga. O modo de stamina infinita continua sem consumo.
+- `pnpm test`: 74 testes passaram em 15 arquivos. `pnpm typecheck`: 9 tarefas passaram. `pnpm build`: 6 tarefas passaram; o bundle principal segue acima do aviso de 500 kB.
+- E2E não foi executado nesta rodada; validar visualmente o anel durante a carga e a redução da barra após um smash bem-sucedido.
+
+### Ajuste de leitura da quadra e do medidor - 2026-12-08
+
+- O anel de força foi reduzido de 38 px para 32 px em desktop e de 34 px para 28 px em telas menores; o recorte interno acompanha a redução e preserva apenas o aro preenchido.
+- A largura provisória da quadra de treino passou de 10,5 m para 11 m. Colisões, limites e mira continuam usando o parâmetro centralizado de largura; a medida não altera a quadra oficial.
+- Próxima validação manual: confirmar se a bola, o jogador e as linhas continuam legíveis com a quadra mais larga, e se o anel permanece visível junto ao personagem sem competir com a ação.
+
+### Motor compartilhado de pontuação - 2026-12-09
+
+- Implementado `packages/game-core/src/match.ts` para pontos, deuce, games, sets, formatos de partida, alternância de saque, troca de lados, intervalos e vencedor.
+- `pnpm test`: 85 testes passaram em 16 arquivos, incluindo 8 casos do motor de pontuação.
+- `pnpm typecheck`: 9 tarefas passaram.
+- `pnpm build`: 6 tarefas passaram; Vite ainda alerta que o pacote JavaScript excede 500 kB.
+- E2E não executado. O motor ainda não está conectado à interface de partida nem a uma sala Colyseus; integração segue como próxima fatia.
+## Estado da validação multiplayer
+
+- A sala privada e o estado de lobby têm testes automatizados de regras; isso não substitui teste manual de dois navegadores.
+- Pendente: validar em dois navegadores criação, compartilhamento de convite, entrada do segundo jogador, prontidão, configurações e início. O cliente web já conversa com a sala usando o SDK Colyseus 0.18.10.
+- Pendente: sincronizar movimento, bola, física e placar com autoridade do servidor; o modo treino continua local.
+- O bundle de navegador do SDK Colyseus 0.18.10 está em `apps/web/public/vendor/`; sua licença MIT está junto ao bundle. `VITE_GAME_SERVER_URL` permite configurar o endpoint do servidor; o padrão local usa a porta 2567.
+- Smoke de integração Node com dois clientes passou: criar, entrar, ambos prontos e iniciar a sala. O E2E da tela inicial passou; o E2E de dois navegadores encontrou e levou à correção de um conflito no fallback HTTP. A repetição ficou bloqueada pelo auto-review ao iniciar o servidor Vite, por tentativa de telemetria externa do Visual Studio; não foi tratada como aprovada.
+- `pnpm test`: 90 testes passaram em 17 arquivos; `pnpm typecheck`: 9 tarefas passaram; `pnpm build`: 6 tarefas passaram. O Vite mantém o alerta de bundle acima de 500 kB.
+- Smoke test do servidor: a porta padrão 2567 já estava ocupada; em 2568 o processo iniciou, mas a verificação HTTP local expirou sem resposta. Repetir a validação de saúde e da sala em ambiente sem conflito de porta.
+
+### Contrato estrutural de inputs online - 2026-12-10
+
+- Registrada a aprovação `DEC-MP-001` para o baseline do protocolo autoritativo. `Input` agora é discriminado por ação: `move` exige direção e sprint; `chargeStart` exige `shotType` (`regular`/`smash`); `chargeRelease`, `jump`, `dive` e `ability` têm campos permitidos próprios. O evento independente `smash` foi removido do contrato.
+- Validador estrutural exige `seq` inteiro seguro positivo, `tick` inteiro seguro não negativo, componentes de direção em `[-1, 1]`, campos por ação e tipo de golpe explícito. Ele não aplica janela temporal, fase ou tamanho bruto da mensagem; esses controles dependem do transporte/estado da sala.
+- `InputSessionGuard` verifica sequência crescente por instância; os estados contínuos são coalescidos e amostrados a no máximo 30 vezes/s. O guard já está ligado à sala para os comandos `move`. Janela temporal, taxa de eventos pontuais e limite bruto no transporte continuam pendentes.
+- `pnpm exec vitest run packages/game-protocol/src`: 8 testes em 2 arquivos passaram. `pnpm --filter @tennis-duel/game-protocol build` passou. `pnpm typecheck`: 9 tarefas passaram.
+- Prova isolada no Node `v24.16.0`: `createTrainingPhysicsWorld` criou o mundo Rapier, executou um passo com `1/120 s` e liberou os recursos. Não mede performance por sala nem taxa sustentada.
+- Não foram iniciados o cliente web nem o servidor de jogo. Integração da simulação com a sala e sincronização continuam pendentes.
+
+### Primeira camada de movimento autoritativo - 2026-12-10
+
+- `MatchRoom` agora cria `MatchMovementSession` ao iniciar; o servidor processa entradas `move` em passo nominal de 60 Hz, publica posições canônicas no estado Colyseus a 30 Hz e envia confirmação de sequência/stamina somente ao cliente correspondente. A movimentação reutiliza o `Game Core` e defaults provisórios do treino; não implementa bola, golpes, regras ou placar.
+- O segundo jogador usa coordenadas de controle locais e tem posição espelhada no estado canônico. Um teste detectou o primeiro vetor de movimento invertido para esse lado; a transformação foi corrigida.
+- `pnpm exec vitest run packages/game-protocol/src apps/game-server/src/match-movement-session.test.ts`: 12 testes em 3 arquivos passaram (8 do protocolo e 4 da sessão de movimento).
+- Typecheck isolado do servidor passou com `tsc --noEmit` e um `tsconfig` temporário apontando diretamente para os fontes atuais dos pacotes workspace. A primeira tentativa, usando declarações antigas em `dist`, encontrou divergência de tipos; a verificação foi corrigida para usar a fonte e passou. O arquivo temporário foi removido. O typecheck/build padrão do workspace ainda depende de links locais que não puderam ser criados: `pnpm install --lockfile-only --offline` falhou com `EPERM` no cache pnpm e junctions foram negadas pelo ambiente. Build atual do servidor não foi confirmado.
+- Não foram iniciados o cliente web nem o servidor Colyseus. A interface ainda não envia `input` nem mostra as posições autoritativas; teste de dois clientes continua pendente.
+
+
+### Movimento online conectado no cliente - 2026-12-10
+
+- Quando a sala entra em in_progress, a tela abre a quadra 3D online. WASD/setas controlam o jogador local; Shift solicita corrida. Comandos move saem a 30 Hz com sequência crescente e tick observado do servidor.
+- O cliente renderiza as posições públicas recebidas, suaviza a interpolação visual, rotaciona a visão para manter o próprio lado próximo e mostra stamina/ack privados do próprio jogador.
+- pnpm --filter @tennis-duel/web typecheck passou; pnpm --filter @tennis-duel/web build passou. Vite reportou o chunk principal com 5,549 kB, acima do aviso de 500 kB.
+- pnpm exec vitest run apps/web/src/multiplayer/movement-input.test.ts packages/game-protocol/src apps/game-server/src/match-movement-session.test.ts: 14 testes em 4 arquivos passaram.
+- Não foi aberto navegador nem iniciado o cliente/servidor local. A integração online ainda não foi validada ao vivo; bola, golpes, regras e placar seguem pendentes.
+
+
+### Divisão dos chunks do frontend - 2026-12-10
+
+- TrainingScene, LobbyScreen e a cena de partida carregam sob demanda. A build do frontend passou; o chunk inicial ficou em 230,34 kB (72,80 kB gzip), deixando a cena 3D fora do carregamento inicial.
+- A build ainda informa chunks grandes: react-three-fiber 917,29 kB e TrainingScene 4.389,29 kB. O tamanho total transferido e a divisão adicional da cena precisam de trabalho; este registro não representa medição em navegador.
+- pnpm --filter @tennis-duel/web typecheck passou após a alteração.
+
+### Build após lazy loading da quadra online - 2026-12-10
+
+- O build final criou chunks próprios para lobby (8,70 kB) e partida (5,53 kB); a tela inicial continuou com 230,34 kB (72,80 kB gzip). A quadra usa react-three-fiber (917,29 kB), e o treino usa um chunk de 4.389,29 kB.
+- Typecheck e build do frontend passaram após esta alteração. O aviso de chunks grandes permanece para os módulos 3D. A validação é de build, sem execução em navegador.
+### Física, golpes e pontuação online - 2026-12-10
+
+- A sala cria o mundo físico somente depois do comando do anfitrião. A bola avança em dois passos Rapier de 1/120 s por tick nominal de 1/60 s; `chargeStart`/`chargeRelease` medem potência no relógio do servidor. O cliente envia mira e renderiza bola/placar recebidos.
+- O servidor usa assistência de trajetória para golpes que passam pela rede; se não houver trajetória de quadra alcançável, tenta uma trajetória de impacto na rede. A zona de rebatida é uma caixa espacial configurada na liberação; não representa ainda colisão com uma raquete animada.
+- O primeiro quique dentro do lado adversário mantém a bola ativa; o segundo quique, bola fora ou rede encerra o ponto. Esses eventos são convertidos em pontos pelo motor compartilhado; intervalos, games, sets e vencedor são publicados.
+- Typecheck do frontend e typecheck isolado do servidor passaram. Typecheck do pacote de física passou. Build de produção do frontend passou com chunks lazy: entrada 230,34 kB; R3F 917,29 kB; treino 4.389,29 kB.
+- Testes focados: 29 testes passaram em 7 arquivos, incluindo movimento, protocolo, trajetórias Rapier, ponto na rede/duplo quique e atribuição de pontuação. O teste de duplo quique também verifica que o primeiro quique não encerra o rally.
+- A validação ao vivo com dois clientes não foi feita; não foram iniciados navegador, jogo nem servidor local. Build padrão do servidor continua pendente por links workspace que este ambiente não conseguiu instalar.
+- Limitações para a próxima fatia: colisão física da raquete, janela de timing Perfect/Good/Miss, validação completa de saque/troca de lados, integração com dois clientes e fechamento dos limites de rede do protocolo.
+
+### Verificação após integração da sala - 2026-12-10
+
+- Typecheck web, typecheck do pacote de física e typecheck isolado das fontes atuais do servidor passaram. `pnpm exec vitest run` focado em bola, pontuação, movimento, protocolo e motor de partida: 29 testes em 7 arquivos passaram.
+- O build padrão do servidor foi tentado após compilar os pacotes workspace; falhou porque os links locais de `@tennis-duel/*` estão ausentes neste checkout, causando resolução de declarações antigas e subpaths inexistentes. A tentativa não iniciou o servidor.
+- Não foram abertos navegador nem cliente web. Não há evidência de partida conectada entre dois clientes; aceite online permanece pendente.
+
+### Duas tentativas de saque no servidor - 2026-12-10
+
+- A simulação diferencia falta no saque (rede ou primeiro contato fora do lado adversário) de erro durante o rally. A primeira falta deixa a sala aguardando novo saque; na segunda, o motor atribui o ponto ao recebedor.
+- A interface mostra “Falta no saque”. As caixas diagonais oficiais e a alternância do lado de saque por ponto ainda não foram implementadas.
+- Testes focados de bola e pontuação: 8 passaram em 2 arquivos. Typecheck do frontend e do Game Core passaram. Sem inicializar cliente ou servidor.
+
+### Caixa diagonal e alternância de saque - 2026-12-10
+
+- A partida guarda `serveSide` no motor de pontuação e alterna Deuce/Ad a cada ponto atribuído. A simulação calcula o saque dentro da caixa diagonal correspondente, considera a margem física da bola e identifica falta no primeiro quique fora da área.
+- O estado público inclui sacador e lado do saque; a interface mostra essas informações. Testes também cobrem as duas direções da caixa e alternância por ponto.
+- 35 testes em três arquivos (física de bola, movimento/placar compartilhado) passaram; typecheck do Game Core, física e frontend passaram. Sem iniciar jogo, servidor ou navegador.
+
+### Verificação completa após caixa de saque - 2026-12-10
+
+- `pnpm test`: 112 testes em 22 arquivos passaram.
+- Typecheck do frontend, Game Core e Game Physics passou; typecheck do servidor passou com aliases temporários para os fontes atuais do monorepo.
+- Build do Game Core e build de produção do frontend passaram. Permanecem os avisos de bundle 3D acima de 500 kB (R3F 917 kB, treino 4.389 kB).
+- Não foi iniciado o jogo, servidor ou navegador. A partida online entre dois clientes ainda não foi validada.
+
+### Swing autoritativo e qualidade do contato - 2026-12-10
+
+- `chargeRelease` agora inicia um swing no servidor; a bola só é devolvida se houver contato permitido durante a janela configurada. O servidor classifica Perfect/Good/Miss sem aceitar qualidade enviada pelo cliente.
+- Perfect preserva potência e mira; Good reduz potência e retenção de mira; Miss não altera a trajetória da bola. Saques são lançados no instante ideal configurado. Devoluções antes do primeiro quique e segundo golpe consecutivo do mesmo jogador são rejeitados.
+- O cliente recebe e mostra o resultado localizado como PERFEITO/BOM/ERRO. A zona de contato segue AABB provisória e não usa ainda um collider de raquete animada.
+- `pnpm test`: 116 testes em 23 arquivos passaram. Typecheck do frontend e do servidor (com aliases temporários para os pacotes workspace) passou; build de produção web passou. O build ainda alerta para os chunks 3D grandes.
+- Nenhum jogo, navegador ou servidor persistente foi iniciado. A partida conectada com dois clientes continua sem validação ao vivo.
+
+### Proteção das entradas multiplayer - 2026-12-10
+
+- `InputSessionGuard` rejeita ticks observados fora da janela de -120/+6 em relação ao tick atual, limita movimento a 60 mensagens/s com burst 60 e ações pontuais a 8/s com burst 10. A sessão continua aplicando movimento a no máximo 30 Hz.
+- `MatchRoom` rejeita payload de input acima de 1.024 caracteres JSON e limita avisos de erro/rate limit a um por segundo por sessão, reduzindo amplificação de respostas.
+- `pnpm test`: 119 testes em 23 arquivos passaram. Typecheck web, protocolo e servidor por fontes passou. Sem iniciar cliente ou servidor persistente.
+- Ainda falta limitar tamanho bruto na camada WebSocket/Colyseus e testar jitter/perda de rede com dois clientes.
+
+### Teto bruto do transporte WebSocket - 2026-12-10
+
+- `WebSocketTransport` agora configura `maxPayload` em 4 KiB para impedir quadros de entrada excessivos antes de chegarem ao handler da sala. O limite de input decodificado de 1.024 caracteres continua em vigor.
+- A suíte completa passou: 119 testes/23 arquivos. Typechecks do servidor por fontes, protocolo e frontend passaram. Não foi aberta conexão nem iniciado processo de jogo.
+- Ainda é necessário confirmar o tamanho dos frames de handshake/patch do Colyseus e testar dois clientes com latência real; o teto escolhido é provisório até essa validação.
+
+### Build completo do monorepo - 2026-12-10
+
+- `apps/game-server/tsconfig.json` agora resolve tipos a partir das declarações geradas dos pacotes locais, evitando depender dos links workspace ausentes durante a compilação. O `tsconfig` raiz do servidor não altera os imports emitidos: o runtime continua usando os nomes oficiais `@tennis-duel/*`.
+- `pnpm build`: 6 tarefas passaram (Game Config, Game Core, Game Physics, Game Protocol, Game Server e Web). `pnpm typecheck`: 10 tarefas passaram. `pnpm test`: 119 testes em 23 arquivos passaram.
+- O bundle web ainda alerta para chunks 3D grandes. Nenhum jogo, navegador ou processo de servidor foi iniciado; instalação limpa e conexão de dois clientes continuam pendentes.
+
+### Predição e reconciliação de movimento online - 2026-12-10
+
+- O jogador local aplica movimento e atualiza imediatamente a stamina prevista usando a mesma velocidade, limites, corrida e consumo do motor compartilhado; o ack recebido corrige a stamina e reaplica o gasto dos comandos que continuam pendentes. Estado privado do servidor traz posição canônica, `serverTick`, stamina e `ackSeq`; o cliente corrige a base e reaplica apenas comandos ainda não confirmados. O rival continua interpolado a partir do estado público.
+- Foram adicionados testes para resposta local imediata, remoção de movimentos confirmados, replay dos comandos pendentes e rejeição de estado privado antigo por tick/ack.
+- `pnpm test`: 124 testes em 24 arquivos passaram. `pnpm typecheck`: 10 tarefas passaram. `pnpm build`: 6 tarefas passaram, incluindo servidor e web; o aviso de chunks 3D acima de 500 kB permanece.
+- Nenhum navegador, jogo ou servidor persistente foi iniciado. A simulação com dois clientes, variação real de latência e compatibilidade do teto WebSocket de 4 KiB com handshake/patch Colyseus continuam pendentes.
+
+### Interpolação da bola online - 2026-12-10
+
+- O cliente agora recebe `serverTick` e velocidade junto da posição autoritativa. Um buffer curto interpola entre snapshots e extrapola a trajetória por no máximo 100 ms em lacunas; novo estado do servidor corrige a renderização. Isso não altera física nem regras no cliente.
+- Quatro testes cobrem interpolação entre ticks, extrapolação curta com gravidade, ticks duplicados/antigos, troca de atividade e dados inválidos.
+- `pnpm test`: 131 testes em 26 arquivos passaram. `pnpm typecheck`: 10 tarefas passaram. `pnpm build`: 6 tarefas passaram; os chunks 3D seguem acima de 500 kB.
+- Nenhum jogo, navegador ou servidor foi iniciado. A leitura visual com dois clientes e pacotes atrasados ainda requer validação ao vivo.
+
+### Sombra e indicador de queda da bola online - 2026-12-10
+
+- A bola online agora projeta uma sombra no piso que reduz de tamanho/opacidade conforme sua altura e mostra um anel luminoso na previsão da próxima queda dentro da quadra. Se a previsão sair dos limites ou a física recebida for inválida, o anel some.
+- O cálculo reutiliza `predictBallLanding` e defaults compartilhados de gravidade/dimensão. É feedback visual local; placar, faltas, rede e limites permanecem decididos no servidor.
+- Foram adicionados três testes para aterrissagem dentro, fora e dados/posição inválidos. `pnpm test`: 131 testes em 26 arquivos; `pnpm typecheck`: 10 tarefas; `pnpm build`: 6 tarefas passaram. O aviso de chunks 3D acima de 500 kB permanece.
+- Nenhum jogo, navegador ou servidor foi iniciado. Validação visual e de previsão em rede real seguem pendentes.
+
+### Cancelamento e expiração da carga de golpe - 2026-12-10
+
+- O cliente envia `chargeCancel` se a janela perde foco, fica oculta ou recebe `pointercancel`; somente o botão que iniciou a carga pode liberá-la como golpe. O servidor cancela sem disparar e descarta cargas esquecidas após o tempo máximo de carga mais uma tolerância de 5 s.
+- Expiração informa erro e registra `Miss`; a proteção é server-side mesmo que o cliente não consiga enviar o cancelamento.
+- Adicionados três testes para limite temporal, expiração e relógio inválido; protocolo também valida `chargeCancel`. Validação ao vivo de perda de foco ainda pendente.
+- Verificação final desta alteração: `pnpm test` passou com 134 testes em 27 arquivos; `pnpm typecheck` passou nas 10 tarefas; `pnpm build` passou nas 6. O aviso de chunks 3D acima de 500 kB permanece. Nenhum jogo, cliente ou servidor local foi iniciado.
+
+### Política de fase de comandos online - 2026-12-10
+
+- A sala rejeita início/liberação de golpe fora do ponto em andamento, mantém movimento e cancelamento nos intervalos e rejeita ações sem suporte online.
+- Cobertura automatizada da política: permissões de intervalo, ações de golpe em ponto, fase de lobby e ação ainda não implementada.
+- Playtest em dois clientes segue pendente; nenhum processo local foi iniciado.
+- Verificação automatizada da política de fase: `pnpm test` passou com 137 testes em 28 arquivos; `pnpm typecheck` passou nas 10 tarefas; `pnpm build` passou nas 6 tarefas. O build manteve os avisos de chunks 3D acima de 500 kB; nenhum jogo ou servidor local foi iniciado.
+- Verificação desta fatia: `pnpm test` passou com 138 testes em 28 arquivos; `pnpm typecheck` passou nas 10 tarefas; `pnpm build` passou nas 6 tarefas. O aviso de chunks 3D acima de 500 kB permanece; jogo e servidor local não foram iniciados.
+- Verificação final deste incremento: `pnpm test` passou com 139 testes em 28 arquivos; `pnpm typecheck` passou nas 10 tarefas; `pnpm build` passou nas 6 tarefas. O aviso dos chunks 3D permanece; não iniciei jogo ou servidor local.
+- Verificação desta fatia: `pnpm test` passou com 143 testes em 29 arquivos; `pnpm typecheck` passou nas 10 tarefas; `pnpm build` passou nas 6 tarefas. A mira inválida não consome sequência. Aviso de chunks 3D permanece; jogo e servidor local não foram iniciados.
+- Verificação desta implementação: `pnpm test` passou com 146 testes em 30 arquivos; `pnpm typecheck` passou nas 10 tarefas; `pnpm build` passou nas 6 tarefas. O aviso de chunks 3D acima de 500 kB permanece; nenhum jogo ou servidor local foi iniciado.
+- Verificação desta implementação: `pnpm test` passou com 148 testes em 30 arquivos; `pnpm typecheck` passou nas 10 tarefas; `pnpm build` passou nas 6 tarefas. Aviso de chunks 3D permanece; nenhum jogo ou servidor local foi iniciado.
+
+### Swing visual replicado na partida online - 2026-12-10
+
+- O servidor publica o tipo e o tick inicial do swing para cada jogador; encerra a pose pela duração configurada e limpa swings ao interromper ou concluir a partida. O cliente renderiza a raquete de ambos e diferencia o arco do golpe comum e do smash.
+- `pnpm test`: 150 testes em 31 arquivos passaram. `pnpm typecheck`: 10 tarefas passaram. `pnpm build`: 6 tarefas passaram. O bundle da cena de treino continua grande (4,38 MB sem gzip) e gera aviso do Vite.
+- Nenhum jogo, navegador ou processo de servidor foi iniciado. A sincronização visual e o alcance físico devem ser verificados no playtest de dois clientes; a pose da raquete ainda não dirige a colisão autoritativa.
+### Alinhamento temporal do swing por tick do servidor - 2026-12-10
+
+- O progresso visual do swing agora parte do tick recebido com o evento, estimando os ticks transcorridos entre patches com o relógio local. Isso reduz a diferença de início percebida entre clientes sem usar o relógio do navegador para decidir colisão ou resultado.
+- Dois testes cobrem progresso alinhado, interpolação entre patches, limites e entradas inválidas. `pnpm test`: 152 testes em 32 arquivos; `pnpm typecheck`: 10 tarefas; `pnpm build`: 6 tarefas passaram.
+- O bundle da cena de treino permanece em 4,38 MB sem gzip. Não iniciei jogo, navegador ou servidor; resta validar sincronização em dois clientes reais.
+### Mascote Bean na quadra online - 2026-12-10
+
+- Os avatares online deixam de usar cápsulas genéricas: reutilizam corpo Bean arredondado, rosto, olhos e proporções aprovadas no treino, com as equipes azul e vermelha e pernas/roupas em tons claros. O estado do servidor e a física não foram alterados.
+- Os testes existentes de geometria do mascote continuam cobrindo silhueta, painel facial e proporções. `pnpm test`: 152 testes em 32 arquivos; `pnpm typecheck`: 10 tarefas; `pnpm build`: 6 tarefas passaram.
+- Não iniciei o jogo nem fiz revisão visual em navegador. O build separou o módulo de geometrias do mascote num chunk compartilhado de 923 kB; a cena de treino segue em 4,38 MB e o alerta de chunk grande permanece. Revisar escala, orientação do rosto e mãos/raquete no playtest conectado.
+### Animação procedural dos jogadores online - 2026-12-10
+
+- A tela multiplayer reutiliza o cálculo de pose do treino e anima braços, pernas e inclinação do tronco a partir do deslocamento já interpolado de cada jogador. A amplitude é limitada pela velocidade de referência; não cria mensagens adicionais nem altera a simulação do servidor.
+- Foram adicionados testes da normalização do deslocamento, diagonal limitada, pausa e dados inválidos. `pnpm test`: 154 testes em 33 arquivos; `pnpm typecheck`: 10 tarefas; `pnpm build`: 6 tarefas passaram.
+- Não iniciei jogo, navegador ou servidor. A animação visual precisa de revisão em dois clientes para conferir suavidade, leitura de corrida lateral e continuidade entre movimento e swing. O módulo compartilhado de animação/personagem fica em 926,59 kB e o bundle grande continua pendente de otimização.
+### Orientação do adversário e pegada na raquete online - 2026-12-10
+
+- O mascote do lado oposto agora gira 180 graus para encarar a rede e o jogador local; o mascote local mantém a orientação original. A mão e os dedos reutilizam as geometrias do treino e aparecem ao redor do cabo da raquete durante a animação do golpe.
+- Um teste cobre a orientação dos dois lados. `pnpm test`: 155 testes em 33 arquivos; `pnpm typecheck`: 10 tarefas; `pnpm build`: 6 tarefas passaram.
+- A revisão da mão, face, escala e oclusão do cabo depende de playtest visual e não foi feita nesta etapa. O bundle compartilhado de animação/personagem segue em 926,59 kB.
+### Raquete detalhada com mão no cabo online - 2026-12-10
+
+- A raquete da partida online agora reutiliza aro vazado, ponte, bed de cordas, cabo com grip, butt cap e acento de cor do time. O modelo é posicionado a partir do ponto de empunhadura e a mão/dedos continuam centrados nesse ponto durante o swing. Smash destaca o aro em vermelho luminoso.
+- Um teste garante que o anchor do grip continue coincidindo com o pivô da mão na escala do modelo. `pnpm test`: 156 testes em 33 arquivos; `pnpm typecheck`: 10 tarefas; `pnpm build`: 6 tarefas passaram.
+- Revisão visual do contato entre dedos e cabo permanece pendente; nenhum navegador ou jogo foi iniciado. O chunk compartilhado da cena 3D continua acima do limite de aviso do Vite.
+### Pose de raquete online compartilhada com o treino - 2026-12-10
+
+- A raquete online agora usa `calculateRacketPose` e os mesmos keyframes de repouso, preparação, contato e acompanhamento do treino. O servidor publica o tipo, tick de início e a razão de carga medida no instante de soltura; o valor é removido quando o swing expira ou a partida é interrompida/concluída.
+- O smash usa os parâmetros de elevação e rotação da configuração, em vez de um arco genérico. A colisão online continua no volume autoritativo varrido do servidor e não passou a depender da pose renderizada.
+- `pnpm test`: 156 testes em 33 arquivos; `pnpm typecheck`: 10 tarefas; `pnpm build`: 6 tarefas passaram. O teste encontrou e motivou a correção do caso de escala zero no helper do ponto de empunhadura.
+- Validação visual em dois clientes permanece pendente; nenhum jogo ou servidor foi iniciado. Pacotes 3D ainda excedem o alerta de tamanho do Vite.
+### Anel de força da partida online - 2026-12-10
+
+- O anel de carga online não mostra percentual no centro; usa máscara circular para colorir apenas a borda e deixa a quadra visível pelo miolo. A cor progride do azul ao vermelho e o brilho aumenta com a carga. O valor continua exposto em atributos acessíveis do progressbar.
+- `pnpm test`: 156 testes em 33 arquivos; `pnpm typecheck`: 10 tarefas; `pnpm build`: 6 tarefas passaram. Não iniciei jogo ou navegador; contraste e leitura sobre diferentes pontos da quadra ainda precisam de revisão visual.
+### Medidor de força acompanhando o personagem online - 2026-12-10
+
+- O anel de carga agora é projetado a partir da posição prevista do jogador local para as coordenadas da tela e o acompanha durante o movimento. Se o ponto projetado sair do campo de visão ou tiver dados inválidos, o indicador fica oculto.
+- Adicionados testes para centro/cantos do viewport, dimensões inválidas e ocultação fora da câmera. `pnpm test`: 158 testes em 34 arquivos; `pnpm typecheck`: 10 tarefas; `pnpm build`: 6 tarefas passaram.
+- Não iniciei jogo ou navegador; a posição ao lado do Bean e a leitura sobre fundos distintos ainda precisam de revisão visual manual. Avisos de chunks 3D continuam presentes.
+### Rastro luminoso da bola na partida online - 2026-12-10
+
+- A quadra online agora desenha um rastro branco cônico usando posições amostradas da bola já interpolada entre snapshots do servidor. O rastro dura o intervalo configurado, é limitado a 18 amostras, fica orientado para a câmera e é limpo quando a bola fica inativa.
+- O rastro usa apenas dados visuais do cliente; não altera bola, colisão, pontuação nem trajetória autoritativa. Foram adicionados testes para histórico limitado por vida/capacidade e rejeição de amostras inválidas ou fora de ordem.
+- `pnpm test`: 160 testes em 34 arquivos; `pnpm typecheck`: 10 tarefas; `pnpm build`: 6 tarefas passaram. Não iniciei jogo ou navegador; conferir brilho e leitura visual em playtest segue pendente. Aviso de chunks 3D permanece.
+## Conferencia de som da partida online
+
+- [ ] Apos interagir com a partida, confirmar feedback curto distinto para golpe Perfect/Good/Miss e para quique/rede/falta/fora/dois quiques.
+- [ ] Confirmar que o audio e liberado em navegadores suportados apos gesto do jogador, sem disparo automatico ao abrir a tela.
+- [ ] Conferir que sons simultaneos nao ficam altos ou repetitivos durante rallies.
+- [ ] Registrar separadamente que sons ambientais de cenario ainda nao foram validados/implementados.

@@ -1,6 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "paths": {
+      "@tennis-duel/game-config": ["../../packages/game-config/src/training.ts"],
+      "@tennis-duel/game-core": ["../../packages/game-core/src/training.ts"],
+      "@tennis-duel/game-physics/training-world": ["../../packages/game-physics/src/training-world.ts"]
+    },
     "jsx": "react-jsx",
     "types": ["vite/client"]
   },
