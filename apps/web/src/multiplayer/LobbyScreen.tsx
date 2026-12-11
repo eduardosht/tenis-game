@@ -214,7 +214,9 @@ export function LobbyScreen({ onExit }: { onExit: () => void }) {
     }
   }
 
-  const localPlayerId = room?.state.players.get(room.sessionId)?.id;
+  // Colyseus may resolve create()/join() before the first state patch arrives.
+  // Keep rendering the lobby until the initial players collection is available.
+  const localPlayerId = room?.state?.players?.get(room.sessionId)?.id;
   const myPlayer = snapshot.players.find((player) => player.id === localPlayerId);
   const isHost = myPlayer?.id === "player1";
   const bothReady = snapshot.players.length === 2 && snapshot.players.every((player) => player.ready);
