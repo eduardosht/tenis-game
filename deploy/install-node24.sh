@@ -41,6 +41,7 @@ mkdir -p "${install_dir}"
 tar -xJf "${temporary_dir}/${archive}" -C "${install_dir}" --strip-components=1
 mkdir -p "${HOME}/.local/bin"
 ln -sfn "${install_dir}" "${HOME}/.local/node/current"
+export PATH="${HOME}/.local/node/current/bin:${HOME}/.local/bin:${PATH}"
 "${install_dir}/bin/corepack" enable --install-directory "${HOME}/.local/bin"
 "${install_dir}/bin/corepack" prepare pnpm@10.32.1 --activate
 
