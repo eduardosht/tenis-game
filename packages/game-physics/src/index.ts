@@ -1,5 +1,8 @@
-import type { World } from "@dimforge/rapier3d-compat";
 import { loadRapier } from "./rapier.js";
+
+export type PhysicsWorld = InstanceType<
+  Awaited<ReturnType<typeof loadRapier>>["World"]
+>;
 
 export type PhysicsGravity = Readonly<{
   x: number;
