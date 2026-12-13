@@ -1,20 +1,30 @@
-# Rebrand visual — resumo de execução
+# Tennis Duel — P0 desktop
 
-A Art Bible e o quadro de referências definem a direção vigente. Este resumo substitui o diário de mudanças datado abaixo, que foi consolidado para reduzir duplicação. As telas e a arena receberam uma primeira implementação visual. A validação visual completa, comparação entre clientes e medição de desempenho permanecem pendentes.
+## Conferência manual local em 13/12/2026
 
-## Entregue no código
+- Lobby em 1280 × 720 com título e ações visíveis após ajuste. Em 1920 × 1080, título e botão de início dentro da área útil. Desligar poderes ocultou o seletor e religar restaurou os espaços.
+- Duas sessões locais completaram convite, prontidão e início. Cada câmera mostrou seu jogador em primeiro plano e ambas identificaram o mesmo sacador. O convidado viu o Time Slow do anfitrião em preto e branco.
+- Treino contra robô com cinco teclas. O Flash Dash antecipado mostrou a preparação, reposicionou o jogador e registrou uma devolução automática.
+- No saque, Curve Shot, Poison Shot e Recovery entraram juntos em recarga de 10 segundos e voltaram ao estado disponível. O destaque visual de saque forte usa 85% da carga e não altera a física.
 
-- Home, criação de sala, entrada por convite e lobby com linguagem visual compartilhada.
-- Arena 3D com saibro, rede, arquibancada e público procedural.
-- Mascote, raquete, câmera e animações refinados em treino e multiplayer.
-- HUD de pontuação e feedbacks de gameplay.
-- Placas da arena alternando Tennis Duel e Anuncie Aqui.
+## Amostras WebGL
 
-## Próximas verificações visuais
+O parâmetro `?stats` em desenvolvimento mostra os dados do quadro anterior. São amostras pontuais, sem extrapolação para outros computadores.
 
-1. Capturar home, lobby, treino e partida online em 1920 × 1080.
-2. Conferir os dois lados da quadra online, legibilidade dos painéis e animações.
-3. Verificar movimento reduzido, foco e interação com teclado.
-4. Medir desempenho WebGL e registrar qualquer regressão.
+| Cena | Resolução | Chamadas de desenho | Triângulos |
+| --- | --- | ---: | ---: |
+| Online antes do saque | 1280 × 720 | 227 | 80.740 |
+| Treino de rebatida | 1920 × 1080 | 155 | 56.144 |
+| Robô | 1280 × 720 | 162 | 61.690 |
 
-Consulte o backlog para tarefas ativas. Este documento registra somente o estado consolidado, sem histórico por sessão.
+## Interface e conexão
+
+- Conferidos foco com Tab, ativação e desativação de movimento reduzido e entrada no lobby.
+- Em sala sem poderes, os dois jogadores iniciaram com stamina e sem atalhos de poderes. Pressionar 1 não exibiu efeito.
+- Ao reutilizar o convite após fechar as duas sessões, a interface exibiu o aviso em português e orientou a pedir outro convite.
+- Checagem de tipos e build passaram. O Vite sinalizou pacotes acima de 500 kB, incluindo a cena de treino.
+
+## Aceite aberto
+
+- Conferir devoluções nos dois lados, a trajetória de curva com veneno, a transferência e remoção da lentidão e a pausa de recarga entre games e sets em partida completa.
+- A suíte automatizada anterior não comprova os ajustes atuais.

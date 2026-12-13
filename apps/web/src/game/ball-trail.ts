@@ -54,11 +54,12 @@ const BALL_TRAIL_VERTEX_SHADER = `
 
 const BALL_TRAIL_FRAGMENT_SHADER = `
   uniform float opacity;
+  uniform vec3 tint;
   varying float vAlpha;
   varying vec3 vColor;
 
   void main() {
-    gl_FragColor = vec4(vColor, vAlpha * opacity);
+    gl_FragColor = vec4(vColor * tint, vAlpha * opacity);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -101,9 +102,14 @@ export function createBallTrailGeometry(maxPoints = MAX_BALL_TRAIL_POINTS) {
   return geometry;
 }
 
+export function tintTrail(material: THREE.ShaderMaterial, curved: boolean, poisoned: boolean) {
+  material.uniforms.tint!.value.set(curved ? "#32c9f4" : poisoned ? "#b9ff48" : "#ffffff");
+  material.uniforms.opacity!.value = curved || poisoned ? 0.82 : 0.34;
+}
+
 export function createBallTrailMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { opacity: { value: 0.34 } },
+    uniforms: { opacity: { value: 0.34 }, tint: { value: new THREE.Color() } },
     vertexShader: BALL_TRAIL_VERTEX_SHADER,
     fragmentShader: BALL_TRAIL_FRAGMENT_SHADER,
     transparent: true,

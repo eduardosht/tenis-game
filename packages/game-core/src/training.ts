@@ -124,6 +124,22 @@ export function clampToOwnSide(
   };
 }
 
+export function movementWithPowers(
+  settings: PlayerMovementSettings,
+  poisoned: boolean,
+  movementScale: number,
+  staminaScale: number,
+): PlayerMovementSettings {
+  if (!poisoned && movementScale === 1 && staminaScale === 1) return settings;
+  return {
+    ...settings,
+    walkSpeed: (poisoned ? settings.sprintSpeed / 3 : settings.walkSpeed) * movementScale,
+    sprintSpeed: settings.sprintSpeed * (poisoned ? 2 / 3 : 1) * movementScale,
+    staminaRegenPerSecond: settings.staminaRegenPerSecond * staminaScale,
+    sprintDrainPerSecond: settings.sprintDrainPerSecond * staminaScale,
+  };
+}
+
 export function movePlayer(
   position: Vector2,
   input: MovementInput,
@@ -709,4 +725,37 @@ function distanceSquared(left: Vector2, right: Vector2): number {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+export function createCurveFlight(start: Vector3, velocity: Vector3, gravity: number, radius: number, direction: number) {
+  const landing = predictBallLanding(start, velocity, gravity, radius);
+  if (!direction || !landing || landing.timeSeconds < 0.15) return null;
+  return { startX: start.x, vx: velocity.x, landing, direction, elapsed: 0 };
+}
+
+export type CurveFlight = NonNullable<ReturnType<typeof createCurveFlight>>;
+
+// Sample a smooth S around the original shot. Finish before ground contact so
+// the bounce inherits the original velocity, including in slow motion.
+export function curveVelocityX(flight: CurveFlight, x: number, dt: number, halfWidth: number) {
+  const duration = flight.landing.timeSeconds * 0.96;
+  if (flight.elapsed >= duration) return flight.vx;
+  flight.elapsed += dt;
+  const u = Math.min(1, flight.elapsed / duration);
+  const base = flight.startX + flight.vx * flight.elapsed;
+  const wave = Math.sin(2 * Math.PI * u) * Math.sin(Math.PI * u);
+  const space = Math.max(0, halfWidth - Math.abs(base) - 0.12);
+  const amplitude = Math.min(2.35, duration * 2.4, space);
+  return (base + flight.direction * amplitude * wave - x) / dt;
+}
+
+// Work in the receiver's local coordinates (+z). A lifted contact guarantees
+// clearance even for a ball scooped up right beside the net.
+export function flashReturn(contact: Vector3, halfWidth: number, halfLength: number, gravity: number, radius: number) {
+  const x = Math.max(-halfWidth + 0.3, Math.min(halfWidth - 0.3, contact.x));
+  const start = { x, y: Math.max(1.25, contact.y), z: Math.max(0.7, Math.min(halfLength - 0.2, contact.z)) };
+  const distance = start.z + halfLength - 2.2;
+  const duration = Math.max(0.98, distance / 17);
+  const velocity = { x: 0, y: (radius - start.y) / duration - gravity * duration / 2, z: -distance / duration };
+  return { start, velocity };
 }

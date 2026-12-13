@@ -1,17 +1,20 @@
+import { PowerPicker } from "../game/PowerHud";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 
-type MatchSettings = { setsPerMatch: 1 | 3 | 5; gamesPerSet: 1 | 3 | 6 };
+type MatchSettings = { setsPerMatch: 1 | 3 | 5; gamesPerSet: 1 | 3 | 6; powersEnabled: boolean };
 type Player = {
   id: "player1" | "player2";
   displayName: string;
   ready: boolean;
   timeSlowSlot: 0 | 1 | 2;
+  ability1: string; ability2: string; ability3: string;
   x: number;
   z: number;
   sprinting: boolean;
   swingType: "" | "regular" | "backhand" | "smash";
   swingStartTick: number;
   swingChargeRatio: number;
+  poisoned: boolean;
 };
 type LobbySnapshot = {
   phase: string;
@@ -26,6 +29,8 @@ type LobbySnapshot = {
     vx: number;
     vy: number;
     vz: number;
+    curved: boolean;
+  poisoned: boolean;
     event: string;
     serverTick: number;
   };
@@ -48,7 +53,7 @@ const EMPTY_SNAPSHOT: LobbySnapshot = {
   setsPerMatch: 0,
   gamesPerSet: 0,
   players: [],
-  ball: { active: false, x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, event: "waiting", serverTick: 0 },
+  ball: { active: false, x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, curved: false, poisoned: false, event: "waiting", serverTick: 0 },
   score: { points: ["0", "0"], games: [0, 0], sets: [0, 0], phase: "playing", intervalRemainingMs: 0, winner: "", servingPlayer: "player1", serveSide: "deuce" },
 };
 
@@ -69,6 +74,10 @@ function resolveInviteRoomId(value: string) {
   }
 }
 
+function abilityLabel(id: string): string {
+  return ({ curveShot: "Curve Shot", timeSlow: "Time Slow", recovery: "Recovery", flashDash: "Flash Dash", poisonShot: "Poison Shot" } as Record<string, string>)[id] ?? id;
+}
+
 function makeSnapshot(room: ColyseusRoom): LobbySnapshot {
   return {
     phase: room.state.phase,
@@ -82,6 +91,7 @@ function makeSnapshot(room: ColyseusRoom): LobbySnapshot {
       vx: room.state.ballVx,
       vy: room.state.ballVy,
       vz: room.state.ballVz,
+      curved: room.state.ballCurved, poisoned: room.state.ballPoisoned,
       event: room.state.ballEvent,
       serverTick: room.state.serverTick,
     },
@@ -100,6 +110,8 @@ function makeSnapshot(room: ColyseusRoom): LobbySnapshot {
       displayName: player.displayName,
       ready: player.ready,
       timeSlowSlot: player.timeSlowSlot as 0 | 1 | 2,
+      ability1: player.ability1, ability2: player.ability2, ability3: player.ability3,
+      poisoned: player.poisoned,
       x: player.x,
       z: player.z,
       sprinting: player.sprinting,
@@ -114,8 +126,8 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
   const [displayName, setDisplayName] = useState("");
   const [inviteId, setInviteId] = useState(() => new URLSearchParams(window.location.search).get("roomId") ?? "");
   const [lobbyMode, setLobbyMode] = useState<"create" | "join">(() => new URLSearchParams(window.location.search).has("roomId") ? "join" : "create");
-  const [settings, setSettings] = useState<MatchSettings>({ setsPerMatch: 1, gamesPerSet: 3 });
-  const [selectedTimeSlowSlot, setSelectedTimeSlowSlot] = useState<0 | 1 | 2>(0);
+  const [settings, setSettings] = useState<MatchSettings>({ setsPerMatch: 1, gamesPerSet: 3, powersEnabled: true });
+  const [selectedAbilities, setSelectedAbilities] = useState<[string, string, string]>(["timeSlow", "curveShot", "recovery"]);
   const [room, setRoom] = useState<ColyseusRoom | null>(null);
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
   const [busy, setBusy] = useState(false);
@@ -127,6 +139,7 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
   const inviteUrl = useMemo(() => {
     if (!room) return "";
     const url = new URL(window.location.href);
+    url.searchParams.delete("stats");
     url.searchParams.set("roomId", room.roomId);
     return url.toString();
   }, [room]);
@@ -149,7 +162,8 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
         : await client.joinById(targetId, options);
       if (action === "join" && isInviteFlow) connectedRoom.send("ready", { ready: true });
       setRoom(connectedRoom);
-      setSelectedTimeSlowSlot((connectedRoom.state.players?.get?.(connectedRoom.sessionId)?.timeSlowSlot ?? 0) as 0 | 1 | 2);
+      const local = connectedRoom.state.players?.get?.(connectedRoom.sessionId);
+      setSelectedAbilities([local?.ability1 ?? "timeSlow", local?.ability2 ?? "curveShot", local?.ability3 ?? "recovery"]);
       setSnapshot(makeSnapshot(connectedRoom));
       connectedRoom.onStateChange((state) => {
         setSnapshot({
@@ -164,6 +178,7 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
             vx: state.ballVx,
             vy: state.ballVy,
             vz: state.ballVz,
+            curved: state.ballCurved, poisoned: state.ballPoisoned,
             event: state.ballEvent,
             serverTick: state.serverTick,
           },
@@ -182,6 +197,8 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
             displayName: player.displayName,
             ready: player.ready,
             timeSlowSlot: player.timeSlowSlot as 0 | 1 | 2,
+            ability1: player.ability1, ability2: player.ability2, ability3: player.ability3,
+            poisoned: player.poisoned,
             x: player.x,
             z: player.z,
             sprinting: player.sprinting,
@@ -206,7 +223,14 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
       if (action === "create") nextUrl.searchParams.set("roomId", connectedRoom.roomId);
       window.history.replaceState({}, "", nextUrl);
     } catch (connectionError) {
-      setError(connectionError instanceof Error ? connectionError.message : "Não foi possível conectar à sala.");
+      const message = connectionError instanceof Error ? connectionError.message : "";
+      if (action === "join" && /room.*not found|expired/i.test(message)) {
+        setError("Sala não encontrada ou encerrada. Peça um novo convite ao anfitrião.");
+      } else if (action === "join" && /full|locked/i.test(message)) {
+        setError("A sala está cheia ou a partida já começou. Peça um novo convite ao anfitrião.");
+      } else {
+        setError("Não foi possível conectar à sala. Confira sua conexão e tente novamente.");
+      }
     } finally {
       setBusy(false);
     }
@@ -264,7 +288,7 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
           localPlayerId={myPlayer.id}
           phase={snapshot.phase}
           players={snapshot.players}
-          selectedTimeSlowSlot={selectedTimeSlowSlot}
+          abilities={selectedAbilities as [string, string, string]}
         ball={snapshot.ball}
         score={snapshot.score}
           isLeaving={isLeavingMatch}
@@ -305,12 +329,13 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
               <button className={lobbyMode === "join" ? "is-selected" : ""} aria-pressed={lobbyMode === "join"} onClick={() => setLobbyMode("join")} type="button">Entrar com convite</button>
             </div>}
             <label className="lobby-field"><span>Seu nick</span><input maxLength={24} autoComplete="nickname" onChange={(event) => setDisplayName(event.target.value)} placeholder="Como quer aparecer na partida?" value={displayName} /></label>
-            {(isInviteFlow || lobbyMode === "join") && <label className="lobby-field"><span>Convite ou código da sala</span><input autoComplete="off" onChange={(event) => setInviteId(event.target.value)} placeholder="Cole o link ou digite o código" value={inviteId} disabled={isInviteFlow} /></label>}
+            {!isInviteFlow && lobbyMode === "join" && <label className="lobby-field"><span>Convite ou código da sala</span><input autoComplete="off" onChange={(event) => setInviteId(event.target.value)} placeholder="Cole o link ou digite o código" value={inviteId} /></label>}
             {!isInviteFlow && lobbyMode === "create" && <>
               <div className="lobby-form-grid">
                 <label className="lobby-field"><span>Formato da partida</span><select onChange={(event) => setSettings((current) => ({ ...current, setsPerMatch: Number(event.target.value) as MatchSettings["setsPerMatch"] }))} value={settings.setsPerMatch}><option value={1}>Set único</option><option value={3}>Melhor de 3 sets</option><option value={5}>Melhor de 5 sets</option></select></label>
                 <label className="lobby-field"><span>Games por set</span><select onChange={(event) => setSettings((current) => ({ ...current, gamesPerSet: Number(event.target.value) as MatchSettings["gamesPerSet"] }))} value={settings.gamesPerSet}><option value={1}>1 game</option><option value={3}>3 games</option><option value={6}>6 games</option></select></label>
               </div>
+              <label className="toggle-control"><strong>Partida com poderes</strong><input type="checkbox" checked={settings.powersEnabled} onChange={event => setSettings({ ...settings, powersEnabled: event.target.checked })}/></label>
             </>}
             {isInviteFlow || lobbyMode === "join"
               ? <button className="primary-cta lobby-action" disabled={busy} onClick={() => void connect("join")} type="button">{busy ? "Entrando na partida." : "Entrar na sala"}</button>
@@ -324,29 +349,24 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
               <label className="lobby-field"><span>Formato da partida</span><select disabled={!isHost} onChange={(event) => updateSettings({ ...settings, setsPerMatch: Number(event.target.value) as MatchSettings["setsPerMatch"] })} value={snapshot.setsPerMatch || settings.setsPerMatch}><option value={1}>Set único</option><option value={3}>Melhor de 3 sets</option><option value={5}>Melhor de 5 sets</option></select></label>
               <label className="lobby-field"><span>Games por set</span><select disabled={!isHost} onChange={(event) => updateSettings({ ...settings, gamesPerSet: Number(event.target.value) as MatchSettings["gamesPerSet"] })} value={snapshot.gamesPerSet || settings.gamesPerSet}><option value={1}>1 game</option><option value={3}>3 games</option><option value={6}>6 games</option></select></label>
             </div>
+            <label className="toggle-control"><strong>Partida com poderes</strong><input type="checkbox" disabled={!isHost} checked={room.state.powersEnabled ?? settings.powersEnabled} onChange={event => updateSettings({ ...settings, powersEnabled: event.target.checked })}/></label>
             <div className="lobby-players" aria-label="Jogadores na sala">{(["player1", "player2"] as const).map((id) => {
               const player = snapshot.players.find((entry) => entry.id === id);
-              return <div className={"lobby-player " + (player?.ready ? "is-ready" : "")} key={id}><span className={"lobby-avatar " + id} aria-hidden="true">{player?.displayName.slice(0, 1).toUpperCase() ?? "?"}</span><div><strong>{player?.displayName ?? "Aguardando jogador."}</strong><small>{id === "player1" ? "Anfitrião" : "Adversário"}{player ? ` · Time Slow no espaço ${player.timeSlowSlot + 1}` : ""}</small></div><span className="lobby-ready-state">{player ? player.ready ? "Pronto" : "Aguardando" : "Vaga livre"}</span></div>;
+              return <div className={"lobby-player " + (player?.ready ? "is-ready" : "")} key={id}><span className={"lobby-avatar " + id} aria-hidden="true">{player?.displayName.slice(0, 1).toUpperCase() ?? "?"}</span><div><strong>{player?.displayName ?? "Aguardando jogador."}</strong><small>{id === "player1" ? "Anfitrião" : "Adversário"}{player && room.state.powersEnabled ? ` · Poderes: ${[player.ability1, player.ability2, player.ability3].map(abilityLabel).join(", ")}` : ""}</small></div><span className="lobby-ready-state">{player ? player.ready ? "Pronto" : "Aguardando" : "Vaga livre"}</span></div>;
             })}</div>
-            <section className="lobby-loadout" aria-label="Seleção de habilidades">
-              <div><strong>Habilidades</strong><p>Time Slow é o primeiro poder disponível. Escolha em qual tecla equipar.</p></div>
-              <div className="lobby-loadout-slots" role="group" aria-label="Espaço do Time Slow">
-                {([0, 1, 2] as const).map((slot) => <button
-                  key={slot}
-                  aria-pressed={selectedTimeSlowSlot === slot}
-                  className={selectedTimeSlowSlot === slot ? "is-selected" : ""}
-                  disabled={Boolean(myPlayer?.ready)}
-                  onClick={() => {
-                    setSelectedTimeSlowSlot(slot);
-                    room.send("selectLoadout", { timeSlowSlot: slot });
-                  }}
-                  type="button"
-                >{slot + 1}</button>)}
-                <span>Time Slow</span>
-              </div>
-            </section>
+            {room.state.powersEnabled && <section className="lobby-loadout" aria-label="Seleção de habilidades">
+              <div><strong>Habilidades</strong><p>Equipe três poderes diferentes. As teclas 1, 2 e 3 ativam os espaços.</p></div>
+              <PowerPicker equipped={selectedAbilities} disabled={Boolean(myPlayer?.ready)} onPick={(slot, power) => {
+                const next = [...selectedAbilities] as [string, string, string];
+                const previous = next.indexOf(power);
+                if (previous >= 0) next[previous] = next[slot]!;
+                next[slot] = power;
+                setSelectedAbilities(next);
+                room.send("selectLoadout", { abilities: next });
+              }} />
+            </section>}
             <div className="lobby-room-actions">{myPlayer && <button className="lobby-secondary-action" onClick={() => room.send("ready", { ready: !myPlayer.ready })} type="button">{myPlayer.ready ? "Cancelar prontidão" : "Estou pronto"}</button>}{isHost && <button className="primary-cta lobby-action" disabled={!bothReady || snapshot.phase === "in_progress" || snapshot.phase === "starting"} onClick={() => room.send("start", {})} type="button">{snapshot.phase === "starting" ? "Preparando quadra." : "Iniciar partida"}</button>}</div>
-            <p className="lobby-phase-note" role="status">{snapshot.phase === "starting" ? "Preparando a física da partida." : snapshot.phase === "in_progress" ? "Partida iniciada." : bothReady ? "Os dois jogadores estão prontos." : isInviteFlow ? "Pronto. Aguardando o anfitrião iniciar." : "A partida começa quando os dois confirmarem."}</p>
+            <p className="lobby-phase-note" role="status">{snapshot.phase === "starting" ? "Preparando a física da partida." : snapshot.phase === "in_progress" ? "Partida iniciada." : bothReady ? "Os dois jogadores estão prontos." : isInviteFlow && myPlayer?.ready ? "Pronto. Aguardando o anfitrião iniciar." : "A partida começa quando os dois confirmarem."}</p>
           </div>
         )}
         {room && <output className="sr-only" data-testid="online-player-positions" aria-label="Posições dos jogadores na sala">

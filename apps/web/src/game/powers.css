@@ -1,0 +1,107 @@
+.power-hud {
+  position: absolute; z-index: 3; bottom: 16px; left: 280px;
+  width: 232px; padding: 10px 15px 9px; box-sizing: border-box;
+  border: 1px solid #edfaff38; border-radius: 17px;
+  background: linear-gradient(145deg,#103a36ef,#081f24f5);
+  color: #fffcef; box-shadow: 0 6px 18px #03212736;
+  font: 850 11px var(--font-data); font-variant-numeric: tabular-nums;
+}
+.online-match-screen .power-hud { left: 16px; bottom: 68px; width: 226px; }
+.power-energy, .power-row { display: flex; align-items: center; justify-content: space-between; }
+.power-energy { text-transform: uppercase; letter-spacing: .12em; }
+.power-energy strong { color: #79edff; font-size: 16px; line-height: 1; }
+.power-meter { margin: 5px 0 10px; height: 5px; background: #fff2; border-radius: 6px; }
+.power-meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#208bef,#61faff); box-shadow: 0 0 8px #32c9f480; transition: width .15s; }
+.power-slot { position: relative; text-align: center; }
+.power-face {
+  display: block; position: relative; width: 60px; aspect-ratio: 1; box-sizing: border-box;
+  border-radius: 6px; overflow: hidden; background: #071416;
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 0 2px #061819, 0 2px 6px #00100c66;
+}
+.power-icon { display: block; width: 100%; height: 100%; border-radius: 4px; }
+.power-face::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 2px 0 #fff5, inset 0 -3px 0 #0005, inset 0 0 6px #0006;
+}
+.power-slot[data-low=true] .power-face:not(:has(.power-clock)) { filter: grayscale(.9) brightness(.58); }
+.power-slot kbd {
+  position: absolute; top: 46px; left: -3px; width: 17px;
+  font: 900 12px/16px var(--font-ui); background: #0a1a1e; color: #fffbe9;
+  border: 1px solid #fff9; border-radius: 4px; box-shadow: 0 1px 3px #0008;
+}
+.power-slot small { display: block; margin-top: 6px; font-size: 10px; color: #80ebff; }
+.power-slot[data-stamina=true] small { color: #d1f96e; }
+@property --sweep {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.power-clock {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font: 900 25px/1 var(--font-data); color: white; font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 3px #000, 0 0 4px #000, 0 0 8px #000;
+  background: radial-gradient(circle, #0009, transparent 65%),
+    conic-gradient(#0001 max(0deg, var(--sweep) - 2deg), #fff9 var(--sweep), #010410df var(--sweep));
+  transition: --sweep 100ms linear;
+}
+.power-face:has(.power-clock) { border-color: #708183; }
+.power-face:not(:has(.power-clock))::after { animation: power-ready 340ms ease-out; }
+@keyframes power-ready { from { background: #fff8; } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .power-face:not(:has(.power-clock))::after { animation: none; }
+}
+:root[data-reduce-motion=true] .power-face::after { animation: none; }
+.power-picker { position: relative; display: flex; justify-content: space-between; gap: 4px; min-width: 166px; }
+.power-picker button { display: grid; justify-items: center; gap: 4px; background: transparent; border: 0; border-radius: 9px; color: #214537; padding: 4px; cursor: pointer; font: 800 11px var(--font-ui); }
+.power-picker .power-face { width: 46px; }
+.power-picker .power-clock { font-size: 20px; }
+.power-options .power-icon { width: 36px; height: 36px; }
+.power-picker button:disabled { cursor: default; opacity: .65; }
+.power-picker button:is(:hover,:focus-visible,[aria-expanded=true]):enabled { background: #daf358; color: #12352d; }
+.power-options { position: absolute; z-index: 6; bottom: calc(100% + 6px); right: -9px; width: 196px; padding: 9px; border-radius: 14px; box-shadow: 0 6px 28px #082c294d; background: #092e29; color: #fffbea; }
+.power-options > strong { display: block; font-size: 12px; padding: 4px 6px 8px; }
+.power-options button { width: 100%; display: flex; align-items: center; gap: 7px; text-align: left; color: #fffbea; font-size: 12px; }
+.power-options button[aria-pressed=true] { background: #215147; }
+.power-options button small { display: block; color: inherit; opacity: .82; font-size: 10px; }
+.power-options button b { margin-left: auto; padding-right: 4px; }
+.training-screen .power-hud { left: 18px; bottom: 76px; width: 244px; }
+.training-screen .training-panel { max-height: calc(100svh - 105px); overflow-y: auto; }
+.training-screen .training-ability-loadout { margin-top: 10px; padding: 10px 8px; gap: 6px; }
+.training-ability-loadout .power-picker { min-width: 0; gap: 2px; }
+.training-ability-loadout .power-picker > button { padding: 3px 1px; min-width: 0; flex: 1; }
+.training-ability-loadout .power-face { width: 100%; max-width: 40px; border-radius: 4px; }
+.training-ability-loadout .power-clock { font-size: 16px; }
+.training-screen .power-hud { padding-inline: 9px; }
+.training-screen .power-row .power-face { width: 40px; border-radius: 4px; }
+.training-screen .power-slot kbd { top: 29px; font-size: 10px; width: 14px; line-height: 14px; }
+.training-screen .power-slot small { font-size: 9px; margin-top: 7px; }
+.training-screen .power-row .power-clock { font-size: 19px; }
+main.training-screen .training-controls { bottom: 200px; max-width: 244px; }
+.training-poison-status { position: absolute; bottom: 20px; left: 276px; padding: 5px 10px; border-radius: 10px; background: #13332d; color: #bafa52; pointer-events: none; }
+.training-screen, .online-match-screen { transition: filter .16s ease-out; }
+main.is-time-slow { filter: grayscale(1); }
+main.is-time-slow::after, main.is-time-slow::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: radial-gradient(ellipse, transparent 45%, #0f102670 100%);
+}
+main.is-time-slow::before {
+  background: radial-gradient(ellipse, transparent 49%,#fff3 53%, transparent 55%,#fff6 56%,transparent 58%);
+  animation: time-wave .72s ease-out both;
+}
+@keyframes time-wave { from { transform: scale(.12); } to { transform: scale(2); opacity: 0; } }
+.is-recovering :is(.stamina-hud,.online-stamina) { animation: restore-stamina .9s ease-out; }
+@keyframes restore-stamina { 30% { box-shadow: 0 0 0 3px #b9e63a, 0 0 24px #bcff40; } }
+:is(.training-ability-notice,.online-ability-notice) { display: flex; align-items: center; gap: 6px; }
+:is(.training-ability-notice,.online-ability-notice) .power-icon { width: 24px; height: 24px; }
+:root[data-reduce-motion=true] main.is-time-slow::before { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  main.is-time-slow::before { display: none; }
+  .training-screen, .online-match-screen, .power-meter i { transition: none; }
+}
+
+[data-power-serve="true"] :is(.charge-meter__ring,.online-charge-ring) {
+  outline: 2px solid #fff5ac;
+  outline-offset: 3px;
+  box-shadow: 0 0 15px #ffae30;
+}

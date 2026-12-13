@@ -12,6 +12,11 @@ declare global {
     displayName: string;
     ready: boolean;
     timeSlowSlot: number;
+    ability1: string;
+    ability2: string;
+    ability3: string;
+    specialEnergy: number;
+    poisoned: boolean;
     x: number;
     z: number;
     sprinting: boolean;
@@ -25,6 +30,7 @@ declare global {
     serverTick: number;
     setsPerMatch: number;
     gamesPerSet: number;
+    powersEnabled: boolean;
     ballActive: boolean;
     ballX: number;
     ballY: number;
@@ -32,6 +38,8 @@ declare global {
     ballVx: number;
     ballVy: number;
     ballVz: number;
+    ballCurved: boolean;
+    ballPoisoned: boolean;
     ballEvent: string;
     scoreP1: string;
     scoreP2: string;

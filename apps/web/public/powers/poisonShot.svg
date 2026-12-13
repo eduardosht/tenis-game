@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="sky" cx=".56" cy=".45" r=".68">
+      <stop stop-color="#a62aee"/><stop offset=".5" stop-color="#571684"/><stop offset="1" stop-color="#1d032d"/>
+    </radialGradient>
+    <linearGradient id="beam" x2=".36" y2="1">
+      <stop stop-color="white"/><stop offset=".36" stop-color="#eec7ff"/><stop offset=".72" stop-color="#a62aee"/><stop offset="1" stop-color="#571684"/>
+    </linearGradient>
+    <path id="spark" d="M0-10 2-2 8 0 2 2 0 10-2 2-8 0-2-2Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h128v128H0z"/>
+  <path fill="#a62aee" opacity=".36" d="M0 87 56 58 0 105ZM0 49 54 60 0 57ZM28 0 61 53 40 0ZM110 0 78 52 127 0ZM128 66 77 65 128 84ZM53 128 66 77 70 128ZM128 120 76 76 108 128Z"/>
+  <path fill="#94f937" d="M7 96Q19 83 8 60L25 70 23 32 49 65 97 10 94 46 123 23 107 68 127 64 91 101 88 123 72 95 39 117 42 99Z"/>
+  <path fill="#280b38" stroke="#d1ff50" stroke-width="4" d="M40 94V84C2 65 26 19 62 19S123 64 88 84L85 99 72 106H53Z"/>
+  <path fill="url(#beam)" d="M47 97V79C14 66 30 26 63 26S112 67 81 79V97H72V86H67V99H60V86H55V97Z"/>
+  <path fill="#23062c" d="M36 49 60 59C60 80 32 74 36 49M92 49 68 59C68 80 96 74 92 49M64 68 70 79H58Z"/>
+  <path fill="#c8ff25" d="M41 56 56 62Q45 73 41 56M87 56 72 62Q83 73 87 56"/>
+  <circle fill="#b1ff30" cx="18" cy="42" r="5"/><circle fill="#dcff64" cx="109" cy="14" r="4"/>
+  <g fill="white"><use href="#spark" transform="translate(17 28) scale(.65)"/><use href="#spark" transform="translate(109 99) scale(.78)"/><use href="#spark" transform="translate(93 12) scale(.43)"/></g>
+</svg>

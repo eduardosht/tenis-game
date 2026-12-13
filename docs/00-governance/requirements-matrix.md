@@ -75,15 +75,15 @@
 | RES-003 | Stamina zero permite golpe normal mas impede corrida, salto e mergulho | [resource-system](../02-game-design/resource-system.md) | US-RES-003 |
 | RES-004 | Barras independentes de stamina e energia especial | [resource-system](../02-game-design/resource-system.md) | US-RES-004 |
 | RES-005 | Energia inicial zero | [resource-system](../02-game-design/resource-system.md) | US-RES-005 |
-| RES-006 | Energia ganha por rebatida bem-sucedida | [resource-system](../02-game-design/resource-system.md) | US-RES-006 |
+| RES-006 | Ganho de 5% da barra de energia especial por rebatida bem-sucedida, respeitando RES-008 | [resource-system](../02-game-design/resource-system.md) | US-RES-006 |
 | RES-007 | Energia preservada entre pontos | [resource-system](../02-game-design/resource-system.md) | US-RES-007 |
 | RES-008 | Nenhuma energia por rebatida durante Time Slow | [resource-system](../02-game-design/resource-system.md) | US-RES-008 |
-| ABL-001 | Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash, Blink, Super Jump, Gravity Shot | [abilities](../02-game-design/abilities.md) | US-ABL-001 |
+| ABL-001 | Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash e Poison Shot | [abilities](../02-game-design/abilities.md) | US-ABL-001 |
 | ABL-002 | Três habilidades equipáveis | [abilities](../02-game-design/abilities.md) | US-ABL-002 |
 | ABL-003 | Sem restrição por categoria | [abilities](../02-game-design/abilities.md) | US-ABL-003 |
 | ABL-004 | Escolha antes da partida sem alterações durante | [abilities](../02-game-design/abilities.md) | US-ABL-004 |
 | ABL-005 | Poderes adversários visíveis durante seleção no lobby, não durante partida salvo notificações de ativação | [abilities](../02-game-design/abilities.md) | US-ABL-005 |
-| ABL-006 | Cooldown individual mínimo 20 segundos | [abilities](../02-game-design/abilities.md) | US-ABL-006 |
+| ABL-006 | Recarga individual de 10 segundos e de 20 segundos para Time Slow | [abilities](../02-game-design/abilities.md) | US-ABL-006 |
 | ABL-007 | Cooldown inicia na ativação | [abilities](../02-game-design/abilities.md) | US-ABL-007 |
 | ABL-008 | Cooldown continua entre pontos e pausa entre games e sets | [abilities](../02-game-design/abilities.md) | US-ABL-008 |
 | ABL-009 | Erro após ativação ofensiva consome energia e cooldown | [abilities](../02-game-design/abilities.md) | US-ABL-009 |

@@ -1,5 +1,6 @@
 import { assistedReach } from "@tennis-duel/game-config";
 import {
+  createCurveFlight, curveVelocityX, flashReturn, type CurveFlight,
   findNetImpactVelocity,
   findAssistedServiceShot,
   findAssistedOpponentShot,
@@ -23,6 +24,8 @@ export type MatchBallSnapshot = Readonly<{
   velocity: Vector3;
   lastHitter: MatchPlayerId | null;
   event: BallEvent;
+  curved: boolean;
+  poisoned: boolean;
 }>;
 
 export type BallLaunchResult =
@@ -72,6 +75,8 @@ export class MatchBallSimulation {
   private groundWasContact = false;
   private groundBounces = 0;
   private recentBallPath: Vector3[] = [];
+  private curve: CurveFlight | null = null;
+  private poisoned = false;
 
   private constructor(private readonly physics: MatchPhysicsWorld) {}
 
@@ -87,6 +92,7 @@ export class MatchBallSimulation {
     serveSide: ServeSide = "deuce",
     quality: Exclude<HitQuality, "Miss"> = "Good",
     chargeRatio?: number,
+    modifiers: { curveDirection?: -1 | 0 | 1; poisoned?: boolean } = {},
   ): BallLaunchResult {
     if (!isFiniteVector2(playerPosition) || !isFiniteVector2(aim) || !Number.isFinite(speed) || speed <= 0) {
       return { launched: false, reason: "invalid_shot" };
@@ -149,8 +155,35 @@ export class MatchBallSimulation {
     this.groundWasContact = false;
     this.groundBounces = 0;
     this.lastHitter = playerId;
+    this.curve = createCurveFlight(this.physics.ballBody.translation(), velocity,
+      trainingDefaults.physics.gravity.y, ball.radius, (modifiers.curveDirection ?? 0) * (playerId === "player1" ? 1 : -1));
+    this.poisoned = modifiers.poisoned ?? false;
     this.event = "flying";
     return { launched: true, velocity };
+  }
+
+  canDashNow(playerId: MatchPlayerId): boolean {
+    return this.active && !this.serveInFlight && this.lastHitter !== playerId &&
+      this.toPlayerLocal(playerId, this.physics.ballBody.translation()).z >= court.netClearance;
+  }
+
+  dashReturn(playerId: MatchPlayerId): Vector2 | null {
+    if (!this.canDashNow(playerId)) return null;
+    const contact = this.toPlayerLocal(playerId, this.physics.ballBody.translation());
+    const shot = flashReturn(contact, court.singlesWidth / 2, court.length / 2, trainingDefaults.physics.gravity.y, ball.radius);
+    const start = this.toCanonicalVector(playerId, shot.start);
+    this.physics.ballBody.setTranslation(start, true);
+    this.physics.ballBody.setLinvel(this.toCanonicalVector(playerId, shot.velocity), true);
+    this.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.recentBallPath = [start];
+    this.lastHitter = playerId;
+    this.successfulRallies++;
+    this.groundBounces = 0;
+    this.groundWasContact = false;
+    this.curve = null;
+    this.poisoned = false;
+    this.event = "flying";
+    return { x: start.x, z: start.z };
   }
 
   step(ticks = 1, timeScale = 1): MatchBallSnapshot {
@@ -166,6 +199,12 @@ export class MatchBallSimulation {
       world.timestep = originalTimeStep * timeScale;
       for (let tick = 0; tick < ticks && this.active; tick += 1) {
         for (let substep = 0; substep < MATCH_PHYSICS_SUBSTEPS_PER_TICK; substep += 1) {
+          if (this.curve) {
+            const body = this.physics.ballBody;
+            const vx = curveVelocityX(this.curve, body.translation().x, world.timestep, court.singlesWidth / 2);
+            body.setLinvel({ ...body.linvel(), x: vx }, true);
+            if (this.curve.elapsed >= this.curve.landing.timeSeconds) this.curve = null;
+          }
           this.physics.world.step();
           this.recentBallPath.push({ ...this.physics.ballBody.translation() });
           const contact = this.detectContactEvent();
@@ -194,6 +233,8 @@ export class MatchBallSimulation {
       velocity: { x: velocity.x, y: velocity.y, z: velocity.z },
       lastHitter: this.lastHitter,
       event: this.event,
+      curved: this.active && this.curve !== null,
+      poisoned: this.active && this.poisoned,
     };
   }
 

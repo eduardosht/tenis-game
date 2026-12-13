@@ -1,4 +1,4 @@
-import { movePlayer, type Vector2 } from "@tennis-duel/game-core";
+import { movePlayer, movementWithPowers, type Vector2 } from "@tennis-duel/game-core";
 import { trainingDefaults } from "@tennis-duel/game-config";
 import {
   InputSessionGuard,
@@ -20,6 +20,7 @@ export type MovementPlayerSnapshot = Readonly<{
   id: MatchPlayerId;
   position: Vector2;
   sprinting: boolean;
+  poisoned: boolean;
   ackSeq: number;
   stamina: number;
   aim: Vector2;
@@ -48,6 +49,7 @@ type RuntimePlayer = {
   hasPendingMovement: boolean;
   stamina: number;
   sprinting: boolean;
+  poisoned: boolean;
   ackSeq: number;
   aim: Vector2;
 };
@@ -85,6 +87,7 @@ export class MatchMovementSession {
         hasPendingMovement: false,
         stamina: trainingDefaults.player.staminaMax,
         sprinting: false,
+        poisoned: false,
         ackSeq: 0,
         aim: { x: 0, z: -trainingDefaults.court.length * 0.35 },
       });
@@ -147,6 +150,31 @@ export class MatchMovementSession {
     return true;
   }
 
+  restoreStamina(sessionId: string, amount: number): boolean {
+    const player = this.players.get(sessionId);
+    if (!player || !Number.isFinite(amount) || amount < 0) return false;
+    player.stamina = Math.min(movementSettings.staminaMax, player.stamina + amount);
+    return true;
+  }
+
+  teleportTo(sessionId: string, position: Vector2): boolean {
+    const player = this.players.get(sessionId);
+    if (!player || !Number.isFinite(position.x) || !Number.isFinite(position.z)) return false;
+    player.position = player.participant.id === "player1"
+      ? { ...position }
+      : { x: -position.x, z: -position.z };
+    player.pendingDirection = { x: 0, z: 0 };
+    player.direction = { x: 0, z: 0 };
+    player.pendingSprint = false;
+    player.sprint = false;
+    return true;
+  }
+
+  setPoisoned(sessionId: string, poisoned: boolean): void {
+    const player = this.players.get(sessionId);
+    if (player) player.poisoned = poisoned;
+  }
+
   step(nowMs: number, timeSlowOwner?: MatchPlayerId, timeScale = 1): readonly MovementPlayerSnapshot[] {
     for (const player of this.players.values()) {
       if (player.hasPendingMovement && player.guard.shouldApplyContinuousState(nowMs)) {
@@ -154,20 +182,22 @@ export class MatchMovementSession {
         player.sprint = player.pendingSprint;
         player.hasPendingMovement = false;
       }
+      const playerSettings = movementWithPowers(
+        movementSettings, player.poisoned,
+        timeSlowOwner && player.participant.id !== timeSlowOwner ? timeScale : 1,
+        timeSlowOwner ? timeScale : 1,
+      );
       const result = movePlayer(
         player.position,
         { x: player.direction.x, z: player.direction.z, sprint: player.sprint },
-        SERVER_SIMULATION_STEP_SECONDS * (timeSlowOwner && player.participant.id !== timeSlowOwner ? timeScale : 1),
+        SERVER_SIMULATION_STEP_SECONDS,
         player.stamina,
         false,
-        movementSettings,
+        playerSettings,
         movementBounds,
       );
       player.position = result.position;
-      const slowedResources = timeSlowOwner !== undefined && timeScale < 1;
-      player.stamina = slowedResources
-        ? Math.max(0, Math.min(movementSettings.staminaMax, player.stamina + (result.stamina - player.stamina) * timeScale))
-        : result.stamina;
+      player.stamina = result.stamina;
       player.sprinting = result.sprinting;
     }
     return this.getSnapshot();
@@ -179,6 +209,7 @@ export class MatchMovementSession {
       id: player.participant.id,
       position: this.toCanonicalPosition(player.participant.id, player.position),
       sprinting: player.sprinting,
+      poisoned: player.poisoned,
       ackSeq: player.ackSeq,
       stamina: player.stamina,
       aim: player.aim,

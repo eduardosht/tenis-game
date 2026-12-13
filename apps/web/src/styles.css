@@ -19,20 +19,6 @@
 
 * { box-sizing: border-box; }
 
-.online-match-screen { transition: filter 180ms ease-out; }
-.online-match-screen.is-time-slow::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  background:
-    repeating-radial-gradient(ellipse at center, transparent 0 17%, rgb(221 244 229 / 12%) 17.2% 17.5%, transparent 17.8% 24%),
-    radial-gradient(ellipse at center, transparent 45%, rgb(28 43 49 / 18%) 100%);
-  box-shadow: inset 0 0 0 2px rgb(204 255 72 / 65%);
-  animation: time-slow-pulse 1.1s ease-in-out infinite alternate;
-}
-.online-match-screen.is-time-slow { filter: grayscale(1); }
 .time-slow-announcement {
   position: absolute;
   z-index: 3;
@@ -47,39 +33,9 @@
   font-weight: 900;
   letter-spacing: .16em;
 }
-.online-ability-status {
-  position: absolute;
-  z-index: 2;
-  right: 22px;
-  bottom: 76px;
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  gap: 4px 16px;
-  min-width: 210px;
-  padding: 10px 13px;
-  border: 1px solid #e7f0dc;
-  border-radius: 12px;
-  background: rgb(245 246 233 / 92%);
-  color: #204539;
-  box-shadow: 0 8px 24px #20382e20;
-  font-size: .75rem;
-}
-.online-ability-status span { justify-self: end; color: #438147; font-weight: 800; }
-.online-ability-status.is-cooling span { color: #8c6c38; }
-.online-ability-status i {
-  grid-column: 1 / -1;
-  display: block;
-  width: 100%;
-  height: 4px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #a6d400, #d4e6c8);
-  transition: width 120ms linear;
-}
-@keyframes time-slow-pulse {
-  from { opacity: .25; transform: scale(1); }
-  to { opacity: .82; transform: scale(1.035); }
-}
+.online-ability-notice { position: absolute; z-index: 4; left: 50%; top: 26%; transform: translateX(-50%); padding: 7px 14px; border: 1px solid rgb(226 255 147 / 65%); border-radius: 999px; background: rgb(15 43 35 / 78%); color: #efffa8; font-size: .7rem; font-weight: 900; letter-spacing: .12em; animation: ability-notice-in 1s ease both; pointer-events: none; }
+@keyframes ability-notice-in { 0% { opacity: 0; transform: translate(-50%, 8px); } 18%, 76% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -8px); } }
+
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 

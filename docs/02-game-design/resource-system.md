@@ -30,7 +30,7 @@ Energia inicial zero
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
 ## RES-006
-Energia ganha por rebatida bem-sucedida
+Cada saque válido e cada rebatida bem-sucedida dão ao jogador 5% da capacidade máxima da barra de energia especial, até o limite de 100%. Saque em falta e rebatida que não acerta não geram energia. Durante o Time Slow vale RES-008.
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 

@@ -17,8 +17,8 @@ import {
   getPointDisplay,
   type MatchScore,
 } from "@tennis-duel/game-core";
-import { trainingDefaults } from "@tennis-duel/game-config";
-import { isSelectLoadoutMessage } from "@tennis-duel/game-protocol";
+import { abilityRules, trainingDefaults } from "@tennis-duel/game-config";
+import { isSelectLoadoutMessage, type AbilityId } from "@tennis-duel/game-protocol";
 import {
   isCreateOptions,
   isJoinOptions,
@@ -35,8 +35,13 @@ const MAX_INPUT_PAYLOAD_CHARS = 1_024;
 const CHARGE_TIMEOUT_GRACE_MS = 5_000;
 const TIME_SLOW_DURATION_MS = 5_000;
 const TIME_SLOW_FACTOR = 0.2;
-const TIME_SLOW_COOLDOWN_MS = 20_000;
 const TIME_SLOW_STAMINA_COST = trainingDefaults.player.staminaMax * 0.8;
+const SUPPORTED_ABILITIES: readonly AbilityId[] = ["curveShot", "timeSlow", "recovery", "flashDash", "poisonShot"];
+const LEGACY_LOADOUTS: Record<0 | 1 | 2, [AbilityId, AbilityId, AbilityId]> = {
+  0: ["timeSlow", "curveShot", "recovery"],
+  1: ["curveShot", "timeSlow", "recovery"],
+  2: ["curveShot", "recovery", "timeSlow"],
+};
 type PendingShot = Readonly<{
   playerId: "player1" | "player2";
   startedAtMs: number;
@@ -51,6 +56,11 @@ const PlayerState = schema({
   displayName: t.string(),
   ready: t.boolean(),
   timeSlowSlot: t.number().default(0),
+  ability1: t.string().default("timeSlow"),
+  ability2: t.string().default("curveShot"),
+  ability3: t.string().default("recovery"),
+  specialEnergy: t.number().default(0),
+  poisoned: t.boolean().default(false),
   x: t.number().default(0),
   z: t.number().default(0),
   sprinting: t.boolean().default(false),
@@ -65,6 +75,7 @@ const MatchRoomState = schema({
   serverTick: t.number().default(0),
   setsPerMatch: t.number().default(0),
   gamesPerSet: t.number().default(0),
+  powersEnabled: t.boolean().default(true),
   ballActive: t.boolean().default(false),
   ballX: t.number().default(0),
   ballY: t.number().default(-10),
@@ -72,6 +83,8 @@ const MatchRoomState = schema({
   ballVx: t.number().default(0),
   ballVy: t.number().default(0),
   ballVz: t.number().default(0),
+  ballCurved: t.boolean().default(false),
+  ballPoisoned: t.boolean().default(false),
   ballEvent: t.string().default("waiting"),
   scoreP1: t.string().default("0"),
   scoreP2: t.string().default("0"),
@@ -102,7 +115,12 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
   private readonly chargeStarts = new Map<string, { atMs: number; shotType: "regular" | "backhand" | "smash" }>();
   private readonly pendingShots = new Map<string, PendingShot>();
   private readonly nextShotAllowedAt = new Map<string, number>();
-  private readonly timeSlowCooldownUntil = new Map<string, number>();
+  private queuedDash?: { sessionId: string; slot: 0 | 1 | 2 };
+  private cooldownClockMs = 0;
+  private readonly abilityCooldownUntil = new Map<string, Map<AbilityId, number>>();
+  private readonly specialEnergy = new Map<string, number>();
+  private readonly armedAbility = new Map<string, Set<"curveShot" | "poisonShot">>();
+  private serveRewardPending = false;
   private timeSlowOwner: string | undefined;
   private timeSlowEndsAt = 0;
   private readonly lastInputWarningAt = new Map<string, number>();
@@ -125,8 +143,12 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       this.syncState();
     });
     this.onMessage("selectLoadout", (client, message: unknown) => {
+      if (this.starting || !this.state.powersEnabled) return this.sendError(client, "invalid_phase");
       if (!isSelectLoadoutMessage(message)) return this.sendError(client, "invalid_message");
-      const result = this.lobby.setTimeSlowSlot(client.sessionId, message.timeSlowSlot);
+      const abilities = "abilities" in message
+        ? message.abilities
+        : LEGACY_LOADOUTS[message.timeSlowSlot];
+      const result = this.lobby.setLoadout(client.sessionId, abilities);
       if (!result.ok) return this.sendError(client, result.error);
       this.syncState();
     });
@@ -189,7 +211,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       } else if (result.input.action === "chargeCancel") {
         this.chargeStarts.delete(client.sessionId);
       } else if (result.input.action === "ability") {
-        this.activateTimeSlow(client, result.input.slot, nowMs);
+        this.activateAbility(client, result.input.slot, nowMs);
       } else if (result.input.action !== "move") {
         this.sendError(client, "unsupported_action");
       }
@@ -226,7 +248,10 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     this.chargeStarts.delete(client.sessionId);
     this.pendingShots.delete(client.sessionId);
     this.nextShotAllowedAt.delete(client.sessionId);
-    this.timeSlowCooldownUntil.delete(client.sessionId);
+    if (this.queuedDash?.sessionId === client.sessionId) this.queuedDash = undefined;
+    this.abilityCooldownUntil.delete(client.sessionId);
+    this.specialEnergy.delete(client.sessionId);
+    this.armedAbility.delete(client.sessionId);
     this.lastInputWarningAt.delete(client.sessionId);
     const disposition = this.lobby.removePlayer(client.sessionId);
     if (disposition === "close") {
@@ -259,7 +284,6 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     this.chargeStarts.clear();
     this.pendingShots.clear();
     this.nextShotAllowedAt.clear();
-    this.timeSlowCooldownUntil.clear();
     this.endTimeSlow();
     this.lastInputWarningAt.clear();
   }
@@ -268,6 +292,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     const snapshot = this.lobby.getSnapshot();
     this.state.phase = snapshot.phase satisfies LobbyPhase;
     this.state.setsPerMatch = snapshot.settings?.setsPerMatch ?? 0;
+    this.state.powersEnabled = snapshot.settings?.powersEnabled ?? true;
     this.state.gamesPerSet = snapshot.settings?.gamesPerSet ?? 0;
     const activeSessions = new Set(snapshot.players.map((player) => player.sessionId));
     for (const id of this.state.players.keys()) {
@@ -278,7 +303,12 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       state.id = player.id;
       state.displayName = player.displayName;
       state.ready = player.ready;
-      state.timeSlowSlot = snapshot.phase === "in_progress" ? -1 : player.timeSlowSlot;
+      state.timeSlowSlot = snapshot.phase === "in_progress" ? -1 : player.abilities.indexOf("timeSlow");
+      state.ability1 = this.state.powersEnabled && (snapshot.phase === "waiting" || snapshot.phase === "ready") ? player.abilities[0] : "";
+      state.ability2 = this.state.powersEnabled && (snapshot.phase === "waiting" || snapshot.phase === "ready") ? player.abilities[1] : "";
+      state.ability3 = this.state.powersEnabled && (snapshot.phase === "waiting" || snapshot.phase === "ready") ? player.abilities[2] : "";
+      state.specialEnergy = 0;
+      state.poisoned = false;
       // Keep both sides visibly assigned before the host starts the simulation.
       const side = player.id === "player1" ? 1 : -1;
       state.x = trainingDefaults.player.start.x * side;
@@ -301,6 +331,10 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     const nowMs = performance.now();
     if (this.timeSlowOwner && nowMs >= this.timeSlowEndsAt) this.endTimeSlow();
     this.state.serverTick += 1;
+    const phase = this.matchScore?.phase;
+    if (phase === "playing" || phase === "between-points") {
+      this.cooldownClockMs += SERVER_SIMULATION_STEP_SECONDS * 1_000;
+    }
     this.movementSession.step(nowMs, this.timeSlowOwner ? this.lobby.getSnapshot().players.find((p) => p.sessionId === this.timeSlowOwner)?.id : undefined, this.timeSlowOwner ? TIME_SLOW_FACTOR : 1);
     this.expireStaleCharges(nowMs);
     const previousBall = this.ballSimulation?.getSnapshot();
@@ -319,10 +353,19 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       ball.lastHitter === this.matchScore?.servingPlayer
     ) {
       this.serveFaults = 0;
+      if (this.serveRewardPending) {
+        const serverSession = this.lobby.getSnapshot().players.find((p) => p.id === ball.lastHitter)?.sessionId;
+        if (serverSession) this.gainSpecialEnergy(serverSession);
+        this.serveRewardPending = false;
+      }
     }
     if (previousBall?.active && ball && !ball.active && ball.lastHitter) {
+      this.endTimeSlow();
+      this.armedAbility.clear();
+      this.queuedDash = undefined;
       if (this.matchScore?.phase === "playing") {
         if (ball.event === "serve_fault") this.serveFaults += 1;
+        if (ball.event !== "bounce") this.serveRewardPending = false;
         const updatedScore = scoreBallEvent(
           this.matchScore,
           ball.event,
@@ -330,7 +373,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
           this.serveFaults,
         );
         if (updatedScore) {
-          this.endTimeSlow();
+          for (const participant of this.lobby.getSnapshot().players) this.movementSession?.setPoisoned(participant.sessionId, false);
           this.matchScore = updatedScore;
           this.serveFaults = 0;
           this.syncScore();
@@ -347,7 +390,21 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
         }
       }
     }
-    if (ball) this.syncBallState(ball);
+    if (this.queuedDash) {
+      const { sessionId, slot } = this.queuedDash;
+      const receiver = this.movementSession.getPlayerSnapshot(sessionId);
+      const current = this.ballSimulation?.getSnapshot();
+      if (!current?.active || !receiver || current.lastHitter === receiver.id) {
+        this.queuedDash = undefined;
+      } else if (this.ballSimulation?.canDashNow(receiver.id) &&
+        (current.event === "bounce" || current.position.y <= trainingDefaults.ball.radius + 0.14 ||
+          Math.abs(current.position.z) >= trainingDefaults.court.length / 2 - 0.4)) {
+        this.queuedDash = undefined;
+        const client = this.clients.find(candidate => candidate.sessionId === sessionId);
+        if (client) this.activateAbility(client, slot, nowMs);
+      }
+    }
+    if (this.ballSimulation) this.syncBallState(this.ballSimulation.getSnapshot());
     this.syncMovementState(this.state.serverTick % 2 === 0);
   }
 
@@ -505,6 +562,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       this.pendingShots.delete(sessionId);
       const client = this.clients.find((candidate) => candidate.sessionId === sessionId);
       if (resolution.kind === "miss") {
+        this.armedAbility.delete(sessionId);
         client?.send("hitQuality", { quality: "Miss" });
         continue;
       }
@@ -540,6 +598,8 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
         continue;
       }
 
+      const armedAbilities = this.armedAbility.get(sessionId) ?? new Set<"curveShot" | "poisonShot">();
+      const poisonTransferred = ball.poisoned && ball.lastHitter !== player.id;
       const launch = this.ballSimulation.launch(
         player.id,
         player.position,
@@ -548,14 +608,23 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
         this.matchScore.serveSide,
         resolution.quality,
         shot.chargeRatio,
+        {
+          curveDirection: armedAbilities.has("curveShot") ? (shot.aim.x < 0 ? -1 : 1) : 0,
+          poisoned: armedAbilities.has("poisonShot"),
+        },
       );
       if (!launch.launched) {
+        this.armedAbility.delete(sessionId);
         if (client) this.sendError(client, launch.reason);
         client?.send("hitQuality", { quality: "Miss" });
         continue;
       }
 
       this.movementSession.consumeShotStamina(sessionId, shot.staminaCost);
+      this.armedAbility.delete(sessionId);
+      if (!ball.active) this.serveRewardPending = true;
+      this.movementSession.setPoisoned(sessionId, poisonTransferred);
+      if (ball.active) this.gainSpecialEnergy(sessionId);
       this.syncBallState(this.ballSimulation.getSnapshot());
       if (client && this.timeSlowOwner === client.sessionId) this.endTimeSlow();
       client?.send("hitQuality", { quality: resolution.quality });
@@ -570,41 +639,98 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
         state.x = player.position.x;
         state.z = player.position.z;
         state.sprinting = player.sprinting;
+        state.poisoned = player.poisoned;
       }
       if (!sendPrivateState) continue;
       const client = this.clients.find((candidate) => candidate.sessionId === player.sessionId);
-      const equippedSlot = this.lobby.getSnapshot().players.find((candidate) => candidate.sessionId === player.sessionId)?.timeSlowSlot;
+      const abilities = this.lobby.getSnapshot().players.find((candidate) => candidate.sessionId === player.sessionId)?.abilities;
       const cooldownMs = [0, 0, 0];
-      if (equippedSlot !== undefined) {
-        cooldownMs[equippedSlot] = Math.max(0, (this.timeSlowCooldownUntil.get(player.sessionId) ?? 0) - performance.now());
-      }
+      const cooldowns = this.abilityCooldownUntil.get(player.sessionId);
+      abilities?.forEach((ability, index) => {
+        cooldownMs[index] = Math.max(0, (cooldowns?.get(ability) ?? 0) - this.cooldownClockMs);
+      });
+      const energy = this.specialEnergy.get(player.sessionId) ?? 0;
       client?.send("privateState", {
         ackSeq: player.ackSeq,
         stamina: player.stamina,
         position: player.position,
         serverTick: this.state.serverTick,
-        energy: 0,
+        energy,
         cooldownMs,
+        abilityCooldowns: Object.fromEntries(SUPPORTED_ABILITIES.map((id) => [id, Math.max(0, (cooldowns?.get(id) ?? 0) - this.cooldownClockMs)])),
       });
     }
   }
 
-  private activateTimeSlow(client: Client, slot: 0 | 1 | 2, nowMs: number): void {
-    const equippedSlot = this.lobby.getSnapshot().players.find((player) => player.sessionId === client.sessionId)?.timeSlowSlot;
-    if (slot !== equippedSlot) return this.sendError(client, "ability_unavailable");
-    if (this.matchScore?.phase !== "playing") return this.sendError(client, "invalid_phase");
-    if (this.timeSlowOwner) return this.sendError(client, "ability_already_active");
-    if (nowMs < (this.timeSlowCooldownUntil.get(client.sessionId) ?? 0)) return this.sendError(client, "ability_cooldown");
+  private activateAbility(client: Client, slot: 0 | 1 | 2, nowMs: number): void {
+    const lobbyPlayer = this.lobby.getSnapshot().players.find((player) => player.sessionId === client.sessionId);
+    if (!this.state.powersEnabled) return this.sendError(client, "ability_unavailable");
+    const ability = lobbyPlayer?.abilities[slot];
+    if (!ability) return this.sendError(client, "ability_unavailable");
+    if (this.matchScore?.phase !== "playing" && ability !== "recovery") return this.sendError(client, "invalid_phase");
     const player = this.movementSession?.getPlayerSnapshot(client.sessionId);
-    if (!player || player.stamina < TIME_SLOW_STAMINA_COST) return this.sendError(client, "insufficient_stamina");
-    this.movementSession?.consumeShotStamina(client.sessionId, TIME_SLOW_STAMINA_COST);
-    this.timeSlowOwner = client.sessionId;
-    this.timeSlowEndsAt = nowMs + TIME_SLOW_DURATION_MS;
-    this.timeSlowCooldownUntil.set(client.sessionId, nowMs + TIME_SLOW_COOLDOWN_MS);
-    this.state.timeSlowOwner = player.id;
-    this.state.timeSlowEndsAt = this.timeSlowEndsAt;
-    this.broadcast("abilityActivated", { ability: "timeSlow", playerId: player.id, endsAt: this.timeSlowEndsAt });
+    if (!player) return this.sendError(client, "unknown_player");
+    if (ability === "recovery" && player.stamina >= trainingDefaults.player.staminaMax) return this.sendError(client, "stamina_full");
+    const cooldowns = this.abilityCooldownUntil.get(client.sessionId) ?? new Map<AbilityId, number>();
+    this.abilityCooldownUntil.set(client.sessionId, cooldowns);
+    if (this.cooldownClockMs < (cooldowns.get(ability) ?? 0)) return this.sendError(client, "ability_cooldown");
+    const energy = this.specialEnergy.get(client.sessionId) ?? 0;
+    if (energy < abilityRules[ability].energy) return this.sendError(client, "insufficient_energy");
+    let activationData: Record<string, number> = {};
+
+    if (ability === "timeSlow") {
+      if (this.timeSlowOwner) return this.sendError(client, "ability_already_active");
+      if (player.stamina < TIME_SLOW_STAMINA_COST) return this.sendError(client, "insufficient_stamina");
+      this.movementSession?.consumeShotStamina(client.sessionId, TIME_SLOW_STAMINA_COST);
+      this.timeSlowOwner = client.sessionId;
+      this.timeSlowEndsAt = nowMs + TIME_SLOW_DURATION_MS;
+      this.state.timeSlowOwner = player.id;
+      this.state.timeSlowEndsAt = this.timeSlowEndsAt;
+    } else if (ability === "recovery") {
+      this.movementSession?.restoreStamina(client.sessionId, trainingDefaults.player.staminaMax * 0.3);
+    } else if (ability === "flashDash") {
+      const ball = this.ballSimulation?.getSnapshot();
+      if (!ball?.active || ball.lastHitter === player.id || ["out", "serve_fault", "double_bounce"].includes(ball.event)) return this.sendError(client, "flash_dash_unavailable");
+      if (!this.ballSimulation?.canDashNow(player.id)) {
+        this.pendingShots.delete(client.sessionId);
+        this.chargeStarts.delete(client.sessionId);
+        this.queuedDash = { sessionId: client.sessionId, slot };
+        return;
+      }
+      const target = this.ballSimulation.dashReturn(player.id);
+      if (!target) return this.sendError(client, "flash_dash_unavailable");
+      this.queuedDash = undefined;
+      this.movementSession!.teleportTo(client.sessionId, target);
+      this.chargeStarts.delete(client.sessionId);
+      this.pendingShots.delete(client.sessionId);
+      const avatar = this.state.players.get(client.sessionId);
+      if (avatar) {
+        avatar.swingType = "regular";
+        avatar.swingStartTick = this.state.serverTick;
+        avatar.swingChargeRatio = 0.5;
+      }
+      activationData = { fromX: player.position.x, fromZ: player.position.z, toX: target.x, toZ: target.z };
+      this.movementSession?.setPoisoned(client.sessionId, ball.poisoned);
+      this.syncBallState(this.ballSimulation!.getSnapshot());
+    } else if (ability === "curveShot" || ability === "poisonShot") {
+      const armed = this.armedAbility.get(client.sessionId) ?? new Set<"curveShot" | "poisonShot">();
+      if (armed.has(ability)) return this.sendError(client, "ability_already_armed");
+      armed.add(ability);
+      this.armedAbility.set(client.sessionId, armed);
+    }
+    this.specialEnergy.set(client.sessionId, Math.max(0, energy - abilityRules[ability].energy));
+    if (ability === "flashDash") {
+      this.gainSpecialEnergy(client.sessionId);
+      if (this.timeSlowOwner === client.sessionId) this.endTimeSlow();
+    }
+    cooldowns.set(ability, this.cooldownClockMs + abilityRules[ability].cooldownMs);
+    this.broadcast("abilityActivated", { ability, playerId: player.id, endsAt: ability === "timeSlow" ? this.timeSlowEndsAt : nowMs + abilityRules[ability].cooldownMs, ...activationData });
     this.syncMovementState(true);
+  }
+
+  private gainSpecialEnergy(sessionId: string): void {
+    if (!this.state.powersEnabled || this.timeSlowOwner) return;
+    this.specialEnergy.set(sessionId, Math.min(100, (this.specialEnergy.get(sessionId) ?? 0) + 5));
   }
 
   private endTimeSlow(): void {
@@ -623,6 +749,8 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     this.state.ballVy = ball.velocity.y;
     this.state.ballVz = ball.velocity.z;
     this.state.ballEvent = ball.event;
+    this.state.ballCurved = ball.active && ball.curved;
+    this.state.ballPoisoned = ball.active && ball.poisoned;
   }
 
   private syncScore(): void {

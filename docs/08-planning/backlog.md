@@ -4,27 +4,27 @@
 
 Roadmap prioritário aprovado pelo usuário. As notas de execução anteriores neste arquivo são históricas; esta seção e `roadmap.md` representam a ordem atual. Infraestrutura publicada em HostGator, DNS, TLS e primeira versão estão concluídos conforme [guia de produção](../07-infrastructure/production-and-migration-guide.md); checklists anteriores que ainda os mostram como pendentes devem ser lidos como fotografia da época.
 
-### P0 - Rebranding visual 2.0
+### P0 - Rebrand e interface dos poderes
 
 Brief detalhado em [Art Bible](../03-art-direction/art-bible.md) e estado em [progresso do rebranding](visual-rebranding-progress.md). Esta frente muda apresentação, composição, arte e feedback visual; regras, balanceamento, física e contratos permanecem vinculantes.
 
 - [x] **ART-REBRAND-001:** consolidar tokens, direção de tela e referências oficiais consultáveis.
 - [x] **ART-REBRAND-002:** primeira fatia de arena: saibro/textura procedural, público instanciado nos três lados, árvores de moldura e HUD flutuante; silhueta da rede e uniforme base conferidos visualmente.
 - [x] **ART-REBRAND-003:** corrigir a contagem do treino para relógio monotônico e adicionar regressão unitária; E2E existente cobre o fim da contagem e o loop do treino.
-- [ ] **ART-REBRAND-004:** rever trama/silhueta da rede, fidelidade visual de mascote/cenário, validar por captura a câmera fixa atrás do jogador no treino/online e arena 3D da home, revisar responsividade e medir custo WebGL/draw calls. Captura manual em 1920×900 confirma o novo ângulo, a arena 3D da home e a grade de rede compartilhada; regras de paisagem compacta foram adicionadas, mas faltam capturas 16:9/tela estreita e multiplayer dos dois lados, além de métricas de custo. A quadra online agora reutiliza as texturas procedurais de saibro/gramado do treino; falta captura conectada dos dois lados e em tela baixa.
-- [ ] **ART-REBRAND-005:** reformatar criação/entrada de sala e lobby com tela de configuração integrada ao estilo do jogo, preservando o fluxo aprovado. Primeira composição 3D lado a lado e regras CSS de paisagem compacta implementadas; faltam validar breakpoints e fluxo de dois clientes.
-- [ ] **ART-REBRAND-006:** adicionar animação de arena/público e transições finais; cobrir redução de movimento, foco e E2E dos fluxos. Beans agora têm idle de baixa amplitude e uma fração do público instanciado tem balanço sutil nas arenas de treino, lobby e partida online; ambos respeitam `prefers-reduced-motion`; entrada/saída e foco entre telas foram conferidos manualmente no fluxo home → treino → home. Falta validar foco/redução de movimento em diferentes telas e E2E integrado.
-- [ ] **ART-REBRAND-007:** consolidar tipografia do jogo: primeira passada dos papéis Display, Interface e Data aplicada à home, lobby, controles e HUD. Falta captura de todas as telas/estados em breakpoints menores e revisão dos fallbacks tipográficos em outros sistemas.
-- [ ] **ART-REBRAND-008:** rebrand do feedback de gameplay e setup pré-partida: stamina e energia especial em medidores distintos, carga/smash, saque potente, loadout dos três poderes, ativação/estado/cooldown/encerramento dos sete poderes, combinação de efeitos e leitura do poder adversário. Aviso de stamina baixa, diferenciação visual de carga do smash e rastro que varia moderadamente conforme a velocidade real da bola estão implementados no treino e no online; a captura de validação do rastro em movimento ainda falta. Energia/poderes e feedback específico de saque continuam pendentes, pois o estado/contrato autoritativo não os fornece. Seguir a direção do Art Bible, sem alterar regras, custos ou física.
+- [x] **ART-REBRAND-004** — Arena, rede, câmera dos dois lados e amostras WebGL. Ver [resumo](visual-rebranding-progress.md).
+- [x] **ART-REBRAND-005** — Lobby ilustrado, convite, seleção dos poderes e início com dois jogadores.
+- [x] **ART-REBRAND-006** - Transições implementadas. Conferidos foco por Tab e opção de movimento reduzido no desktop.
+- [x] **ART-REBRAND-007** — Tipografia desktop revisada. Conferir outras plataformas na matriz de compatibilidade.
+- [ ] **ART-REBRAND-008** — Cinco poderes integrados. Ver cenários restantes no [resumo](visual-rebranding-progress.md).
 
-### P0 - Menu de jogo e jornadas distintas
+### Concluído com validação restante - Menu de jogo e jornadas distintas
 
-**Implementacao:** menu principal de jogo, fluxo de anfitriao separado, tela de convidado por link e prévia 3D do lobby implementados. E2E Chromium cobre home, criar sala, convidado por link, prontidão e início entre dois clientes; fluxos de erro/loading e breakpoints menores continuam pendentes.
+**Implementacao:** menu principal de jogo, fluxo de anfitriao separado, tela de convidado por link e fundos ilustrados do lobby implementados. E2E Chromium cobre home, criar sala, convidado por link, prontidão e início entre dois clientes; fluxos de erro/loading e breakpoints menores continuam pendentes.
 
 - [x] **UX-MENU-001:** transformar a tela inicial em menu de jogo, com wallpaper/arte temática no fundo e menu de ações no centro inferior. Garantir contraste, responsividade e foco de teclado.
 - [x] **UX-MENU-002:** separar criação de sala e entrada por convite em telas/rotas distintas.
 - [x] **UX-MENU-003:** ao abrir link compartilhado (`roomId`), mostrar somente entrada de nick e ação de confirmar prontidão; sem formulário de criação ou configuração de sala.
-- [ ] **UX-MENU-004:** criar E2E para home → criar sala → compartilhar link → convidado informa nick/prontidão → anfitrião inicia; validar erros e carregamento.
+- [ ] **UX-MENU-004** - Fluxo de convite e início coberto em Chromium. Convite encerrado conferido manualmente. Falta automatizar erro e carregamento.
 
 ### P1 — Estabilidade da partida online
 
@@ -36,12 +36,12 @@ Brief detalhado em [Art Bible](../03-art-direction/art-bible.md) e estado em [pr
 - [x] **NET-BUG-003:** saída voluntária não deve exibir encerramento inesperado (`4000`) como erro; distinguir encerramento normal de falha/reconexão.
 - [x] **NET-E2E-004:** salvar rastros/screenshot em falhas e repetir a suíte depois das correções; registrar resultados em [validação E2E online](e2e-validation.md). A execução Chromium de 2026-12-12 passou em 9/9.
 
-### P2 - Qualidade e expansao
+### Continuidade do gameplay e operação
 
 - [x] **GAME-BUG-001:** o E2E anterior carregava o smash depois da janela de aproximação e combinava carga máxima com alvo curto, para o qual a trajetória segura não estava disponível. O cenário agora sincroniza a bola na janela de contato, mira fundo e usa carga parcial; o smash retorna a bola e a suite cobre velocidade e stamina.
 - [ ] Completar o ciclo de regras (saque, rally, faltas, pontuação, games/sets e troca de lados) com duas sessões online.
 - [ ] Corrigir e priorizar bugs visuais/interacionais reportados em playtests.
-- [ ] Completar poderes, áudio, arte final e balanceamento após estabilidade do ciclo básico.
+- [x] Integrar poderes e regras autoritativas. Aceite em ART-REBRAND-008.
 - [ ] Exercitar carga, compatibilidade, reconexão e recuperação operacional da VPS; documentar evidência.
 
 Itens sem atualização de estado permanecem planejados. Os estados abaixo registram implementação e evidência automatizada; isso não substitui aceite manual nem altera requisitos aprovados.
@@ -100,7 +100,7 @@ Este backlog é a lista oficial de tarefas do projeto; não foi encontrado um ar
 - [ ] Adicionar integração de sala com dois clientes, E2E e teste de rede; os testes atuais cobrem componentes isolados, não conexão real.
 - [ ] Validar o limite bruto de 4 KiB com handshake/patch Colyseus e medir comportamento de input sob atraso/perda; janela de `tick`, teto decodificado e rate limits já estão conectados.
 - [ ] Medir custo do Rapier por sala e frequência efetiva dos ticks; a prova Node confirmou somente criação, um passo e descarte de um mundo.
-- [ ] Completar fases 5-10 do roadmap; regras completas, sete poderes, arte final, balanceamento, compatibilidade/carga e publicação continuam abertas.
+- [ ] Completar fases 5-10 do roadmap; regras completas, cinco poderes, arte final, balanceamento, compatibilidade/carga e publicação continuam abertas.
 
 ## EP-01 — product-vision
 ### FE-01 — product-vision
@@ -683,12 +683,12 @@ Como participante ou responsável pelo sistema, quero que energia inicial zero, 
 - Aceite: Energia inicial zero; nenhuma regressão nos requisitos relacionados.
 
 
-#### US-RES-006 — Energia ganha por rebatida bem-sucedida
-Como participante ou responsável pelo sistema, quero que energia ganha por rebatida bem-sucedida, para cumprir a especificação RES-006.
+#### US-RES-006 - Ganhar 5% de energia especial por rebatida bem-sucedida
+Como jogador, quero acumular energia ao devolver a bola para poder usar habilidades.
 - TASK-RES-006-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/resource-system.md`.
 - TASK-RES-006-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-RES-006-03: revisar integração e registrar evidência de aceite.
-- Aceite: Energia ganha por rebatida bem-sucedida; nenhuma regressão nos requisitos relacionados.
+- Aceite: cinco devoluções válidas acumulam 25% a partir de zero. A barra para em 100%. Erros e golpes durante o Time Slow não geram energia.
 
 
 #### US-RES-007 — Energia preservada entre pontos
@@ -710,12 +710,12 @@ Como participante ou responsável pelo sistema, quero que nenhuma energia por re
 ## EP-07 — abilities
 ### FE-07 — abilities
 
-#### US-ABL-001 — Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash, Blink, Super Jump, Gravity Shot
-Como participante ou responsável pelo sistema, quero que catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash, Blink, Super Jump, Gravity Shot, para cumprir a especificação ABL-001.
+#### US-ABL-001 — Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash e Poison Shot
+Como participante ou responsável pelo sistema, quero que catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash e Poison Shot, para cumprir a especificação ABL-001.
 - TASK-ABL-001-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/abilities.md`.
 - TASK-ABL-001-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ABL-001-03: revisar integração e registrar evidência de aceite.
-- Aceite: Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash, Blink, Super Jump, Gravity Shot; nenhuma regressão nos requisitos relacionados.
+- Aceite: Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash e Poison Shot; nenhuma regressão nos requisitos relacionados.
 
 
 #### US-ABL-002 — Três habilidades equipáveis
@@ -750,12 +750,12 @@ Como participante ou responsável pelo sistema, quero que poderes adversários v
 - Aceite: Poderes adversários visíveis durante seleção no lobby, não durante partida salvo notificações de ativação; nenhuma regressão nos requisitos relacionados.
 
 
-#### US-ABL-006 — Cooldown individual mínimo 20 segundos
-Como participante ou responsável pelo sistema, quero que cooldown individual mínimo 20 segundos, para cumprir a especificação ABL-006.
+#### US-ABL-006 — Recarga individual de 10 segundos e de 20 segundos para Time Slow
+Como jogador, quero ver o tempo restante de cada poder no próprio ícone.
 - TASK-ABL-006-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/abilities.md`.
 - TASK-ABL-006-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ABL-006-03: revisar integração e registrar evidência de aceite.
-- Aceite: Cooldown individual mínimo 20 segundos; nenhuma regressão nos requisitos relacionados.
+- Aceite: Recarga individual de 10 segundos e de 20 segundos para Time Slow; nenhuma regressão nos requisitos relacionados.
 
 
 #### US-ABL-007 — Cooldown inicia na ativação
@@ -2388,7 +2388,7 @@ Como participante ou responsável pelo sistema, quero que contratos, critérios 
 
 ## EP-18 - Publicidade da arena
 
-Planejado. [Plano, dimensões e critérios de aceite](arena-marketing.md).
+Implementação inicial concluída. Revisão visual e medição de desempenho pendentes. [Plano, dimensões e critérios de aceite](arena-marketing.md).
 
 - [ ] US-MKT-001 — Agrupar as placas existentes em esquerda, direita e fundo adversário no treino e online.
 - [ ] US-MKT-002 — Preparar três artes Tennis Duel e validar o formato de entrega.
@@ -2399,7 +2399,7 @@ Planejado. [Plano, dimensões e critérios de aceite](arena-marketing.md).
 
 ## EP-19 - Audio e ambientacao sonora
 
-Planejado. A implementacao deve priorizar bibliotecas existentes e efeitos licenciados. O escopo desta etapa e registrar requisitos, estrategia de pesquisa e criterios de integracao. Nao criar ou produzir arquivos de audio.
+P2. Pesquisar e integrar depois do aceite multiplayer, sobre interface visual consolidada. Planejado. A implementacao deve priorizar bibliotecas existentes e efeitos licenciados. O escopo desta etapa e registrar requisitos, estrategia de pesquisa e criterios de integracao. Nao criar ou produzir arquivos de audio.
 
 - [ ] US-AUD-001 - Ouvir passos sincronizados com deslocamento, corrida e mergulho do personagem.
 - [ ] US-AUD-002 - Ouvir impactos distintos para saque, forehand, backhand, smash, rede e erros de timing.

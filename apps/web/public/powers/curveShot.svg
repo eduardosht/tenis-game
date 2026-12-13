@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="sky" cx=".56" cy=".45" r=".68">
+      <stop stop-color="#00c4fc"/><stop offset=".5" stop-color="#004893"/><stop offset="1" stop-color="#020f31"/>
+    </radialGradient>
+    <linearGradient id="beam" x2=".36" y2="1">
+      <stop stop-color="white"/><stop offset=".36" stop-color="#b1ffff"/><stop offset=".72" stop-color="#00c4fc"/><stop offset="1" stop-color="#004893"/>
+    </linearGradient>
+    <path id="spark" d="M0-10 2-2 8 0 2 2 0 10-2 2-8 0-2-2Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h128v128H0z"/>
+  <path fill="#00c4fc" opacity=".36" d="M0 87 56 58 0 105ZM0 49 54 60 0 57ZM28 0 61 53 40 0ZM110 0 78 52 127 0ZM128 66 77 65 128 84ZM53 128 66 77 70 128ZM128 120 76 76 108 128Z"/>
+  <path fill="#001d58" d="M0 120C149 105 133-12 38 31L36 16 4 59 59 57 47 46C106 14 109 86 0 77Z"/>
+  <path fill="url(#beam)" d="M5 105C151 106 143-15 37 28L37 12 5 54 58 51 45 42C118 16 102 86 7 74Z"/>
+  <path fill="#fff" d="M25 92Q131 78 91 29 146 77 25 99" fill-opacity=".83"/>
+  <circle cx="38" cy="86" r="25" fill="#062757" stroke="#8bfbff" stroke-width="3"/>
+  <circle cx="38" cy="86" r="21" fill="#dafb4c"/>
+  <path d="M18 80Q42 87 41 65M33 106Q35 81 59 90" fill="none" stroke="white" stroke-width="5"/>
+  <g fill="white"><use href="#spark" transform="translate(17 28) scale(.65)"/><use href="#spark" transform="translate(109 99) scale(.78)"/><use href="#spark" transform="translate(93 12) scale(.43)"/></g>
+</svg>

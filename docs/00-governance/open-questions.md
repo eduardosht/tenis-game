@@ -28,9 +28,9 @@ Estas pendências não alteram requisitos aprovados. Permanecem abertas para inv
 - A regra de inatividade durante uma sala ocupada não está definida. A implementação só expira quando a sala fica vazia; não inferir inatividade pelo tempo sem input.
 
 - Velocidade inicial, incremento por rebatida, janela fixa de timing, duração das animações e tolerância de contato.
-- Energia por rebatida, custos e cooldowns individuais (mínimo 20 s), consumo e regeneração de stamina, potência mínima e máxima.
-- Curve e Gravity: intensidade, direção, duração e composição de forças; Blink e Dash: distância, direção e colisões; Super Jump: altura; Recovery: quantidade.
-- Time Slow: custo de 80% da stamina máxima aprovado em 2026-12-12; recarga provisória de 20 s (mínimo aprovado). Validar ambos em playtest. A seleção no lobby já permite equipar Time Slow em qualquer um dos três espaços; os demais poderes continuam sem implementação.
+- Calibrar custos e recargas individuais (10 s ou 20 s para Time Slow), consumo e regeneração de stamina, potência mínima e máxima.
+
+- Time Slow: custo de 80% da stamina máxima aprovado em 2026-12-12; recarga de 20 s. Validar ambos em playtest. A seleção no lobby já permite equipar Time Slow em qualquer um dos três espaços.
 - Regras de saque let, faltas de pé, escolha de lado inicial e precedência dos intervalos; nenhum poder inicial possui exceção de pontuação explicitamente definida.
 - Reconexão simultânea de ambos, identidade entre abas, definição de inatividade, política de abuso de reconexão.
 - Limite de compensação de latência, limiares do ícone de conexão, tolerâncias de performance, hardware de referência.

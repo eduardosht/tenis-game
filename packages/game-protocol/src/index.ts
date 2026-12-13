@@ -7,9 +7,12 @@ export const MULTIPLAYER_PROTOCOL_VERSION = 1 as const;
 export const PROTOTYPE_DISPLAY_NAME_MAX_LENGTH = 24;
 
 export type MatchPlayerId = "player1" | "player2";
+export const ABILITY_IDS = ["curveShot", "timeSlow", "recovery", "flashDash", "poisonShot"] as const;
+export type AbilityId = (typeof ABILITY_IDS)[number];
 export type MatchSettings = {
   setsPerMatch: 1 | 3 | 5;
   gamesPerSet: 1 | 3 | 6;
+  powersEnabled?: boolean;
 };
 
 export type RoomJoinOptions = {
@@ -22,7 +25,7 @@ export type RoomCreateOptions = RoomJoinOptions & {
 };
 
 export type ReadyMessage = { ready: boolean };
-export type SelectLoadoutMessage = { timeSlowSlot: 0 | 1 | 2 };
+export type SelectLoadoutMessage = { abilities: [AbilityId, AbilityId, AbilityId] } | { timeSlowSlot: 0 | 1 | 2 };
 export type SetMatchSettingsMessage = MatchSettings;
 export type StartMatchMessage = Record<string, never>;
 
@@ -137,11 +140,12 @@ const ROOM_JOIN_KEYS = ["protocolVersion", "displayName"] as const;
 const ROOM_CREATE_KEYS = [...ROOM_JOIN_KEYS, "matchSettings"] as const;
 
 export function isMatchSettings(value: unknown): value is MatchSettings {
-  if (!isRecord(value) || !hasOnlyKeys(value, ["setsPerMatch", "gamesPerSet"])) {
+  if (!isRecord(value) || !hasOnlyKeys(value, ["setsPerMatch", "gamesPerSet", "powersEnabled"])) {
     return false;
   }
 
   return (value.setsPerMatch === 1 || value.setsPerMatch === 3 || value.setsPerMatch === 5) &&
+    (!("powersEnabled" in value) || typeof value.powersEnabled === "boolean") &&
     (value.gamesPerSet === 1 || value.gamesPerSet === 3 || value.gamesPerSet === 6);
 }
 
@@ -173,8 +177,13 @@ export function isReadyMessage(value: unknown): value is ReadyMessage {
 }
 
 export function isSelectLoadoutMessage(value: unknown): value is SelectLoadoutMessage {
-  return isRecord(value) && hasOnlyKeys(value, ["timeSlowSlot"]) &&
-    (value.timeSlowSlot === 0 || value.timeSlowSlot === 1 || value.timeSlowSlot === 2);
+  if (!isRecord(value)) return false;
+  if (hasOnlyKeys(value, ["timeSlowSlot"])) {
+    return value.timeSlowSlot === 0 || value.timeSlowSlot === 1 || value.timeSlowSlot === 2;
+  }
+  return hasOnlyKeys(value, ["abilities"]) && Array.isArray(value.abilities) &&
+    value.abilities.length === 3 && value.abilities.every((id) => ABILITY_IDS.includes(id as AbilityId)) &&
+    new Set(value.abilities).size === 3;
 }
 
 export function isSetMatchSettingsMessage(value: unknown): value is SetMatchSettingsMessage {

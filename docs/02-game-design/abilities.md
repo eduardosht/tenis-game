@@ -2,15 +2,15 @@
 
 Status: APPROVED — requisitos da entrevista v1.0.
 
-**Implementação parcial:** o lobby permite posicionar o Time Slow em qualquer um dos três espaços e apresenta a escolha de ambos enquanto aguardam. A seleção fica oculta ao iniciar a partida. Curve Shot, Recovery, Flash Dash, Blink, Super Jump e Gravity Shot seguem indisponíveis até terem regras e execução autoritativa implementadas.
+No treino, as teclas 1 a 5 ativam Time Slow, Curve Shot, Recovery, Flash Dash e Poison Shot, respectivamente. O painel permite trocar a ordem. No multiplayer, cada jogador equipa três poderes nas teclas 1 a 3. O relógio sobre cada ícone indica a recarga desde a ativação. No treino, a energia infinita vem ligada e preserva o saldo anterior. A opção mantém as recargas e o custo de stamina do Time Slow.
 
 ## ABL-001
-Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash, Blink, Super Jump, Gravity Shot
+Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash e Poison Shot
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
 ## ABL-002
-Três habilidades equipáveis
+Três habilidades equipáveis no multiplayer e cinco no treino
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
@@ -30,7 +30,7 @@ Poderes adversários visíveis durante seleção no lobby, não durante partida 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
 ## ABL-006
-Cooldown individual mínimo 20 segundos
+Recarga individual de 10 segundos e de 20 segundos para Time Slow
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 

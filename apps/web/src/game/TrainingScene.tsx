@@ -1,8 +1,13 @@
+import { playGameSound, setGameAudioTimeScale, unlockGameAudio } from "./game-audio";
+import { RenderStats, showStats } from "./RenderStats";
+import { abilityRules } from "@tennis-duel/game-config";
+import { PowerHud, PowerIcon, PowerPicker, RecoveryPulse } from "./PowerHud";
 import { assistedReach } from "@tennis-duel/game-config";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import {
+  createCurveFlight, curveVelocityX, flashReturn, type CurveFlight,
   calculateBallisticVelocity,
   findNetImpactVelocity,
   calculateShotStaminaCost,
@@ -23,13 +28,14 @@ import { GAMEPLAY_CAMERA } from "./gameplay-camera";
 import { createTrainingPhysicsWorld } from "@tennis-duel/game-physics/training-world";
 import { Court } from "./Court";
 import { TennisShoe } from "./TennisShoe";
-import { getTrainingAccuracy, useTrainingStore } from "./training-store";
+import { getTrainingAccuracy, TRAINING_ABILITY_IDS, useTrainingStore, type AbilityId } from "./training-store";
 import { attachTrainingTestApi } from "./training-test-api";
 import { calculateGuardedPose, serveTiming } from "./racket-animation";
 import { getRobotRallyTarget, moveRobotTowardTarget } from "./robot-movement";
 import { sweptBallTouchesRacket, type ContactTransform } from "./swept-racket-contact";
 import { getRemainingCountdownSeconds } from "./training-countdown";
 import {
+  tintTrail,
   createBallTrailGeometry,
   createBallTrailMaterial,
   getBallTrailStrength,
@@ -122,6 +128,16 @@ type Runtime = {
   rallyHits: number;
   predictedLanding: { x: number; z: number; timeSeconds: number } | null;
   racketQuaternion: THREE.Quaternion;
+  armedAbilities: Set<"curveShot" | "poisonShot">;
+  curve: CurveFlight | null;
+  dashPending: boolean;
+  poisonedBall: boolean;
+  poisonedRobot: boolean;
+  timeSlowEndsAt: number;
+  abilityReadyAt: Record<AbilityId, number>;
+  groundBounces: number;
+  wasGrounded: boolean;
+  flashDashEffect: { from: { x: number; z: number }; to: { x: number; z: number }; expiresAt: number } | null;
 };
 
 type TrainingSceneProps = {
@@ -153,6 +169,8 @@ const halfCourt = {
 export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps) {
   const feedbackRef = useRef<HTMLDivElement>(null);
   const chargeMeterRef = useRef<HTMLDivElement>(null);
+  const [dashHint, setDashHint] = useState("");
+  const [abilityNotice, setAbilityNotice] = useState<AbilityId | null>(null);
   const mode = useTrainingStore((state) => state.mode);
   const launcherSpeed = useTrainingStore((state) => state.launcherSpeed);
   const panelOpen = useTrainingStore((state) => state.panelOpen);
@@ -160,6 +178,19 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
   const error = useTrainingStore((state) => state.error);
   const countdown = useTrainingStore((state) => state.countdown);
   const stamina = useTrainingStore((state) => state.stamina);
+  const specialEnergy = useTrainingStore((state) => state.specialEnergy);
+  const abilityCooldowns = useTrainingStore((state) => state.abilityCooldowns);
+  const equippedAbilities = useTrainingStore((state) => state.equippedAbilities);
+  const robotPoisoned = useTrainingStore((state) => state.robotPoisoned);
+  const infiniteEnergy = useTrainingStore((state) => state.infiniteEnergy);
+  const timeSlowActive = useTrainingStore((state) => state.timeSlowActive);
+  useEffect(() => {
+    if (!timeSlowActive) return;
+    setGameAudioTimeScale(0.2);
+    playGameSound("time-slow");
+    return () => setGameAudioTimeScale(1);
+  }, [timeSlowActive]);
+  const setInfiniteEnergy = useTrainingStore((state) => state.setInfiniteEnergy);
   const infiniteStamina = useTrainingStore((state) => state.infiniteStamina);
   const ballsLaunched = useTrainingStore((state) => state.ballsLaunched);
   const hits = useTrainingStore((state) => state.hits);
@@ -171,10 +202,38 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
   const setMode = useTrainingStore((state) => state.setMode);
   const setInfiniteStamina = useTrainingStore((state) => state.setInfiniteStamina);
   const setPanelOpen = useTrainingStore((state) => state.setPanelOpen);
+  const setEquippedAbilities = useTrainingStore((state) => state.setEquippedAbilities);
+
+  useEffect(() => {
+    let timeout = 0;
+    let hintTimeout = 0;
+    const onDashHint = (event: Event) => {
+      setDashHint((event as CustomEvent<string>).detail);
+      window.clearTimeout(hintTimeout);
+      hintTimeout = window.setTimeout(() => setDashHint(""), 1300);
+    };
+    window.addEventListener("dash-hint", onDashHint);
+    const onAbilityActivated = (event: Event) => {
+      const ability = (event as CustomEvent<AbilityId>).detail;
+      if (!TRAINING_ABILITY_IDS.includes(ability)) return;
+      setDashHint("");
+      setAbilityNotice(ability);
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(() => setAbilityNotice(null), 1_000);
+    };
+    window.addEventListener("training-ability-activated", onAbilityActivated);
+    return () => {
+      window.clearTimeout(hintTimeout);
+      window.removeEventListener("dash-hint", onDashHint);
+      window.removeEventListener("training-ability-activated", onAbilityActivated);
+      window.clearTimeout(timeout);
+    };
+  }, []);
 
   return (
-    <main className={isLeaving ? "training-screen is-leaving" : "training-screen"} tabIndex={-1}
+    <main className={["training-screen", isLeaving && "is-leaving", timeSlowActive && "is-time-slow", abilityNotice === "recovery" && "is-recovering"].filter(Boolean).join(" ")} tabIndex={-1}
       onClickCapture={(event) => {
+        if (event.target instanceof Element && event.target.closest(".power-picker")) return;
         // A label forwards a second click to its input after moving focus.
         if (event.detail > 0 || (event.target instanceof HTMLInputElement && !event.target.matches(":focus-visible"))) {
           event.currentTarget.focus({ preventScroll: true });
@@ -201,7 +260,8 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
           shadow-camera-top={16} shadow-camera-bottom={-16}
           shadow-normalBias={0.025} shadow-bias={-0.0004}
         />
-        <TrainingWorld feedbackRef={feedbackRef} launcherSpeed={launcherSpeed} mode={mode} chargeMeterRef={chargeMeterRef} />
+        <TrainingWorld recovering={abilityNotice === "recovery"} feedbackRef={feedbackRef} launcherSpeed={launcherSpeed} mode={mode} chargeMeterRef={chargeMeterRef} />
+        {showStats && <RenderStats />}
       </Canvas>
 
       <header className="training-topbar">
@@ -255,6 +315,8 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
           {feedback === "Perfect" ? "PERFEITO" : feedback === "Good" ? "BOM" : "ERRO"}
         </div>
       )}
+      {dashHint && <div className="training-ability-notice" role="status"><PowerIcon id="flashDash"/>{dashHint}</div>}
+      {!dashHint && abilityNotice && <div className="training-ability-notice" role="status"><PowerIcon id={abilityNotice}/>{abilityName(abilityNotice)}</div>}
 
       <aside className={`training-panel ${panelOpen ? "is-open" : "is-closed"}`}>
         <div className="panel-heading">
@@ -324,6 +386,23 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
             onChange={(event) => setInfiniteStamina(event.currentTarget.checked)}
           />
         </label>
+        <label className="toggle-control">
+          <span><strong>Energia infinita</strong></span>
+          <input type="checkbox" checked={infiniteEnergy} onChange={(event) => setInfiniteEnergy(event.currentTarget.checked)} />
+        </label>
+        <section className="training-ability-loadout" aria-label="Seleção dos poderes do treino">
+          <strong>Poderes do treino</strong>
+          <small>Selecione um poder para trocar de tecla.</small>
+          <PowerPicker equipped={equippedAbilities} cooldowns={abilityCooldowns} onPick={(slot, power) => {
+            const next = [...equippedAbilities];
+            const previous = next.indexOf(power);
+            if (previous >= 0) next[previous] = next[slot]!;
+            next[slot] = power;
+            setEquippedAbilities(next);
+            document.querySelector<HTMLElement>(".training-screen")?.focus({ preventScroll: true });
+          }} />
+          <small>{infiniteEnergy ? "Energia ilimitada. As recargas continuam ativas." : "Rebatidas e saques válidos geram 5%."}</small>
+        </section>
         {error && <p className="training-error">{error}</p>}
       </aside>
 
@@ -335,9 +414,13 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
         {!infiniteStamina && <strong>{Math.round(stamina)}%</strong>}
       </div>
 
+      <PowerHud abilities={equippedAbilities} cooldowns={abilityCooldowns} energy={specialEnergy} stamina={infiniteStamina ? 100 : stamina} infinite={infiniteEnergy} />
+      {robotPoisoned && <small className="training-poison-status">Robô envenenado</small>}
+
       <div className="training-controls">
         <span><kbd>WASD</kbd> mover <kbd>Shift</kbd> correr</span>
         <span><kbd>Espaço</kbd> saltar <kbd>F</kbd> mergulhar</span>
+        <span><kbd>1–5</kbd> ativar poderes</span>
         {mode === "serve" ? (
           <span><kbd>Esquerdo</kbd> segure e solte para sacar</span>
         ) : (
@@ -352,11 +435,13 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
 }
 
 function TrainingWorld({
+  recovering,
   launcherSpeed,
   mode,
   feedbackRef,
   chargeMeterRef,
 }: {
+  recovering: boolean;
   launcherSpeed: number;
   mode: "rally" | "serve" | "robot";
   feedbackRef: RefObject<HTMLDivElement | null>;
@@ -570,6 +655,16 @@ function TrainingWorld({
         rallyHits: 0,
         predictedLanding: null,
         racketQuaternion: new THREE.Quaternion(),
+        armedAbilities: new Set(),
+        curve: null,
+        dashPending: false,
+        poisonedBall: false,
+        poisonedRobot: false,
+        timeSlowEndsAt: 0,
+        abilityReadyAt: { curveShot: 0, timeSlow: 0, recovery: 0, flashDash: 0, poisonShot: 0 },
+        groundBounces: 0,
+        wasGrounded: false,
+        flashDashEffect: null,
       };
       store.setReady(true);
     }).catch((reason: unknown) => {
@@ -607,6 +702,11 @@ function TrainingWorld({
         Boolean(
           target.closest("input, button, select, a"),
         );
+      if (/^(?:Digit|Numpad)[1-5]$/.test(event.code) && !event.repeat && runtime.countdown <= 0) {
+        event.preventDefault();
+        unlockGameAudio();
+        activateTrainingAbility(runtime, Number(event.code.slice(-1)) - 1);
+      }
       if (isInteractiveControl && ["KeyW", "KeyA", "KeyS", "KeyD", "KeyF"].includes(event.code)) {
         document.querySelector<HTMLElement>(".training-screen")?.focus({ preventScroll: true });
       }
@@ -726,6 +826,7 @@ function TrainingWorld({
           runtime.mode = mode;
           runtime.jumpRequested = false;
           runtime.diveRequested = false;
+          runtime.dashPending = false;
           runtime.ballActive = false;
           runtime.ballAttempted = false;
           runtime.swing = null;
@@ -736,6 +837,12 @@ function TrainingWorld({
           runtime.lastRobotReturnTarget = null;
           runtime.chargeStartedAt = null;
           runtime.chargeKind = null;
+          runtime.armedAbilities.clear();
+          runtime.curve = null;
+          runtime.poisonedBall = false;
+          runtime.poisonedRobot = false;
+          runtime.timeSlowEndsAt = 0;
+          useTrainingStore.getState().setRobotPoisoned(false);
           runtime.physics.ballBody.setTranslation({ x: 0, y: -10, z: 0 }, true);
           runtime.nextLaunchAt = runtime.elapsed + (mode === "serve" ? 1e9 : 0.8);
           if (mode === "serve") {
@@ -749,6 +856,7 @@ function TrainingWorld({
         runtime.accumulator -= step;
       }
 
+      tintTrail(ballTrailMaterial, runtime.curve !== null, runtime.poisonedBall);
       updateVisuals(
         runtime,
         playerRef.current,
@@ -791,8 +899,14 @@ function TrainingWorld({
       if (runtime.uiAccumulator >= 0.1) {
         runtime.uiAccumulator = 0;
         const store = useTrainingStore.getState();
+        store.setTimeSlowActive(runtime.timeSlowEndsAt > runtime.elapsed);
         store.setStamina(runtime.stamina);
         store.setCountdown(runtime.countdown);
+        store.setRobotPoisoned(runtime.poisonedRobot);
+        store.setAbilityCooldowns(Object.fromEntries(TRAINING_ABILITY_IDS.map((id) => [
+          id,
+          Math.max(0, (runtime.abilityReadyAt[id] - runtime.elapsed) * 1_000),
+        ])) as Record<AbilityId, number>);
       }
     } catch (reason: unknown) {
       runtimeRef.current = null;
@@ -845,7 +959,9 @@ function TrainingWorld({
   return (
     <>
       <Court canRotateAds={() => !runtimeRef.current?.ballActive} showLauncher={mode === "rally"} onPointerDown={onPointerDown} onPointerMove={onPointerMove} />
+      <TrainingDashTrail runtimeRef={runtimeRef} />
       <group ref={playerRef}>
+          {recovering && <RecoveryPulse />}
         <Mascot
           torsoRef={torsoRef}
           leftArmRef={leftArmRef}
@@ -958,8 +1074,8 @@ function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: n
         walkSpeed: config.player.walkSpeed,
         sprintSpeed: config.player.sprintSpeed,
         staminaMax: config.player.staminaMax,
-        sprintDrainPerSecond: config.player.sprintDrainPerSecond,
-        staminaRegenPerSecond: config.player.staminaRegenPerSecond,
+        sprintDrainPerSecond: config.player.sprintDrainPerSecond * (runtime.timeSlowEndsAt > runtime.elapsed ? 0.2 : 1),
+        staminaRegenPerSecond: config.player.staminaRegenPerSecond * (runtime.timeSlowEndsAt > runtime.elapsed ? 0.2 : 1),
         jumpStaminaCost: config.player.jump.staminaCost,
         diveStaminaCost: config.player.dive.staminaCost,
         diveDistanceMeters: config.player.dive.distanceMeters,
@@ -1035,13 +1151,119 @@ function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: n
   }
 
   const previousBallPosition = { ...runtime.physics.ballBody.translation() };
-  runtime.physics.world.step();
+  const timeScale = runtime.timeSlowEndsAt > runtime.elapsed ? 0.2 : 1;
+  const world = runtime.physics.world as typeof runtime.physics.world & { timestep: number };
+  const originalTimeStep = world.timestep;
+  try {
+    world.timestep = config.physics.fixedStepSeconds * timeScale;
+    if (runtime.ballActive && runtime.curve !== null) {
+      const body = runtime.physics.ballBody;
+      const vx = curveVelocityX(runtime.curve, body.translation().x, world.timestep, halfCourt.halfWidth);
+      body.setLinvel({ ...body.linvel(), x: vx }, true);
+      if (runtime.curve.elapsed >= runtime.curve.landing.timeSeconds) runtime.curve = null;
+    }
+    world.step();
+  } finally {
+    world.timestep = originalTimeStep;
+  }
 
   if (runtime.countdown > 0) return;
+  if (runtime.dashPending) {
+    const position = runtime.physics.ballBody.translation();
+    if (!runtime.ballActive || runtime.lastHitBy === "player") runtime.dashPending = false;
+    else if (position.z >= config.court.netClearance &&
+      (position.y <= config.ball.radius + 0.14 || position.z >= halfCourt.halfLength - 0.4)) {
+      runtime.dashPending = false;
+      activateTrainingAbility(runtime, useTrainingStore.getState().equippedAbilities.indexOf("flashDash"));
+    }
+  }
   handleSwingContact(runtime, previousBallPosition, previousRacketPose);
   updateRobotMovement(runtime, deltaSeconds);
   updateRobotReturn(runtime);
   updateBallLifecycle(runtime);
+}
+
+
+function abilityName(id: AbilityId): string {
+  return ({ curveShot: "Curve Shot", timeSlow: "Time Slow", recovery: "Recovery", flashDash: "Flash Dash", poisonShot: "Poison Shot" })[id];
+}
+
+function gainTrainingEnergy(runtime: Runtime, amount = 5) {
+  if (runtime.timeSlowEndsAt > runtime.elapsed) return;
+  const store = useTrainingStore.getState();
+  if (!store.infiniteEnergy) store.setSpecialEnergy(store.specialEnergy + amount);
+}
+
+function activateTrainingAbility(runtime: Runtime, slot: number): void {
+  const store = useTrainingStore.getState();
+  const ability = store.equippedAbilities[slot];
+  if (!ability || runtime.abilityReadyAt[ability] > runtime.elapsed) return;
+  if (ability === "recovery" && !store.infiniteStamina && runtime.stamina >= config.player.staminaMax) return;
+  if (!store.infiniteEnergy && store.specialEnergy < abilityRules[ability].energy) return;
+
+  if (ability === "timeSlow") {
+    if (runtime.timeSlowEndsAt > runtime.elapsed) return;
+    const cost = config.player.staminaMax * 0.8;
+    if (!store.infiniteStamina && runtime.stamina < cost) return;
+    if (!store.infiniteStamina) runtime.stamina = Math.max(0, runtime.stamina - cost);
+    runtime.timeSlowEndsAt = runtime.elapsed + 5;
+  } else if (ability === "recovery") {
+    runtime.stamina = Math.min(config.player.staminaMax, runtime.stamina + config.player.staminaMax * 0.3);
+  } else if (ability === "flashDash") {
+    const hint = (detail: string) => window.dispatchEvent(new CustomEvent("dash-hint", { detail }));
+    if (!runtime.ballActive || runtime.lastHitBy === "player" || runtime.groundBounces > 1) {
+      hint(runtime.mode === "serve" ? "Use na devolução" : "Aguarde a bola adversária");
+      return;
+    }
+    const ball = runtime.physics.ballBody.translation();
+    if (runtime.mode === "serve" || ball.z > halfCourt.halfLength || Math.abs(ball.x) > halfCourt.halfWidth) {
+      hint("Bola fora da janela de defesa");
+      return;
+    }
+    if (ball.z < config.court.netClearance) {
+      if (!runtime.dashPending) {
+        runtime.dashPending = true;
+        hint("Interceptação preparada");
+      }
+      return;
+    }
+    runtime.dashPending = false;
+    const oldPosition = { ...runtime.player };
+    const { start, velocity } = flashReturn(ball, halfCourt.halfWidth, halfCourt.halfLength, config.physics.gravity.y, config.ball.radius);
+    runtime.player = { x: start.x, z: start.z };
+    runtime.physics.playerBody.setTranslation({ ...runtime.player, y: runtime.physics.playerBody.translation().y }, true);
+    runtime.chargeStartedAt = null;
+    runtime.chargeKind = null;
+    runtime.swing = {
+      kind: "regular", strokeSide: "forehand", chargeRatio: 0.5,
+      elapsed: config.racket.idealContactSeconds, contactTargetWorld: start,
+    };
+    runtime.physics.ballBody.setTranslation(start, true);
+    runtime.physics.ballBody.setLinvel(velocity, true);
+    runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    runtime.ballAge = 0;
+    runtime.rallyHits += 1;
+    runtime.lastHitBy = "player";
+    runtime.ballAttempted = true;
+    runtime.robotHasValidBounce = false;
+    runtime.groundBounces = 0;
+    runtime.wasGrounded = false;
+    runtime.flashDashEffect = { from: oldPosition, to: { ...runtime.player }, expiresAt: runtime.elapsed + 0.42 };
+    runtime.poisonedBall = false;
+    runtime.curve = null;
+    store.registerHit("Good");
+  } else if (ability === "curveShot" || ability === "poisonShot") {
+    if (runtime.armedAbilities.has(ability)) return;
+    runtime.armedAbilities.add(ability);
+  }
+
+  if (!store.infiniteEnergy) store.setSpecialEnergy(store.specialEnergy - abilityRules[ability].energy);
+  if (ability === "flashDash") {
+    gainTrainingEnergy(runtime);
+    runtime.timeSlowEndsAt = 0;
+  }
+  runtime.abilityReadyAt[ability] = runtime.elapsed + abilityRules[ability].cooldownMs / 1000;
+  window.dispatchEvent(new CustomEvent("training-ability-activated", { detail: ability }));
 }
 
 function getRacketPose(runtime: Runtime, serveProgressOverride?: number) {
@@ -1216,6 +1438,7 @@ function updateChargeMeter(
   const top = (-marker.y * 0.5 + 0.5) * height;
   element.hidden = false;
   element.dataset.chargeKind = runtime.chargeKind;
+  element.dataset.powerServe = String(runtime.mode === "serve" && progress >= 0.85);
   element.style.left = `${left}px`;
   element.style.top = `${top}px`;
   element.style.setProperty("--charge-degrees", `${progress * 360}deg`);
@@ -1521,6 +1744,10 @@ function launchBall(runtime: Runtime, speed: number) {
   runtime.ballTrailSamples.length = 0;
   runtime.rallyHits = 0;
   runtime.lastHitBy = "launcher";
+  runtime.poisonedBall = false;
+  runtime.curve = null;
+  runtime.groundBounces = 0;
+  runtime.wasGrounded = false;
   runtime.nextLaunchAt = runtime.elapsed + config.ball.launcher.intervalSeconds;
   useTrainingStore.getState().ballLaunched();
 }
@@ -1569,7 +1796,12 @@ function updateServeAction(runtime: Runtime, deltaSeconds: number) {
     );
     if (!shot) {
       runtime.serveAction = null;
+      runtime.timeSlowEndsAt = 0;
+      runtime.dashPending = false;
       runtime.ballActive = false;
+      runtime.armedAbilities.clear();
+      runtime.curve = null;
+      runtime.poisonedBall = false;
       runtime.physics.ballBody.setTranslation({ x: 0, y: -10, z: 0 }, true);
       useTrainingStore.getState().registerMiss();
       return;
@@ -1583,6 +1815,14 @@ function updateServeAction(runtime: Runtime, deltaSeconds: number) {
     runtime.lastHitBy = "player";
     runtime.ballAttempted = false;
     runtime.lastServeTarget = shot.target;
+    runtime.curve = runtime.armedAbilities.has("curveShot")
+      ? createCurveFlight(runtime.physics.ballBody.translation(), shot.velocity, config.physics.gravity.y, config.ball.radius, runtime.aim.x < 0 ? -1 : 1)
+      : null;
+    runtime.poisonedBall = runtime.armedAbilities.has("poisonShot");
+    runtime.armedAbilities.clear();
+    runtime.groundBounces = 0;
+    runtime.wasGrounded = false;
+    runtime.timeSlowEndsAt = 0;
     serve.contacted = true;
     useTrainingStore.getState().ballLaunched();
   } else if (serve.elapsed >= SERVE_ACTION_DURATION_SECONDS) {
@@ -1642,7 +1882,7 @@ function updateRobotMovement(runtime: Runtime, deltaSeconds: number) {
     const ball = runtime.physics.ballBody.translation();
     const velocity = runtime.physics.ballBody.linvel();
     if (ball.z < -config.court.netClearance && velocity.y < 0) {
-      const landing = predictBallLanding(
+      const landing = runtime.curve?.landing ?? predictBallLanding(
         ball,
         velocity,
         config.physics.gravity.y,
@@ -1665,7 +1905,8 @@ function updateRobotMovement(runtime: Runtime, deltaSeconds: number) {
     runtime.robotTarget = null;
   }
 
-  runtime.robotPosition = moveRobotTowardTarget(runtime.robotPosition, target, 11.5, deltaSeconds);
+  const speed = runtime.timeSlowEndsAt > runtime.elapsed ? 11.5 * 0.2 : runtime.poisonedRobot ? 11.5 / 3 : 11.5;
+  runtime.robotPosition = moveRobotTowardTarget(runtime.robotPosition, target, speed, deltaSeconds);
 }
 
 function updateRobotReturn(runtime: Runtime) {
@@ -1710,15 +1951,27 @@ function updateRobotReturn(runtime: Runtime) {
     ))
     .find((shot) => shot !== null);
   if (!returnShot) return;
+  const wasPoisoned = runtime.poisonedRobot;
   runtime.physics.ballBody.setLinvel(returnShot.velocity, true);
   runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
   runtime.lastHitBy = "robot";
   runtime.ballAge = 0;
+  runtime.groundBounces = 0;
+  runtime.wasGrounded = false;
   runtime.robotReturns += 1;
   runtime.lastRobotReturnTarget = target;
   runtime.ballAttempted = false;
   runtime.robotTarget = null;
   runtime.robotHasValidBounce = false;
+  if (runtime.poisonedBall) {
+    runtime.poisonedRobot = true;
+    useTrainingStore.getState().setRobotPoisoned(true);
+  } else if (wasPoisoned) {
+    runtime.poisonedRobot = false;
+    useTrainingStore.getState().setRobotPoisoned(false);
+  }
+  runtime.poisonedBall = false;
+  runtime.curve = null;
 }
 
 function handleSwingContact(
@@ -1729,7 +1982,7 @@ function handleSwingContact(
   const swing = runtime.swing;
   if (!swing) return;
 
-  if (runtime.ballActive && !runtime.ballAttempted) {
+  if (runtime.ballActive && !runtime.ballAttempted && !runtime.dashPending) {
     const touchesRacket = runtime.physics.world.intersectionPair(
       runtime.physics.ballCollider,
       runtime.physics.racketCollider,
@@ -1768,10 +2021,12 @@ function handleSwingContact(
         applyHit(runtime, swing, quality);
         return;
       }
+      runtime.armedAbilities.clear();
     }
   }
 
   if (swing.elapsed >= config.racket.swingDurationSeconds) {
+    runtime.armedAbilities.clear();
     runtime.swing = null;
   }
 }
@@ -1832,6 +2087,9 @@ function applyHit(
     runtime.physics.ballBody.setLinvel(netImpact ?? { x: 0, y: 0, z: 0 }, true);
     runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
     runtime.ballAttempted = true;
+    runtime.armedAbilities.clear();
+    runtime.poisonedBall = false;
+    runtime.curve = null;
     useTrainingStore.getState().registerMiss();
     return;
   }
@@ -1842,6 +2100,14 @@ function applyHit(
   runtime.rallyHits += 1;
   runtime.lastHitBy = "player";
   runtime.ballAttempted = true;
+  const curveShot = runtime.armedAbilities.has("curveShot");
+  runtime.curve = curveShot
+      ? createCurveFlight(runtime.physics.ballBody.translation(), shot.velocity, config.physics.gravity.y, config.ball.radius, runtime.aim.x < 0 ? -1 : 1)
+      : null;
+  runtime.poisonedBall = runtime.armedAbilities.has("poisonShot");
+  runtime.armedAbilities.clear();
+  runtime.groundBounces = 0;
+  runtime.wasGrounded = false;
   if (!store.infiniteStamina) {
     runtime.stamina = Math.max(
       0,
@@ -1857,6 +2123,8 @@ function applyHit(
     );
   }
   store.registerHit(quality);
+  gainTrainingEnergy(runtime);
+  runtime.timeSlowEndsAt = 0;
 }
 
 function findReachableAim(
@@ -1890,8 +2158,12 @@ function findReachableAim(
 
 function updateBallLifecycle(runtime: Runtime) {
   if (!runtime.ballActive || (runtime.serveAction && !runtime.serveAction.contacted)) return;
-  runtime.ballAge += config.physics.fixedStepSeconds;
+  runtime.ballAge += config.physics.fixedStepSeconds * (runtime.timeSlowEndsAt > runtime.elapsed ? 0.2 : 1);
   const position = runtime.physics.ballBody.translation();
+  const velocity = runtime.physics.ballBody.linvel();
+  const grounded = position.y <= config.ball.radius + 0.025 && velocity.y >= 0;
+  if (grounded && !runtime.wasGrounded) runtime.groundBounces += 1;
+  runtime.wasGrounded = grounded;
   if (
     runtime.mode === "serve" &&
     runtime.lastHitBy === "player" &&
@@ -1906,6 +2178,7 @@ function updateBallLifecycle(runtime: Runtime) {
       position.z > -config.court.serviceLineDistance - 0.05
     );
     if (inServiceBox) {
+      gainTrainingEnergy(runtime);
       runtime.serveSide = runtime.serveSide === "deuce" ? "ad" : "deuce";
       runtime.player.x = runtime.serveSide === "deuce" ? 1.5 : -1.5;
       const playerBodyPosition = runtime.physics.playerBody.translation();
@@ -1913,8 +2186,14 @@ function updateBallLifecycle(runtime: Runtime) {
     } else {
       useTrainingStore.getState().registerMiss();
     }
+    runtime.timeSlowEndsAt = 0;
+    runtime.dashPending = false;
     runtime.ballActive = false;
     runtime.ballAttempted = true;
+    runtime.poisonedBall = false;
+    runtime.curve = null;
+    runtime.groundBounces = 0;
+    runtime.wasGrounded = false;
     runtime.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
     runtime.physics.ballBody.setTranslation({ x: 0, y: -10, z: 0 }, true);
     runtime.nextLaunchAt = runtime.elapsed + 0.7;
@@ -1937,7 +2216,11 @@ function updateBallLifecycle(runtime: Runtime) {
       if (!landedInRobotCourt) {
         useTrainingStore.getState().registerMiss();
         runtime.ballAttempted = true;
+        runtime.timeSlowEndsAt = 0;
+        runtime.dashPending = false;
         runtime.ballActive = false;
+        runtime.poisonedBall = false;
+        runtime.curve = null;
         runtime.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
         runtime.physics.ballBody.setTranslation({ x: 0, y: -10, z: 0 }, true);
         runtime.nextLaunchAt = runtime.elapsed + 0.7;
@@ -1966,7 +2249,16 @@ function updateBallLifecycle(runtime: Runtime) {
     runtime.ballAttempted = true;
     useTrainingStore.getState().registerMiss();
   }
+  runtime.timeSlowEndsAt = 0;
+  runtime.dashPending = false;
   runtime.ballActive = false;
+  runtime.armedAbilities.clear();
+  runtime.flashDashEffect = null;
+  runtime.poisonedRobot = false;
+  runtime.poisonedBall = false;
+  runtime.curve = null;
+  runtime.groundBounces = 0;
+  runtime.wasGrounded = false;
   runtime.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
   runtime.physics.ballBody.setTranslation({ x: 0, y: -10, z: 0 }, true);
   runtime.nextLaunchAt = Math.max(
@@ -2095,6 +2387,9 @@ function updateVisuals(
   }
   if (ball) {
     ball.visible = runtime.ballActive;
+    const ballMaterial = ball.material as THREE.MeshStandardMaterial;
+    ballMaterial.color.set(runtime.poisonedBall ? "#68ee75" : "#eaff27");
+    ballMaterial.emissive.set(runtime.poisonedBall ? "#29b844" : "#c9ee11");
     if (runtime.ballActive) {
       const position = runtime.physics.ballBody.translation();
       const rotation = runtime.physics.ballBody.rotation();
@@ -2181,11 +2476,15 @@ function PracticePartner({ runtimeRef }: { runtimeRef: RefObject<Runtime | null>
   const torso = useRef<THREE.Group>(null);
   const arm = useRef<THREE.Group>(null);
   const feet = useRef<THREE.Group>(null);
+  const poisonIcon = useRef<THREE.Group>(null);
+  const bodyMaterial = useRef<THREE.MeshStandardMaterial>(null);
   const motion = useRef({ x: 0, z: -halfCourt.halfLength + 0.75, stride: 0, returns: 0, hitAt: -1 });
   useEffect(() => () => { body.dispose(); band.dispose(); shoes.dispose(); }, [body, band, shoes]);
   useFrame(() => {
     const runtime = runtimeRef.current;
     if (!runtime || !torso.current || !arm.current || !feet.current) return;
+    if (poisonIcon.current) poisonIcon.current.visible = runtime.poisonedRobot;
+    bodyMaterial.current?.color.set(runtime.poisonedRobot ? "#82c970" : "#f34038");
     const m = motion.current;
     const { x, z } = runtime.robotPosition;
     const distance = Math.hypot(x - m.x, z - m.z);
@@ -2213,8 +2512,13 @@ function PracticePartner({ runtimeRef }: { runtimeRef: RefObject<Runtime | null>
   });
   return (
     <group rotation={[0, Math.PI, 0]}>
+      <group ref={poisonIcon} position={[0, 2.55, 0]} visible={false}>
+        <mesh><sphereGeometry args={[0.16, 12, 10]} /><meshBasicMaterial color="#e2f5c5" /></mesh>
+        <mesh position={[-0.06, 0.02, -0.13]}><sphereGeometry args={[0.035, 8, 6]} /><meshBasicMaterial color="#33452d" /></mesh>
+        <mesh position={[0.06, 0.02, -0.13]}><sphereGeometry args={[0.035, 8, 6]} /><meshBasicMaterial color="#33452d" /></mesh>
+      </group>
       <group ref={torso} position={[0, 0.9, 0]}>
-        <mesh geometry={body} castShadow><meshStandardMaterial color="#f34038" /></mesh>
+        <mesh geometry={body} castShadow><meshStandardMaterial ref={bodyMaterial} color="#f34038" /></mesh>
         <mesh geometry={band} position={[0, 0.68, 0]}><meshStandardMaterial color="#fffaf1" /></mesh>
         <mesh position={[0, 0.36, -0.446]} scale={[0.31, 0.26, 0.066]}>
           <sphereGeometry args={[1, 16, 10]} /><meshStandardMaterial color="#fff8e8" />
@@ -2242,6 +2546,46 @@ function PracticePartner({ runtimeRef }: { runtimeRef: RefObject<Runtime | null>
       </group>
     </group>
   );
+}
+
+function TrainingDashTrail({ runtimeRef }: { runtimeRef: RefObject<Runtime | null> }) {
+  const mesh = useRef<THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>>(null);
+  const flare = useRef<THREE.Mesh>(null);
+  const vectors = useMemo(() => ({ start: new THREE.Vector3(), end: new THREE.Vector3(), direction: new THREE.Vector3() }), []);
+  useFrame(() => {
+    const runtime = runtimeRef.current;
+    const object = mesh.current;
+    const effect = runtime?.flashDashEffect;
+    if (!runtime || !object || !effect || runtime.elapsed >= effect.expiresAt) {
+      if (object) object.visible = false;
+      if (flare.current) flare.current.visible = false;
+      if (runtime?.flashDashEffect && runtime.elapsed >= runtime.flashDashEffect.expiresAt) runtime.flashDashEffect = null;
+      return;
+    }
+    const { start, end, direction } = vectors;
+    start.set(effect.from.x, 0.72, effect.from.z);
+    end.set(effect.to.x, 0.72, effect.to.z);
+    direction.subVectors(end, start);
+    const length = Math.max(0.15, direction.length());
+    object.position.copy(start).add(end).multiplyScalar(0.5);
+    object.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+    const fade = Math.min(1, (effect.expiresAt - runtime.elapsed) / 0.42);
+    object.material.opacity = 0.82 * fade;
+    if (flare.current) {
+      flare.current.visible = true;
+      flare.current.position.copy(end);
+      flare.current.scale.setScalar(fade * 0.21);
+    }
+    object.scale.y = length;
+    object.visible = true;
+  });
+  return <>
+    <mesh ref={flare} visible={false}><sphereGeometry args={[1, 12, 8]}/><meshBasicMaterial color="#bafaff" transparent opacity={0.8} depthWrite={false}/></mesh>
+    <mesh ref={mesh} visible={false} renderOrder={5}>
+    <cylinderGeometry args={[0.045, 0.11, 1, 8, 1, true]} />
+    <meshBasicMaterial color="#54dcff" transparent opacity={0.72} depthWrite={false} />
+    </mesh>
+  </>;
 }
 
 function Mascot({

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="sky" cx=".56" cy=".45" r=".68">
+      <stop stop-color="#9964ff"/><stop offset=".5" stop-color="#45259f"/><stop offset="1" stop-color="#100933"/>
+    </radialGradient>
+    <linearGradient id="beam" x2=".36" y2="1">
+      <stop stop-color="white"/><stop offset=".36" stop-color="#ffe5ff"/><stop offset=".72" stop-color="#9964ff"/><stop offset="1" stop-color="#45259f"/>
+    </linearGradient>
+    <path id="spark" d="M0-10 2-2 8 0 2 2 0 10-2 2-8 0-2-2Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h128v128H0z"/>
+  <path fill="#9964ff" opacity=".36" d="M0 87 56 58 0 105ZM0 49 54 60 0 57ZM28 0 61 53 40 0ZM110 0 78 52 127 0ZM128 66 77 65 128 84ZM53 128 66 77 70 128ZM128 120 76 76 108 128Z"/>
+  <g transform="rotate(15 64 64)">
+    <circle cx="64" cy="64" r="51" fill="#211046" stroke="url(#beam)" stroke-width="5"/>
+    <circle cx="64" cy="64" r="43" fill="none" stroke="#e6caff" stroke-width="6" stroke-dasharray="3 8.26"/>
+    <path fill="url(#beam)" stroke="#f8e6ff" stroke-width="2" d="M38 32h52v6c-4 14-12 20-20 26 10 7 16 13 20 27v5H38v-5c3-13 11-21 20-27-8-7-17-13-20-26Z"/>
+    <path fill="#451479" d="M44 39h40c-4 13-14 18-20 23-7-5-16-10-20-23ZM44 90q4-13 20-23 17 11 20 23Z"/>
+    <path fill="#ffdf83" d="M50 48h28L65 62v16l15 11H48l15-11V62Z"/>
+  </g>
+  <path fill="#ecd5ff" d="M0 81Q63 97 128 22 97 84 0 87Z" opacity=".8"/>
+  <g fill="white"><use href="#spark" transform="translate(17 28) scale(.65)"/><use href="#spark" transform="translate(109 99) scale(.78)"/><use href="#spark" transform="translate(93 12) scale(.43)"/></g>
+</svg>

@@ -2,7 +2,7 @@
 
 Status: APPROVED — requisitos da entrevista v1.0.
 
-**Regra aprovada em 2026-12-12:** a ativação consome 80% da stamina máxima. O jogador escolhe no lobby qual dos três espaços equipa com Time Slow; a tecla numérica correspondente ativa o poder. A recarga usa provisoriamente o mínimo aprovado de 20 segundos e começa na ativação. A stamina do ativador e do adversário tem sua variação desacelerada durante o efeito.
+**Regra aprovada em 2026-12-12:** a ativação consome 80% da stamina máxima. O jogador escolhe no lobby qual dos três espaços equipa com Time Slow; a tecla numérica correspondente ativa o poder. A recarga é de 20 segundos e começa na ativação. A stamina do ativador e do adversário tem sua variação desacelerada durante o efeito.
 
 ## TSL-001
 Desaceleração de 80% da bola, ambiente e adversário

@@ -6,7 +6,7 @@ Jogo web arcade de tênis 3D para desktop, com treino local e partidas privadas 
 
 A árvore contém o rebrand da home, criação e entrada de salas, lobby e quadra, treino com saque e partida contra robô, animações do mascote, placar de jogo e publicidade rotativa Tennis Duel / Anuncie Aqui. O treino é jogável. O multiplayer tem uma primeira implementação autoritativa e ainda precisa de validação integrada com duas sessões.
 
-Continuam em desenvolvimento a validação de gameplay e animações, os poderes além do Time Slow, seleção de sons com licenças adequadas, revisão de desempenho e operação do servidor. Veja [o guia de retomada](docs/START-HERE.md) para estado e próximos passos.
+Continuam em desenvolvimento a validação de gameplay e animações, o balanceamento dos cinco poderes, seleção de sons com licenças adequadas, revisão de desempenho e operação do servidor. Veja [o guia de retomada](docs/START-HERE.md) para estado e próximos passos.
 
 ## Ambiente
 

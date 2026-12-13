@@ -1,7 +1,7 @@
-import { movePlayer, type MovementInput, type Vector2 } from "@tennis-duel/game-core";
+import { movePlayer, movementWithPowers, type MovementInput, type Vector2 } from "@tennis-duel/game-core";
 import { trainingDefaults } from "@tennis-duel/game-config";
 
-export type MovementCommand = Readonly<{ x: number; z: number; sprint: boolean }>;
+export type MovementCommand = Readonly<{ x: number; z: number; sprint: boolean; poisoned?: boolean; slowed?: boolean; timeSlow?: boolean }>;
 export type MovementSample = Readonly<{ seq: number; command: MovementCommand; deltaSeconds: number }>;
 export type MovementPrediction = Readonly<{ position: Vector2; stamina: number }>;
 
@@ -77,7 +77,7 @@ export class MovementPredictor {
       deltaSeconds,
       this.stamina,
       false,
-      settings,
+      movementWithPowers(settings, !!command.poisoned, command.slowed ? 0.2 : 1, command.timeSlow ? 0.2 : 1),
       bounds,
     );
     this.position = result.position;

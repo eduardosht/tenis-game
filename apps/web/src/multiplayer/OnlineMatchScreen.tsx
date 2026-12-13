@@ -1,3 +1,5 @@
+import { RenderStats, showStats } from "../game/RenderStats";
+import { PowerHud, PowerIcon, RecoveryPulse } from "../game/PowerHud";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -22,6 +24,7 @@ import {
 } from "../game/game-audio";
 import {
   appendBallTrailSample,
+  tintTrail,
   createBallTrailGeometry,
   createBallTrailMaterial,
   getBallTrailStrength,
@@ -65,6 +68,8 @@ type MatchPlayer = Readonly<{
   swingType: "" | "regular" | "backhand" | "smash";
   swingStartTick: number;
   swingChargeRatio: number;
+  poisoned: boolean;
+  ability1: string; ability2: string; ability3: string;
 }>;
 
 type Props = Readonly<{
@@ -72,7 +77,7 @@ type Props = Readonly<{
   localPlayerId: "player1" | "player2";
   phase: "in_progress" | "interrupted" | "completed";
   players: readonly MatchPlayer[];
-  selectedTimeSlowSlot: 0 | 1 | 2;
+  abilities: [string, string, string];
   ball: Readonly<{
     active: boolean;
     x: number;
@@ -81,6 +86,8 @@ type Props = Readonly<{
     vx: number;
     vy: number;
     vz: number;
+    curved: boolean;
+    poisoned: boolean;
     event: string;
     serverTick: number;
   }>;
@@ -100,10 +107,12 @@ type Props = Readonly<{
 
 const court = trainingDefaults.court;
 
-export function OnlineMatchScreen({ room, localPlayerId, phase, players, selectedTimeSlowSlot, ball, score, isLeaving = false, onLeave }: Props) {
+export function OnlineMatchScreen({ room, localPlayerId, phase, players, abilities, ball, score, isLeaving = false, onLeave }: Props) {
   const [stamina, setStamina] = useState(trainingDefaults.player.staminaMax);
-  const [abilityCooldownMs, setAbilityCooldownMs] = useState(0);
-  const [ackSeq, setAckSeq] = useState(0);
+  const [energy, setEnergy] = useState(0);
+  const [abilityCooldowns, setAbilityCooldowns] = useState<Record<string, number>>({});
+  const [flashDashTrail, setFlashDashTrail] = useState<{ fromX: number; fromZ: number; toX: number; toZ: number } | null>(null);
+  const [abilityNotice, setAbilityNotice] = useState<{id: string; label: string; owner: string} | null>(null);
   const [chargeRatio, setChargeRatio] = useState(0);
   const [chargeKind, setChargeKind] = useState<"regular" | "backhand" | "smash" | null>(null);
   const [hitQuality, setHitQuality] = useState<"Perfect" | "Good" | "Miss" | null>(null);
@@ -147,10 +156,10 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, selecte
         event.preventDefault();
         pressedKeys.current.add(key);
       }
-      if (key === String(selectedTimeSlowSlot + 1) && !event.repeat && room.state.phase === "in_progress" && room.state.scorePhase === "playing") {
+      if (room.state.powersEnabled && ["1", "2", "3"].includes(key) && !event.repeat && room.state.phase === "in_progress") {
         unlockGameAudio();
         event.preventDefault();
-        sendInput({ action: "ability", slot: selectedTimeSlowSlot });
+        sendInput({ action: "ability", slot: Number(key) - 1 });
       }
     };
     const keyUp = (event: KeyboardEvent) => pressedKeys.current.delete(event.key.toLowerCase());
@@ -219,6 +228,9 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, selecte
         x: movement.direction.x,
         z: movement.direction.z,
         sprint: movement.sprint,
+        poisoned: room.state.players.get(room.sessionId)?.poisoned ?? false,
+        slowed: !!room.state.timeSlowOwner && room.state.timeSlowOwner !== localPlayerId,
+        timeSlow: !!room.state.timeSlowOwner,
       }, 1 / 30);
       setStamina(prediction.stamina);
     }, 1_000 / 30);
@@ -231,13 +243,29 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, selecte
     }, 1_000 / 30);
     const removePrivateStateListener = room.onMessage("privateState", (message) => {
       if (!isPrivateState(message)) return;
-      setAckSeq(message.ackSeq);
       const prediction = movementPredictor.current.reconcile({
         x: message.position.x * localViewSign,
         z: message.position.z * localViewSign,
       }, message.stamina, message.ackSeq, message.serverTick);
       setStamina(prediction.stamina);
-      setAbilityCooldownMs(message.cooldownMs[selectedTimeSlowSlot] ?? 0);
+      setEnergy(message.energy);
+      setAbilityCooldowns(message.abilityCooldowns ?? {});
+    });
+    let dashTimeout = 0;
+    let noticeTimeout = 0;
+    const removeAbilityListener = room.onMessage("abilityActivated", (message) => {
+      const id = getAbilityId(message);
+      if (!id) return;
+      const labels: Record<string, string> = { curveShot: "CURVE SHOT", timeSlow: "TIME SLOW", recovery: "RECOVERY", flashDash: "FLASH DASH", poisonShot: "POISON SHOT" };
+      const owner = (message as { playerId?: string }).playerId ?? "";
+      setAbilityNotice({id, label: labels[id]!, owner});
+      window.clearTimeout(noticeTimeout);
+      noticeTimeout = window.setTimeout(() => setAbilityNotice(null), 1_000);
+      if (id === "flashDash" && isDashAbilityMessage(message)) {
+        setFlashDashTrail({ fromX: message.fromX, fromZ: message.fromZ, toX: message.toX, toZ: message.toZ });
+        window.clearTimeout(dashTimeout);
+        dashTimeout = window.setTimeout(() => setFlashDashTrail(null), 420);
+      }
     });
     const removeHitQualityListener = room.onMessage("hitQuality", (message: unknown) => {
       if (!isHitQualityMessage(message)) return;
@@ -260,13 +288,16 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, selecte
       window.removeEventListener("pointercancel", pointerCancel);
       window.removeEventListener("contextmenu", contextMenu);
       removePrivateStateListener();
+      removeAbilityListener();
+      window.clearTimeout(dashTimeout);
+      window.clearTimeout(noticeTimeout);
       removeHitQualityListener();
       if (hitQualityTimeout.current !== undefined) window.clearTimeout(hitQualityTimeout.current);
       pressedKeys.current.clear();
       chargeStartedAt.current = null;
       chargePointerButton.current = null;
     };
-  }, [room, sendInput, localViewSign]);
+  }, [room, sendInput, localViewSign, abilities]);
 
   useEffect(() => {
     if (ball.event === lastSoundBallEvent.current) return;
@@ -303,7 +334,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, selecte
   const chargeStartColor = chargeKind === "smash" ? "#ff8a3d" : "#2582ff";
 
   return (
-    <main className={`${isLeaving ? "online-match-screen is-leaving" : "online-match-screen"}${room.state.timeSlowOwner ? " is-time-slow" : ""}`} tabIndex={-1}>
+    <main className={`${isLeaving ? "online-match-screen is-leaving" : "online-match-screen"}${abilityNotice?.id === "recovery" && abilityNotice.owner === localPlayerId ? " is-recovering" : ""}${room.state.timeSlowOwner ? " is-time-slow" : ""}`} tabIndex={-1}>
       <Canvas
         shadows
         dpr={[1, 1.5]}
@@ -317,6 +348,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, selecte
         <directionalLight position={[-7, 14, 7]} intensity={2} castShadow shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-mapSize={[1024, 1024]} shadow-normalBias={0.025} />
         <MatchCourt canRotateAds={() => !ball.active} onAimChange={updateAim} />
         <MatchBallModel ball={ball} viewSign={localViewSign} />
+        {flashDashTrail && <FlashDashTrail effect={flashDashTrail} viewSign={localViewSign} />}
         <ChargeIndicatorFollower
           player={self}
           predictor={movementPredictor.current}
@@ -324,11 +356,12 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, selecte
           target={chargeReadout}
         />
         {self && (
-          <MatchPlayerModel ball={ball} player={self} viewSign={localViewSign} local predictor={movementPredictor.current} serverTick={ball.serverTick} color="#1677ff" />
+          <MatchPlayerModel ball={ball} player={self} recovering={abilityNotice?.id === "recovery" && abilityNotice.owner === self.id} viewSign={localViewSign} local predictor={movementPredictor.current} serverTick={ball.serverTick} color="#1677ff" />
         )}
         {opponent && (
-          <MatchPlayerModel ball={ball} player={opponent} viewSign={localViewSign} local={false} serverTick={ball.serverTick} color="#f04444" />
+          <MatchPlayerModel ball={ball} player={opponent} recovering={abilityNotice?.id === "recovery" && abilityNotice.owner === opponent.id} viewSign={localViewSign} local={false} serverTick={ball.serverTick} color="#f04444" />
         )}
+        {showStats && <RenderStats />}
       </Canvas>
 
       <header className="online-match-header">
@@ -354,31 +387,21 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, selecte
             : <span>{score.winner
               ? `Vencedor: ${score.winner === localPlayerId ? self?.displayName : opponent?.displayName}`
               : `Próximo ponto em ${Math.ceil(score.intervalRemainingMs / 1_000)} s`}</span>}
-        </div>        <div className={isLowStamina ? "online-stamina is-low" : "online-stamina"} aria-label={`Stamina ${Math.round(stamina)} por cento${isLowStamina ? ", baixa" : ""}`}>
+        </div>
+      </header>
+      <div className={isLowStamina ? "online-stamina is-low" : "online-stamina"} aria-label={`Stamina ${Math.round(stamina)} por cento${isLowStamina ? ", baixa" : ""}`}>
           <span>Stamina</span><strong>{Math.round(stamina)}%</strong>
           <div role="progressbar" aria-label="Stamina" aria-valuemin={0} aria-valuemax={trainingDefaults.player.staminaMax} aria-valuenow={stamina} aria-valuetext={`${Math.round(stamina)}%${isLowStamina ? ", baixa" : ""}`}>
             <i style={{ width: `${Math.max(0, Math.min(100, stamina))}%` }} />
           </div>
         </div>
-      </header>
       <div className="online-match-hint" role="status">
         <span>WASD mover</span><span>Shift correr</span><span>Mouse mirar</span>
-        <span>Esquerdo · backhand</span><span>Direito · forehand</span><span>Meio · smash</span><span>{selectedTimeSlowSlot + 1} Time Slow</span><span>Confirmação {ackSeq}</span>
+        <span>Esquerdo · backhand</span><span>Direito · forehand</span><span>Meio · smash</span>{room.state.powersEnabled && <span>Teclas 1-3: poderes</span>}
       </div>
-      <div
-        className={abilityCooldownMs > 0 ? "online-ability-status is-cooling" : "online-ability-status"}
-        role="status"
-        aria-label={abilityCooldownMs > 0
-          ? `Recarga Time Slow ${Math.ceil(abilityCooldownMs / 1_000)} segundos`
-          : stamina < trainingDefaults.player.staminaMax * 0.8 ? "Time Slow: stamina insuficiente" : "Time Slow pronto"}
-      >
-        <strong>Time Slow</strong>
-        <span>{abilityCooldownMs > 0
-          ? `Recarga ${Math.ceil(abilityCooldownMs / 1_000)} s`
-          : stamina < trainingDefaults.player.staminaMax * 0.8 ? "Stamina insuficiente" : "Pronto"}</span>
-        <i style={{ width: `${abilityCooldownMs > 0 ? Math.min(100, abilityCooldownMs / 200) : 100}%` }} />
-      </div>
+      {room.state.powersEnabled && <PowerHud abilities={abilities} cooldowns={abilityCooldowns} energy={energy} stamina={stamina}/>}
       {room.state.timeSlowOwner && <div className="time-slow-announcement" role="status">TIME SLOW · {room.state.timeSlowOwner === localPlayerId ? "VOCÊ ATIVOU" : `${opponent?.displayName ?? "ADVERSÁRIO"} ATIVOU`}</div>}
+      {abilityNotice && abilityNotice.id !== "timeSlow" && <div className="online-ability-notice" role="status"><PowerIcon id={abilityNotice.id}/>{abilityNotice.label}</div>}
       <output className="sr-only" data-testid="online-player-positions" aria-label="Posições sincronizadas dos jogadores">
         {players.map((player) => `${player.id}:${player.x.toFixed(2)},${player.z.toFixed(2)}`).join("|")}
       </output>
@@ -395,6 +418,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, selecte
       {chargeRatio > 0 && (
         <div
           ref={chargeReadout}
+          data-power-serve={!ball.active && score.servingPlayer === localPlayerId && chargeRatio >= 0.85}
           className={chargeKind === "smash" ? "online-charge-readout is-smash" : "online-charge-readout"}
           role="progressbar"
           aria-label="Força do golpe"
@@ -495,6 +519,30 @@ function MatchCourt({ onAimChange, canRotateAds }: { canRotateAds: () => boolean
   );
 }
 
+function FlashDashTrail({ effect, viewSign }: { effect: { fromX: number; fromZ: number; toX: number; toZ: number }; viewSign: number }) {
+  const start = new THREE.Vector3(effect.fromX * viewSign, 0.7, effect.fromZ * viewSign);
+  const end = new THREE.Vector3(effect.toX * viewSign, 0.7, effect.toZ * viewSign);
+  const direction = end.clone().sub(start);
+  const length = Math.max(0.15, direction.length());
+  const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  const material = useRef<THREE.MeshBasicMaterial>(null);
+  const flare = useRef<THREE.Mesh>(null);
+  const elapsed = useRef(0);
+  useFrame((_, delta) => {
+    elapsed.current += delta;
+    const fade = Math.max(0, 1 - elapsed.current / 0.42);
+    if (material.current) material.current.opacity = 0.82 * fade;
+    flare.current?.scale.setScalar(fade * 0.21);
+  });
+  return <>
+    <mesh ref={flare} position={end}><sphereGeometry args={[1, 12, 8]}/><meshBasicMaterial color="#bafaff" transparent opacity={0.8} depthWrite={false}/></mesh>
+    <mesh position={start.add(end).multiplyScalar(0.5)} quaternion={rotation} renderOrder={5}>
+    <cylinderGeometry args={[0.045, 0.11, length, 8, 1, true]} />
+    <meshBasicMaterial ref={material} color="#54dcff" transparent opacity={0.72} depthWrite={false} />
+    </mesh>
+  </>;
+}
+
 function MatchBallModel({ ball, viewSign }: { ball: Props["ball"]; viewSign: number }) {
   const mesh = useRef<THREE.Mesh>(null);
   const shadow = useRef<THREE.Mesh>(null);
@@ -569,6 +617,7 @@ function MatchBallModel({ ball, viewSign }: { ball: Props["ball"]; viewSign: num
       }, trainingDefaults.ball.trailLifetimeSeconds, MAX_BALL_TRAIL_POINTS);
       lastTrailSampleAt.current = nowSeconds;
     }
+    tintTrail(trailMaterial, ball.curved, ball.poisoned);
     updateBallTrailGeometry(
       trailGeometry,
       trailSamples.current,
@@ -593,7 +642,7 @@ function MatchBallModel({ ball, viewSign }: { ball: Props["ball"]; viewSign: num
       />
       <mesh ref={mesh} visible={ball.active} position={initialPosition} castShadow>
         <sphereGeometry args={[0.14, 18, 14]} />
-        <meshStandardMaterial color="#e6fb46" emissive="#d8ff1b" emissiveIntensity={0.72} roughness={0.42} />
+        <meshStandardMaterial color={ball.poisoned ? "#72f27b" : "#e6fb46"} emissive={ball.poisoned ? "#36d84d" : "#d8ff1b"} emissiveIntensity={0.72} roughness={0.42} />
       </mesh>
       <mesh
         ref={shadow}
@@ -619,6 +668,7 @@ function MatchBallModel({ ball, viewSign }: { ball: Props["ball"]; viewSign: num
 }
 
 function MatchPlayerModel({
+  recovering,
   ball,
   player,
   viewSign,
@@ -630,6 +680,7 @@ function MatchPlayerModel({
   ball: Props["ball"];
   player: MatchPlayer;
   viewSign: number;
+  recovering: boolean;
   local: boolean;
   predictor?: MovementPredictor;
   serverTick: number;
@@ -797,12 +848,18 @@ function MatchPlayerModel({
 
   return (
     <group ref={group} position={[initialX, 0, initialZ]} rotation={[0, getOnlineFacingYaw(local), 0]}>
+      {recovering && <RecoveryPulse />}
       <sprite name="online-player-name" position={[0, 2.2, 0]} scale={[2.3, 0.44, 1]}>
         <spriteMaterial map={nameTagTexture} transparent depthWrite={false} />
       </sprite>
+      {player.poisoned && <group position={[0, 2.62, 0]}>
+        <mesh><sphereGeometry args={[0.16, 12, 10]} /><meshBasicMaterial color="#e2f5c5" /></mesh>
+        <mesh position={[-0.06, 0.02, -0.13]}><sphereGeometry args={[0.035, 8, 6]} /><meshBasicMaterial color="#33452d" /></mesh>
+        <mesh position={[0.06, 0.02, -0.13]}><sphereGeometry args={[0.035, 8, 6]} /><meshBasicMaterial color="#33452d" /></mesh>
+      </group>}
       <group ref={torso} position={[0, 0.88, 0]}>
         <mesh name="online-mascot-bean-body" geometry={mascotBodyGeometry} castShadow receiveShadow>
-          <meshStandardMaterial color={color} roughness={0.72} emissive={color} emissiveIntensity={local ? 0.08 : 0.035} />
+          <meshStandardMaterial color={player.poisoned ? "#83c875" : color} roughness={0.72} emissive={color} emissiveIntensity={local ? 0.08 : 0.035} />
         </mesh>
         <mesh name="online-mascot-headband" geometry={mascotHeadbandGeometry} position={[0, 0.68, 0]} castShadow receiveShadow>
           <meshStandardMaterial color="#fffaf0" map={mascotHeadbandTexture} roughness={0.96} side={THREE.DoubleSide} />
@@ -1059,6 +1116,7 @@ function isPrivateState(value: unknown): value is {
   serverTick: number;
   energy: number;
   cooldownMs: number[];
+  abilityCooldowns: Record<string, number>;
 } {
   if (typeof value !== "object" || value === null) return false;
   return "ackSeq" in value && typeof value.ackSeq === "number" &&
@@ -1066,8 +1124,22 @@ function isPrivateState(value: unknown): value is {
     "position" in value && isPosition(value.position) &&
     "serverTick" in value && typeof value.serverTick === "number" &&
     "energy" in value && typeof value.energy === "number" &&
+    "abilityCooldowns" in value && typeof value.abilityCooldowns === "object" && value.abilityCooldowns !== null &&
+    Object.values(value.abilityCooldowns).every((cooldown) => typeof cooldown === "number" && Number.isFinite(cooldown) && cooldown >= 0) &&
     "cooldownMs" in value && Array.isArray(value.cooldownMs) &&
     value.cooldownMs.every((cooldown) => typeof cooldown === "number" && Number.isFinite(cooldown) && cooldown >= 0);
+}
+
+function isDashAbilityMessage(value: unknown): value is { ability: "flashDash"; fromX: number; fromZ: number; toX: number; toZ: number } {
+  if (typeof value !== "object" || value === null || !("ability" in value) || value.ability !== "flashDash") return false;
+  const record = value as Record<string, unknown>;
+  return ["fromX", "fromZ", "toX", "toZ"].every((key) => typeof record[key] === "number" && Number.isFinite(record[key]));
+}
+
+function getAbilityId(value: unknown): string | null {
+  if (typeof value !== "object" || value === null || !("ability" in value)) return null;
+  const id = value.ability;
+  return id === "curveShot" || id === "timeSlow" || id === "recovery" || id === "flashDash" || id === "poisonShot" ? id : null;
 }
 
 function isPosition(value: unknown): value is { x: number; z: number } {

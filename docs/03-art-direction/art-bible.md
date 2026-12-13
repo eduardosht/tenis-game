@@ -78,21 +78,20 @@ Os valores acima são tokens de implementação definidos pelo brief desta taref
 
 ## Feedback de gameplay e efeitos especiais
 
-O rebrand inclui a leitura visual de mecânicas durante a partida, não apenas menus. Esta seção orienta apresentação; regras, números, disponibilidade, autoridade do servidor, física e custos continuam nos documentos de gameplay. O código atual ainda não entrega os efeitos visuais do catálogo de poderes; tratá-los como pendência explícita, não como concluídos.
+O rebrand inclui a leitura visual de mecânicas durante a partida, não apenas menus. Esta seção orienta apresentação; regras, números, disponibilidade, autoridade do servidor, física e custos continuam nos documentos de gameplay. Os efeitos estão integrados no treino e no multiplayer e aguardam validação visual em partida.
 
 | Mecânica | Direção visual para o rebrand | Acento visual proposto | Estado |
 |---|---|---|---|
 | Stamina | Medidor próprio e diferente da energia especial; drena com corrida, golpes potentes, salto e mergulho, regenera segundo as regras atuais e sinaliza stamina baixa sem cobrir a bola. O estado baixo também deve ser legível no personagem. O limite visual provisório de 25% não altera a mecânica. | Verde-limão do sistema de recursos; âmbar/vermelho suave em stamina baixa | HUD parcial; refinamento visual pendente |
-| Energia especial | Medidor separado de stamina; parte vazio, enche por rebatidas bem-sucedidas e permanece entre pontos conforme RES-004 a RES-008. Indicar carga suficiente, gasto e cooldown individual sem expor cooldown do adversário. | Ciano/azul com forma de medidor distinta da barra de stamina | HUD visual dos poderes não implementado |
+| Energia especial | Medidor separado de stamina; parte vazio, enche por rebatidas bem-sucedidas e permanece entre pontos conforme RES-004 a RES-008. Indicar carga suficiente, gasto e cooldown individual sem expor cooldown do adversário. | Ciano/azul com forma de medidor distinta da barra de stamina | Integrado, validação visual pendente |
 | Golpe carregado / smash | Manter o anel de carga perto do personagem; diferenciar golpe normal e smash pela pose da raquete, brilho/ritmo do anel e feedback `Perfect`, `Good` ou `Miss`. O custo de 40% de stamina do smash em rebatida bem-sucedida permanece igual. | Gradiente azul-claro a vermelho já aprovado para carga; pulso âmbar ao carregar smash | Feedback de carga agora distingue visualmente smash; falta captura e validação de contraste/redução de movimento |
 | Saque potente / atributo de saque | Dar preparação mais evidente, concentração visual na raquete/bola e rastro curto mais intenso no lançamento. O indicador deve espelhar a potência/atributo que o servidor já aprovou, sem inventar atributo, custo, valor ou exceção de saque. Poderes permitidos no saque continuam obedecendo ABL-013. | Intensidade do acento do atributo aprovado; confirmar semântica antes de fechar | Não implementado como feedback específico; semântica exata do atributo segue a especificação de gameplay/TBD |
-| Curve Shot | Rastro curvo contínuo e uma pequena resposta na raquete no momento do contato; a curva visual acompanha a trajetória autoritativa. | Ciano `#32C9F4` | Efeito especial não implementado |
-| Time Slow | Entrada com distorção/ripple temporal e dessaturação de toda a tela, inclusive interface, mantendo o jogador que ativou em velocidade normal; saída rápida ao rebater ou no limite aprovado. | Lavanda `#9A8FD7` antes da dessaturação | Efeito especial não implementado |
-| Recovery | Pulso verde-limão que percorre o personagem e aponta para o medidor de stamina enquanto a recuperação acontece. Não confundir stamina com a barra de energia especial. | Verde-limão `#B9E63A` | Efeito especial não implementado |
-| Flash Dash | Impulso horizontal com rastro curto e poucas silhuetas residuais, separados visualmente do teleporte de Blink. | Azul elétrico `#2D82F5` | Efeito especial não implementado |
-| Blink | Desaparecimento e reaparecimento com duas silhuetas/contornos e marcadores distintos de origem/destino; manter claro que é teleporte, sem sugerir velocidade contínua. | Magenta `#F071BD` | Efeito especial não implementado |
-| Super Jump | Impulso vertical com arco ascendente e pulso de aterrissagem, sem esconder a bola nem as linhas da quadra. | Âmbar `#F0A64A` | Efeito especial não implementado |
-| Gravity Shot | Rastro próprio com curvatura descendente e acento de impacto no quique, mantendo a bola amarela identificável. | Violeta `#885CE6` | Efeito especial não implementado |
+| Curve Shot | Rastro curvo contínuo e uma pequena resposta na raquete no momento do contato; a curva visual acompanha a trajetória autoritativa. | Ciano `#32C9F4` | Integrado, validação visual pendente |
+| Time Slow | Entrada com distorção/ripple temporal e dessaturação de toda a tela, inclusive interface, mantendo o jogador que ativou em velocidade normal; saída rápida ao rebater ou no limite aprovado. | Lavanda `#9A8FD7` antes da dessaturação | Integrado, validação visual pendente |
+| Recovery | Pulso verde-limão que percorre o personagem e aponta para o medidor de stamina enquanto a recuperação acontece. Não confundir stamina com a barra de energia especial. | Verde-limão `#B9E63A` | Integrado, validação visual pendente |
+| Flash Dash | Teleporte com rastro azul curto e brilho discreto no contato. A bola volta reta, sem mira. | Azul elétrico #2D82F5 | Integrado, validação visual pendente |
+
+| Poison Shot | Bola verde até a devolução adversária. Depois do contato, caveira pequena acima do personagem e tom esverdeado leve até a próxima rebatida. | Violeta tóxico `#9B6BE8` e verde ácido `#B9E63A` | Integrado, validação visual pendente |
 
 ### Gramática visual comum dos poderes
 
@@ -100,7 +99,7 @@ O rebrand inclui a leitura visual de mecânicas durante a partida, não apenas m
 - A interface informa ativação e estado visível; cooldown do adversário continua oculto conforme ABL-005. A notificação do adversário só aparece na ativação.
 - Combinações são permitidas pelas regras aprovadas: sobrepor os efeitos sem alterar a ordem ou os modificadores da simulação; limitar intensidade e duração visual para bola, jogadores, placar e feedback de contato continuarem visíveis.
 - Limpar todos os efeitos ao fim do ponto e na desmontagem da sala; efeitos são feedback, nunca uma segunda fonte da física.
-- O saque potente deve ser validado em desktop e tela estreita; o estado de stamina baixa e os sete poderes devem ser vistos em captura de jogo real antes de fechar ART-REBRAND-008.
+- O saque potente deve ser validado em desktop e tela estreita; o estado de stamina baixa e os cinco poderes devem ser vistos em captura de jogo real antes de fechar ART-REBRAND-008.
 
 ## Referências
 

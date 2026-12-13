@@ -1,9 +1,11 @@
 export type MatchSettings = {
   setsPerMatch: 1 | 3 | 5;
   gamesPerSet: 1 | 3 | 6;
+  powersEnabled?: boolean;
 };
 
 export type MatchPlayerId = "player1" | "player2";
+export type AbilityId = "curveShot" | "timeSlow" | "recovery" | "flashDash" | "poisonShot";
 type LobbyErrorCode = "invalid_message" | "invalid_phase" | "host_only" | "players_not_ready" | "room_closed";
 
 export const LOBBY_PROTOCOL_VERSION = 1 as const;
@@ -33,8 +35,9 @@ export function isCreateOptions(value: unknown): value is CreateOptions {
 
 export function isMatchSettings(value: unknown): value is MatchSettings {
   return isRecord(value) &&
-    hasOnlyKeys(value, ["setsPerMatch", "gamesPerSet"]) &&
+    hasOnlyKeys(value, ["setsPerMatch", "gamesPerSet", "powersEnabled"]) &&
     (value.setsPerMatch === 1 || value.setsPerMatch === 3 || value.setsPerMatch === 5) &&
+    (!("powersEnabled" in value) || typeof value.powersEnabled === "boolean") &&
     (value.gamesPerSet === 1 || value.gamesPerSet === 3 || value.gamesPerSet === 6);
 }
 
@@ -60,6 +63,7 @@ export type LobbyPlayer = {
   displayName: string;
   ready: boolean;
   timeSlowSlot: 0 | 1 | 2;
+  abilities: [AbilityId, AbilityId, AbilityId];
 };
 
 export type LobbyPhase = "waiting" | "ready" | "in_progress" | "interrupted" | "completed" | "closed";
@@ -99,7 +103,7 @@ export class LobbySession {
     if (this.players.length >= 2) return this.error("room_closed");
 
     const id: MatchPlayerId = this.players.length === 0 ? "player1" : "player2";
-    this.players.push({ id, sessionId, displayName, ready: false, timeSlowSlot: 0 });
+    this.players.push({ id, sessionId, displayName, ready: false, timeSlowSlot: 0, abilities: ["timeSlow", "curveShot", "recovery"] });
     return OK;
   }
 
@@ -124,12 +128,12 @@ export class LobbySession {
     return OK;
   }
 
-  setTimeSlowSlot(sessionId: string, slot: 0 | 1 | 2): LobbyResult {
+  setLoadout(sessionId: string, abilities: [AbilityId, AbilityId, AbilityId]): LobbyResult {
     if (this.phase !== "waiting" && this.phase !== "ready") return this.error("invalid_phase");
     const player = this.players.find((candidate) => candidate.sessionId === sessionId);
     if (!player) return this.error("invalid_message");
-    if (player.timeSlowSlot === slot) return OK;
-    player.timeSlowSlot = slot;
+    player.abilities = [...abilities];
+    player.timeSlowSlot = abilities.indexOf("timeSlow") as 0 | 1 | 2;
     this.players.forEach((candidate) => { candidate.ready = false; });
     this.phase = "waiting";
     return OK;

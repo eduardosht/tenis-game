@@ -27,7 +27,8 @@ export function checkGameplayInputPolicy(
 
   // Movement remains available during point breaks; an in-progress charge can always be cancelled.
   if (action === "chargeCancel") return { allowed: true };
-  if (action === "ability") return scorePhase === "playing"
+  if (action === "ability") return scorePhase === "playing" || scorePhase === "between-points" ||
+    scorePhase === "between-games" || scorePhase === "between-sets"
     ? { allowed: true }
     : { allowed: false, error: "invalid_phase" };
   if (action === "move") {

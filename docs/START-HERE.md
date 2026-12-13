@@ -18,7 +18,7 @@ Ponto de entrada para continuar o desenvolvimento em outra máquina. O backlog i
 - Multiplayer tem lobby privado e simulação autoritativa em implementação. Validar ponta a ponta com dois clientes.
 - Revisar visual e desempenho da publicidade da arena.
 - Planejar biblioteca/acervo de áudio para passos, bola, quadra e plateia. Ver EP-19.
-- Time Slow tem primeira implementação. Outros poderes pendentes.
+- Cinco poderes integrados no treino. No multiplayer, três por jogador ou sala sem poderes. Ver [estado do P0](08-planning/visual-rebranding-progress.md).
 - Deploy e domínios existem, porém validar segurança, operação e rollback no ambiente de destino.
 
 ## Preparar outro desktop
