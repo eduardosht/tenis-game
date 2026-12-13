@@ -1,4 +1,4 @@
-import { playGameSound, setGameAudioTimeScale, unlockGameAudio } from "./game-audio";
+import { enterArenaAudio, playStep, playGameSound, setGameAudioTimeScale, unlockGameAudio } from "./game-audio";
 import { RenderStats, showStats } from "./RenderStats";
 import { abilityRules } from "@tennis-duel/game-config";
 import { PowerHud, PowerIcon, PowerPicker, RecoveryPulse } from "./PowerHud";
@@ -183,6 +183,7 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
   const equippedAbilities = useTrainingStore((state) => state.equippedAbilities);
   const robotPoisoned = useTrainingStore((state) => state.robotPoisoned);
   const infiniteEnergy = useTrainingStore((state) => state.infiniteEnergy);
+  useEffect(() => ready && !isLeaving ? enterArenaAudio() : undefined, [ready, isLeaving]);
   const timeSlowActive = useTrainingStore((state) => state.timeSlowActive);
   useEffect(() => {
     if (!timeSlowActive) return;
@@ -241,7 +242,7 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
       }}
       onContextMenu={(event) => event.preventDefault()}>
       <Canvas
-        shadows
+        shadows="percentage"
         dpr={[1, 1.5]}
         camera={{ position: GAMEPLAY_CAMERA.position, fov: GAMEPLAY_CAMERA.fov, near: 0.1, far: 100 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
@@ -685,6 +686,7 @@ function TrainingWorld({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.repeat) unlockGameAudio();
       const runtime = runtimeRef.current;
       if (!runtime) return;
       const target = event.target;
@@ -923,6 +925,7 @@ function TrainingWorld({
   });
 
   const onPointerDown = (event: ThreeEvent<PointerEvent>) => {
+    unlockGameAudio();
     const runtime = runtimeRef.current;
     if (
       !runtime ||
@@ -1095,7 +1098,9 @@ function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: n
     const running = distance > config.player.walkSpeed * deltaSeconds * 1.01;
     const cadence = running ? config.player.animation.sprintCadenceHz : config.player.animation.walkCadenceHz;
     if (actionStep.action.phase === "grounded") {
+      const foot = Math.floor(runtime.gaitPhase / Math.PI);
       runtime.gaitPhase += distance * cadence * 2 * Math.PI / (running ? config.player.sprintSpeed : config.player.walkSpeed);
+      if (Math.floor(runtime.gaitPhase / Math.PI) !== foot) playStep();
     }
     if (!runtime.swing) {
       const back = runtime.mode !== "serve" && runtime.chargeKind === "regular" && runtime.chargeButton === 0;
@@ -1243,6 +1248,7 @@ function activateTrainingAbility(runtime: Runtime, slot: number): void {
     runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
     runtime.ballAge = 0;
     runtime.rallyHits += 1;
+    playGameSound("good");
     runtime.lastHitBy = "player";
     runtime.ballAttempted = true;
     runtime.robotHasValidBounce = false;
@@ -1812,6 +1818,7 @@ function updateServeAction(runtime: Runtime, deltaSeconds: number) {
     runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
     runtime.ballAge = 0;
     runtime.rallyHits = 0;
+    playGameSound("good", "serve");
     runtime.lastHitBy = "player";
     runtime.ballAttempted = false;
     runtime.lastServeTarget = shot.target;
@@ -1954,6 +1961,7 @@ function updateRobotReturn(runtime: Runtime) {
   const wasPoisoned = runtime.poisonedRobot;
   runtime.physics.ballBody.setLinvel(returnShot.velocity, true);
   runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  playGameSound("good");
   runtime.lastHitBy = "robot";
   runtime.ballAge = 0;
   runtime.groundBounces = 0;
@@ -2098,6 +2106,7 @@ function applyHit(
   runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
   runtime.ballAge = 0;
   runtime.rallyHits += 1;
+  playGameSound("good", swing.kind);
   runtime.lastHitBy = "player";
   runtime.ballAttempted = true;
   const curveShot = runtime.armedAbilities.has("curveShot");
@@ -2162,7 +2171,10 @@ function updateBallLifecycle(runtime: Runtime) {
   const position = runtime.physics.ballBody.translation();
   const velocity = runtime.physics.ballBody.linvel();
   const grounded = position.y <= config.ball.radius + 0.025 && velocity.y >= 0;
-  if (grounded && !runtime.wasGrounded) runtime.groundBounces += 1;
+  if (grounded && !runtime.wasGrounded) {
+    runtime.groundBounces += 1;
+    playGameSound("bounce");
+  }
   runtime.wasGrounded = grounded;
   if (
     runtime.mode === "serve" &&

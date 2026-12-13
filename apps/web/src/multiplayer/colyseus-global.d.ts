@@ -26,7 +26,7 @@ declare global {
   }
 
   interface ColyseusMatchState {
-    phase: "waiting" | "ready" | "starting" | "in_progress" | "interrupted" | "completed" | "closed";
+    phase: "waiting" | "ready" | "starting" | "in_progress" | "reconnecting" | "interrupted" | "completed" | "closed";
     serverTick: number;
     setsPerMatch: number;
     gamesPerSet: number;
@@ -52,6 +52,7 @@ declare global {
     scoreWinner: string;
     timeSlowOwner: string;
     timeSlowEndsAt: number;
+    endsSwapped: boolean;
     servingPlayer: string;
     serveSide: string;
     players: {
@@ -67,6 +68,10 @@ declare global {
   }
 
   interface ColyseusRoom {
+    reconnectionToken: string;
+    reconnection: { minUptime: number; maxEnqueuedMessages: number; enabled: boolean };
+    onDrop: ColyseusSignal<() => void>;
+    onReconnect: ColyseusSignal<() => void>;
     roomId: string;
     sessionId: string;
     state: ColyseusMatchState;
@@ -78,6 +83,7 @@ declare global {
   }
 
   interface ColyseusClient {
+    reconnect(token: string): Promise<ColyseusRoom>;
     create(roomName: string, options?: unknown): Promise<ColyseusRoom>;
     joinById(roomId: string, options?: unknown): Promise<ColyseusRoom>;
   }

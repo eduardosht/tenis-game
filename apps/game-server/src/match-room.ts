@@ -100,6 +100,7 @@ const MatchRoomState = schema({
   servingPlayer: t.string().default("player1"),
   serveSide: t.string().default("deuce"),
   players: t.map(PlayerState),
+  endsSwapped: t.boolean().default(false),
 }, "MatchRoomState");
 type MatchRoomState = SchemaType<typeof MatchRoomState>;
 
@@ -216,7 +217,9 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
         this.sendError(client, "unsupported_action");
       }
     });
-    this.setSimulationInterval(() => this.advanceSimulation(), 1_000 / 60);
+    // A delayed Node timer can span several ticks. Colyseus accumulates elapsed
+    // time and bounds catch-up while Rapier keeps its two fixed substeps.
+    this.setFixedTimestep(() => this.advanceSimulation(), 1 / SERVER_SIMULATION_STEP_SECONDS);
   }
 
   override onAuth(_client: Client, options: unknown): boolean {
@@ -242,7 +245,70 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     this.syncState();
   }
 
+  private readonly missing = new Set<string>();
+  private checkpoint?: ReturnType<MatchRoom["captureResources"]>;
+
+  private captureResources() {
+    return {
+      clock: this.cooldownClockMs,
+      stamina: this.movementSession?.getSnapshot().map(p => [p.sessionId, p.stamina] as const) ?? [],
+      energy: new Map(this.specialEnergy),
+      cooldowns: new Map(Array.from(this.abilityCooldownUntil, ([id, entries]) => [id, new Map(entries)])),
+    };
+  }
+
+  override onDrop(client: Client): void {
+    if (this.state.phase !== "in_progress" && this.state.phase !== "reconnecting") return;
+    if (this.state.phase === "in_progress" && this.matchScore?.phase !== "playing") {
+      this.checkpoint = this.captureResources();
+    }
+    this.missing.add(client.sessionId);
+    this.state.phase = "reconnecting";
+    this.endTimeSlow();
+    this.allowReconnection(client, 30);
+  }
+
+  override onReconnect(client: Client): void {
+    if (!this.missing.delete(client.sessionId) || this.state.phase !== "reconnecting") return;
+    if (this.missing.size > 0) return;
+    const saved = this.checkpoint;
+    if (!saved || !this.ballSimulation) return;
+    const tick = this.state.serverTick;
+    this.initializeMovementSession();
+    this.state.serverTick = tick;
+    this.cooldownClockMs = saved.clock;
+    this.specialEnergy.clear();
+    this.abilityCooldownUntil.clear();
+    for (const [id, value] of saved.energy) this.specialEnergy.set(id, value);
+    for (const [id, entries] of saved.cooldowns) this.abilityCooldownUntil.set(id, new Map(entries));
+    for (const [id, stamina] of saved.stamina) {
+      this.movementSession?.consumeShotStamina(id, trainingDefaults.player.staminaMax - stamina);
+    }
+    this.chargeStarts.clear();
+    this.pendingShots.clear();
+    this.nextShotAllowedAt.clear();
+    this.armedAbility.clear();
+    this.queuedDash = undefined;
+    this.serveFaults = 0;
+    this.serveRewardPending = false;
+    this.clearSwingAnimations();
+    this.ballSimulation.resetPoint();
+    this.syncBallState(this.ballSimulation.getSnapshot());
+    this.syncMovementState(false);
+    this.state.phase = "in_progress";
+  }
+
   override onLeave(client: Client): void {
+    if (this.missing.delete(client.sessionId) && this.state.phase === "reconnecting" && this.matchScore) {
+      const opponent = this.lobby.getSnapshot().players.find(p => p.sessionId !== client.sessionId);
+      if (opponent) {
+        this.matchScore = { ...this.matchScore, phase: "match-over", winner: opponent.id, intervalRemainingMs: 0 };
+        this.lobby.finish();
+        this.state.phase = "completed";
+        this.syncScore();
+        return;
+      }
+    }
     const matchWasInProgress = this.state.phase === "in_progress";
     this.movementSession?.removePlayer(client.sessionId);
     this.chargeStarts.delete(client.sessionId);
@@ -322,6 +388,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     this.movementSession = new MatchMovementSession(
       snapshot.players.map(({ sessionId, id }) => ({ sessionId, id })),
     );
+    this.movementSession.endsSwapped = this.state.endsSwapped;
     this.state.serverTick = 0;
     this.syncMovementState(false);
   }
@@ -340,6 +407,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     const previousBall = this.ballSimulation?.getSnapshot();
     if (this.matchScore && this.matchScore.phase !== "playing") {
       this.matchScore = advanceMatchInterval(this.matchScore, 1_000 / 60);
+      if (this.matchScore.phase === "playing") this.checkpoint = this.captureResources();
       this.syncScore();
     }
     const ball = this.matchScore?.phase === "playing"
@@ -444,6 +512,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     this.matchScore = createMatchScore(settings, "player1");
     this.serveFaults = 0;
     this.initializeMovementSession();
+    this.checkpoint = this.captureResources();
     this.syncBallState(ballSimulation.getSnapshot());
     this.syncScore();
     void this.lock();
@@ -627,7 +696,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       if (ball.active) this.gainSpecialEnergy(sessionId);
       this.syncBallState(this.ballSimulation.getSnapshot());
       if (client && this.timeSlowOwner === client.sessionId) this.endTimeSlow();
-      client?.send("hitQuality", { quality: resolution.quality });
+      client?.send("hitQuality", { quality: resolution.quality, stroke: isServe ? "serve" : shot.shotType });
     }
   }
 
@@ -654,6 +723,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
         ackSeq: player.ackSeq,
         stamina: player.stamina,
         position: player.position,
+        endsSwapped: this.state.endsSwapped,
         serverTick: this.state.serverTick,
         energy,
         cooldownMs,
@@ -755,6 +825,12 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
 
   private syncScore(): void {
     if (!this.matchScore) return;
+    // Apply an end change only between games, never after the final point.
+    if (this.matchScore.phase !== "match-over") {
+      this.state.endsSwapped = this.matchScore.endsSwapped;
+      if (this.movementSession) this.movementSession.endsSwapped = this.state.endsSwapped;
+      if (this.ballSimulation) this.ballSimulation.endsSwapped = this.state.endsSwapped;
+    }
     const points = getPointDisplay(this.matchScore.points);
     this.state.scoreP1 = points[0];
     this.state.scoreP2 = points[1];

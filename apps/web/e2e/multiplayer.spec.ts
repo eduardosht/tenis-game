@@ -6,6 +6,7 @@ test("menu principal apresenta as opcoes do jogo sobre a arena", async ({ page }
   await expect(page.getByRole("button", { name: /JOGAR ONLINE/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /Treino/i })).toBeVisible();
   await expect(page.locator(".home-arena")).toBeVisible();
+  expect(await page.evaluate(() => Boolean(window.Colyseus))).toBe(false);
 });
 
 test("criação de partida mostra o fundo contextual e as configurações", async ({ page }) => {
@@ -83,9 +84,9 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     const lobbyZ2 = Number(lobbyStart?.match(/player2:[^,]+,([^|]+)/)?.[1]);
     expect(lobbyZ1).toBeGreaterThan(0);
     expect(lobbyZ2).toBeLessThan(0);
-    await hostPage.getByRole("group", { name: "Espaço do Time Slow" }).getByRole("button", { name: "3" }).click();
-    await expect(hostPage.getByText("Time Slow no espaço 3")).toBeVisible();
-    await expect(guestPage.getByText("Time Slow no espaço 3")).toBeVisible();
+    await hostPage.getByRole("button", { name: /Tecla 3 .*Recovery/ }).click();
+    await hostPage.locator(".power-options").getByRole("button", { name: /Time Slow/ }).click();
+    await expect(hostPage.getByRole("button", { name: /Tecla 3 .*Time Slow/ })).toBeVisible();
     await guestPage.getByRole("button", { name: "Estou pronto" }).click();
     await hostPage.getByRole("button", { name: "Estou pronto" }).click();
     await expect(hostPage.getByText("Os dois jogadores estão prontos.")).toBeVisible({ timeout: 5_000 });
@@ -93,8 +94,8 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
 
     await expect(hostPage.getByTestId("online-player-positions")).toBeVisible({ timeout: 15_000 });
     await expect(guestPage.getByTestId("online-player-positions")).toBeVisible({ timeout: 15_000 });
-    await expect(hostPage.locator(".online-match-hint")).toContainText("3 Time Slow");
-    await expect(guestPage.locator(".online-match-hint")).toContainText("1 Time Slow");
+    await expect(hostPage.locator(".power-slot").nth(2)).toHaveAttribute("aria-label", /Time Slow/);
+    await expect(guestPage.locator(".power-slot").first()).toHaveAttribute("aria-label", /Time Slow/);
     const hostStart = await readPositions(hostPage);
     const guestStart = await readPositions(guestPage);
     expect(hostStart).toBe(guestStart);
@@ -103,6 +104,21 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     const z2 = Number(hostStart?.match(/player2:[^,]+,([^|]+)/)?.[1]);
     expect(z1).toBeGreaterThan(0);
     expect(z2).toBeLessThan(0);
+
+    const hostScore = hostPage.getByLabel("Placar da partida");
+    const guestScore = guestPage.getByLabel("Placar da partida");
+    await expect(hostScore).toBeVisible();
+    await expect(guestScore).toBeVisible();
+    const readScore = async (page: typeof hostPage) => ({
+      self: await page.getByTestId("online-score-self").innerText(),
+      opponent: await page.getByTestId("online-score-opponent").innerText(),
+    });
+    await expect.poll(async () => {
+      const [host, guest] = await Promise.all([readScore(hostPage), readScore(guestPage)]);
+      return host.self === guest.opponent && host.opponent === guest.self;
+    }).toBe(true);
+    await expect(hostPage.getByLabel("Seu saque")).toBeVisible();
+    await expect(guestPage.getByLabel("Saque do adversário")).toBeVisible();
 
     await hostPage.keyboard.down("w");
     await expect.poll(async () => {
@@ -120,6 +136,13 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
       const snapshot = await readPositions(guestPage);
       return Number(snapshot?.match(/player2:[^,]+,([^|]+)/)?.[1]);
     }, { timeout: 5_000 }).toBeGreaterThan(z2);
+    // Focus may be lost before the physical key is released.
+    await guestPage.evaluate(() => window.dispatchEvent(new Event("blur")));
+    const guestZ = async () => Number((await readPositions(guestPage))?.split("player2:")[1]?.split(",")[1]);
+    await guestPage.waitForTimeout(150);
+    const guestStopped = await guestZ();
+    await guestPage.waitForTimeout(250);
+    expect(Math.abs(await guestZ() - guestStopped)).toBeLessThan(0.05);
     await guestPage.keyboard.up("w");
     await expect.poll(async () => {
       const [hostState, guestState] = await Promise.all([readPositions(hostPage), readPositions(guestPage)]);
@@ -140,12 +163,84 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     await expect(guestPage.getByText("TIME SLOW · VOCÊ ATIVOU")).toBeVisible();
     await expect.poll(async () => Number(await guestPage.locator(".online-stamina [role=progressbar]").getAttribute("aria-valuenow")), { timeout: 5_000 })
       .toBeLessThan(80);
-    await expect(guestPage.getByLabel(/Recarga Time Slow \d+ segundos/)).toBeVisible({ timeout: 5_000 });
+    await expect(guestPage.getByLabel(/Time Slow .*\d+ s$/)).toBeVisible({ timeout: 5_000 });
 
+    const scoreBeforeReload = await readScore(hostPage);
+    await guestPage.reload();
+    await expect(guestPage.getByTestId("online-player-positions")).toBeVisible({ timeout: 12000 });
+    await expect(guestPage.getByLabel("Saque do adversário")).toBeVisible();
+    await expect(guestPage.locator(".power-slot").first()).toHaveAttribute("aria-label", /Time Slow/);
+    await expect(hostPage.locator(".online-match-screen")).not.toHaveClass(/is-time-slow/);
+    await expect.poll(() => readScore(hostPage)).toEqual(scoreBeforeReload);
+    await expect.poll(async () => Number(await guestPage.locator(".online-stamina [role=progressbar]").getAttribute("aria-valuenow"))).toBe(100);
+    await guestPage.keyboard.down("w");
+    await expect.poll(guestZ).toBeGreaterThan(z2);
+    await guestPage.keyboard.up("w");
     await guestPage.getByRole("button", { name: "Sair da partida" }).click();
     await expect(guestPage.getByRole("alert")).toHaveCount(0);
     expect(guestErrors).toEqual([]);
   } finally {
     await Promise.all([hostPage.close(), guestPage.close()]);
   }
+});
+
+test("Navegador decodifica as amostras da quadra", async ({ page }) => {
+  await page.goto("/");
+  const durations = await page.evaluate(async () => {
+    const decoder = new OfflineAudioContext(1, 1, 44100);
+    return Promise.all(["footstep00", "footstep01", "chop", "dropLeather", "applause"].map(async name => {
+      const response = await fetch("/audio/" + name + ".ogg");
+      if (!response.ok) throw new Error(name);
+      return (await decoder.decodeAudioData(await response.arrayBuffer())).duration;
+    }));
+  });
+  for (const duration of durations) expect(duration).toBeGreaterThan(0);
+});
+
+test("silenciar preserva volumes independentes após recarregar", async ({ page }) => {
+  await page.goto("/");
+  const options = page.getByRole("button", { name: "Opções do jogo" });
+  const effects = page.getByLabel("Volume dos efeitos sonoros");
+  const crowd = page.getByLabel("Volume da torcida");
+  const mute = page.getByLabel("Silenciar tudo");
+  await options.click();
+  await effects.press("Home");
+  await crowd.press("End");
+  const ambience = page.getByLabel("Volume do ambiente");
+  await ambience.press("Home");
+  await ambience.press("ArrowRight");
+  await mute.check();
+  await page.reload();
+  await options.click();
+  await expect(mute).toBeChecked();
+  await mute.uncheck();
+  await expect(effects).toHaveValue("0");
+  await expect(crowd).toHaveValue("100");
+  await expect(ambience).toHaveValue("1");
+});
+
+test("ambiente da arena inicia após interação e termina na saída do treino", async ({ page }) => {
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop) {
+        const root = document.documentElement;
+        root.dataset.arenaLoops = String(Number(root.dataset.arenaLoops ?? 0) + 1);
+        this.addEventListener("ended", () => {
+          root.dataset.arenaLoops = String(Number(root.dataset.arenaLoops) - 1);
+        }, { once: true });
+      }
+      return start.apply(this, args);
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Treino/i }).click();
+  await expect(page.getByText("Simulação ativa", { exact: true })).toBeVisible({ timeout: 12000 });
+  const root = page.locator("html");
+  await expect(root).not.toHaveAttribute("data-arena-loops", "1");
+  await page.keyboard.press("w");
+  await expect(root).toHaveAttribute("data-arena-loops", "1");
+  await page.keyboard.press("d");
+  await page.getByRole("button", { name: /Menu/i }).click();
+  await expect(root).toHaveAttribute("data-arena-loops", "0");
 });

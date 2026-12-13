@@ -1,3 +1,4 @@
+import { privateStateFor } from "./private-state";
 import { RenderStats, showStats } from "../game/RenderStats";
 import { PowerHud, PowerIcon, RecoveryPulse } from "../game/PowerHud";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -16,6 +17,10 @@ import { getOnlineAnimationMovement, getOnlineFacingYaw } from "./online-player-
 import { isProjectedPointVisible, projectToViewport } from "./online-charge-indicator";
 import { calculateCharacterPose } from "../game/character-animation";
 import {
+  enterArenaAudio,
+  playCrowd,
+  stopCrowd,
+  playStep,
   getHitQualitySoundCue,
   getOnlineBallSoundCue,
   playGameSound,
@@ -75,7 +80,7 @@ type MatchPlayer = Readonly<{
 type Props = Readonly<{
   room: ColyseusRoom;
   localPlayerId: "player1" | "player2";
-  phase: "in_progress" | "interrupted" | "completed";
+  phase: "in_progress" | "reconnecting" | "interrupted" | "completed";
   players: readonly MatchPlayer[];
   abilities: [string, string, string];
   ball: Readonly<{
@@ -121,12 +126,13 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
   const chargeStartedAt = useRef<number | null>(null);
   const chargePointerButton = useRef<number | null>(null);
   const hitQualityTimeout = useRef<number | undefined>(undefined);
+  const rallyBounces = useRef(0);
   const lastSoundBallEvent = useRef(ball.event);
   const lastTimeSlowOwner = useRef("");
   const chargeReadout = useRef<HTMLDivElement>(null);
   const movementPredictor = useRef(new MovementPredictor());
   const aim = useRef({ x: 0, z: -court.length * 0.35 });
-  const localViewSign = localPlayerId === "player1" ? 1 : -1;
+  const localViewSign = (localPlayerId === "player1") !== Boolean(room.state.endsSwapped) ? 1 : -1;
   const playersById = useMemo(
     () => new Map(players.map((player) => [player.id, player])),
     [players],
@@ -172,6 +178,9 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
       if (room.state.phase === "in_progress") sendInput({ action: "chargeCancel" });
     };
     const handleBlur = () => {
+      if (pressedKeys.current.size && room.state.phase === "in_progress" && room.state.scorePhase !== "match-over") {
+        sendInput({ action: "move", direction: { x: 0, z: 0 }, sprint: false, aim: aim.current });
+      }
       pressedKeys.current.clear();
       cancelCharge();
     };
@@ -241,11 +250,12 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
         (performance.now() - chargeStartedAt.current) / (trainingDefaults.shot.maxChargeSeconds * 1_000),
       ));
     }, 1_000 / 30);
-    const removePrivateStateListener = room.onMessage("privateState", (message) => {
+    const removePrivateStateListener = privateStateFor(room).subscribe((message) => {
       if (!isPrivateState(message)) return;
+      const side = (localPlayerId === "player1") !== Boolean(message.endsSwapped) ? 1 : -1;
       const prediction = movementPredictor.current.reconcile({
-        x: message.position.x * localViewSign,
-        z: message.position.z * localViewSign,
+        x: message.position.x * side,
+        z: message.position.z * side,
       }, message.stamina, message.ackSeq, message.serverTick);
       setStamina(prediction.stamina);
       setEnergy(message.energy);
@@ -270,7 +280,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
     const removeHitQualityListener = room.onMessage("hitQuality", (message: unknown) => {
       if (!isHitQualityMessage(message)) return;
       const soundCue = getHitQualitySoundCue(message.quality);
-      if (soundCue) playGameSound(soundCue);
+      if (soundCue) playGameSound(soundCue, message.stroke);
       setHitQuality(message.quality);
       if (hitQualityTimeout.current !== undefined) window.clearTimeout(hitQualityTimeout.current);
       hitQualityTimeout.current = window.setTimeout(() => setHitQuality(null), 900);
@@ -297,11 +307,12 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
       chargeStartedAt.current = null;
       chargePointerButton.current = null;
     };
-  }, [room, sendInput, localViewSign, abilities]);
+  }, [room, sendInput, localPlayerId, abilities]);
 
   useEffect(() => {
     if (ball.event === lastSoundBallEvent.current) return;
     lastSoundBallEvent.current = ball.event;
+    if (ball.event === "bounce") rallyBounces.current++;
     const soundCue = getOnlineBallSoundCue(ball.event);
     if (soundCue) playGameSound(soundCue);
   }, [ball.event]);
@@ -323,20 +334,35 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
     setChargeKind(null);
   }, [phase]);
 
+  useEffect(() => phase === "in_progress" && !isLeaving ? enterArenaAudio() : undefined, [phase, isLeaving]);
+  const lastScorePhase = useRef(score.phase);
+  useEffect(() => {
+    if (phase === "reconnecting" || phase === "interrupted") {
+      rallyBounces.current = 0;
+      stopCrowd();
+    }
+    if (score.phase !== lastScorePhase.current && score.phase !== "playing") {
+      playCrowd(score.phase, rallyBounces.current);
+      rallyBounces.current = 0;
+    }
+    lastScorePhase.current = score.phase;
+  }, [phase, score.phase]);
+  useEffect(() => stopCrowd, []);
+
   const self = playersById.get(localPlayerId);
   const opponent = playersById.get(localPlayerId === "player1" ? "player2" : "player1");
   const isLowStamina = stamina <= trainingDefaults.player.staminaMax * 0.25;
   const ownScoreIndex = localPlayerId === "player1" ? 0 : 1;
   const opponentScoreIndex = 1 - ownScoreIndex;
-  const chargeColor = new THREE.Color("#2582ff")
+  const chargeColor = useMemo(() => new THREE.Color("#2582ff")
     .lerp(new THREE.Color("#ff303e"), chargeRatio)
-    .getStyle();
+    .getStyle(), [chargeRatio]);
   const chargeStartColor = chargeKind === "smash" ? "#ff8a3d" : "#2582ff";
 
   return (
     <main className={`${isLeaving ? "online-match-screen is-leaving" : "online-match-screen"}${abilityNotice?.id === "recovery" && abilityNotice.owner === localPlayerId ? " is-recovering" : ""}${room.state.timeSlowOwner ? " is-time-slow" : ""}`} tabIndex={-1}>
       <Canvas
-        shadows
+        shadows="percentage"
         dpr={[1, 1.5]}
         camera={{ position: [0, GAMEPLAY_CAMERA.position[1], GAMEPLAY_CAMERA.position[2]], fov: GAMEPLAY_CAMERA.fov, near: 0.1, far: 100 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
@@ -405,6 +431,11 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
       <output className="sr-only" data-testid="online-player-positions" aria-label="Posições sincronizadas dos jogadores">
         {players.map((player) => `${player.id}:${player.x.toFixed(2)},${player.z.toFixed(2)}`).join("|")}
       </output>
+      {phase === "reconnecting" && (
+        <div className="online-match-winner" role="status">
+          Partida pausada. Aguardando reconexão por até 30 segundos.
+        </div>
+      )}
       {phase === "interrupted" && (
         <div className="online-match-winner" role="status">
           Partida interrompida: o adversário saiu da sala. O resultado não será contabilizado.
@@ -716,6 +747,7 @@ function MatchPlayerModel({
   const faceRimColor = useMemo(() => new THREE.Color(color).multiplyScalar(0.68), [color]);
   const targetX = player.x * viewSign;
   const targetZ = player.z * viewSign;
+  const stepDistance = useRef(0);
   const initialPrediction = local ? predictor?.getSnapshot().position : undefined;
   const initialX = initialPrediction?.x ?? player.x * viewSign;
   const initialZ = initialPrediction?.z ?? player.z * viewSign;
@@ -764,6 +796,14 @@ function MatchPlayerModel({
     object.position.x = THREE.MathUtils.lerp(object.position.x, local ? nextX : targetX, smooth);
     object.position.z = THREE.MathUtils.lerp(object.position.z, local ? nextZ : targetZ, smooth);
 
+    const traveled = Math.hypot(object.position.x - previousX, object.position.z - previousZ);
+    if (local && traveled > 0.001 && traveled < 1) {
+      stepDistance.current += traveled;
+      if (stepDistance.current >= 1.35) {
+        stepDistance.current %= 1.35;
+        playStep();
+      }
+    }
     const swingDurationTicks = Math.ceil(trainingDefaults.racket.swingDurationSeconds * 60);
     const progress = player.swingType
       ? getSwingAnimationProgress(
@@ -1110,6 +1150,7 @@ function ChargeIndicatorFollower({
 }
 
 function isPrivateState(value: unknown): value is {
+  endsSwapped?: boolean;
   ackSeq: number;
   stamina: number;
   position: { x: number; z: number };
@@ -1148,8 +1189,9 @@ function isPosition(value: unknown): value is { x: number; z: number } {
     "z" in value && typeof value.z === "number" && Number.isFinite(value.z);
 }
 
-function isHitQualityMessage(value: unknown): value is { quality: "Perfect" | "Good" | "Miss" } {
+function isHitQualityMessage(value: unknown): value is { quality: "Perfect" | "Good" | "Miss"; stroke?: string } {
   if (!value || typeof value !== "object") return false;
+  if ("stroke" in value && typeof value.stroke !== "string") return false;
   const quality = (value as { quality?: unknown }).quality;
   return quality === "Perfect" || quality === "Good" || quality === "Miss";
 }

@@ -193,6 +193,12 @@ sudo systemctl status nginx --no-pager
 
 Recarregue Nginx somente após `nginx -t` retornar sucesso. Não publique `2567` diretamente só para contornar o proxy: além de expor o processo, isso pode fazer o frontend HTTPS tentar conectar a uma origem insegura e bloquear o WebSocket no navegador.
 
+### Cache de arquivos da quadra — configuração local de 13/12/2026
+
+A configuração de referência do frontend inclui gzip para JavaScript e CSS e permite um ano de cache apenas para arquivos desses tipos com hash do Vite em /assets/. O HTML deve ser revalidado. A biblioteca de física e a cena usam arquivos distintos para que uma mudança só na cena possa reaproveitar a física.
+
+A alteração não foi publicada. Antes de aplicar, preservar as diretivas TLS do site ativo e validar a configuração com `sudo nginx -t`. Conferir com uma requisição GET com Accept-Encoding gzip ao arquivo rapier com hash da versão publicada. Esperar Content-Encoding gzip e Cache-Control immutable. Verificar também que /index.html exige revalidação e que um arquivo com hash inexistente retorna 404.
+
 ## 8. Build e publicação
 
 O script `deploy/deploy-vps.sh` é o mecanismo atual de publicação. Ele deve ser executado na VPS como `tennis-game-vps-deploy`, a partir do clone `~/tenis-game`:

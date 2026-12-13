@@ -70,7 +70,7 @@ describe("authoritative lobby session", () => {
     lobby.setReady("host", true);
     lobby.setReady("guest", true);
 
-    expect(lobby.setTimeSlowSlot("guest", 2)).toEqual({ ok: true });
+    expect(lobby.setLoadout("guest", ["curveShot", "recovery", "timeSlow"])).toEqual({ ok: true });
     expect(lobby.getSnapshot().players.find((player) => player.sessionId === "guest")?.timeSlowSlot).toBe(2);
     expect(lobby.getSnapshot().players.every((player) => !player.ready)).toBe(true);
   });

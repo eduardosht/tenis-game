@@ -1,5 +1,7 @@
+import { loadColyseus } from "./load-colyseus";
+import { privateStateFor } from "./private-state";
 import { PowerPicker } from "../game/PowerHud";
-import { lazy, Suspense, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 type MatchSettings = { setsPerMatch: 1 | 3 | 5; gamesPerSet: 1 | 3 | 6; powersEnabled: boolean };
 type Player = {
@@ -144,26 +146,61 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
     return url.toString();
   }, [room]);
 
-  async function connect(action: "create" | "join") {
+  const attemptedRestore = useRef(false);
+  const [offline, setOffline] = useState(false);
+  const keyFor = (id: string) => "tennis-duel:resume:" + getServerEndpoint() + "/" + id;
+
+  useEffect(() => {
+    if (attemptedRestore.current || !inviteId) return;
+    attemptedRestore.current = true;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(keyFor(inviteId)) ?? "null");
+      if (typeof saved?.token === "string" && saved.token.startsWith(inviteId + ":") &&
+          Array.isArray(saved.abilities) && saved.abilities.length === 3) {
+        setSelectedAbilities(saved.abilities);
+        void connect("resume", saved.token);
+      }
+    } catch { /* Storage may be disabled. Normal joins remain available. */ }
+  }, []);
+
+  useEffect(() => {
+    if (!room) return;
+    try {
+      if (snapshot.phase === "in_progress" || snapshot.phase === "reconnecting") {
+        sessionStorage.setItem(keyFor(room.roomId), JSON.stringify({
+          token: room.reconnectionToken, abilities: selectedAbilities,
+        }));
+      } else if (snapshot.phase === "completed" || snapshot.phase === "interrupted") {
+        sessionStorage.removeItem(keyFor(room.roomId));
+      }
+    } catch { /* In-memory SDK reconnection still works. */ }
+  }, [room, snapshot.phase, selectedAbilities, offline]);
+
+  async function connect(action: "create" | "join" | "resume", token?: string) {
     const normalizedName = displayName.trim();
     const targetId = resolveInviteRoomId(inviteId);
-    if (!normalizedName) return setError("Digite seu nome para entrar na quadra.");
+    if (action !== "resume" && !normalizedName) return setError("Digite seu nome para entrar na quadra.");
     if (action === "join" && !targetId) return setError("Informe o código do convite.");
-    if (!window.Colyseus) return setError("O módulo de conexão não carregou. Atualize a página e tente novamente.");
 
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const client = new window.Colyseus.Client(getServerEndpoint());
+      const { Client } = await loadColyseus();
+      const client = new Client(getServerEndpoint());
       const options = { protocolVersion: 1, displayName: normalizedName };
-      const connectedRoom = action === "create"
+      const connectedRoom = token ? await client.reconnect(token) : action === "create"
         ? await client.create("match", { ...options, matchSettings: settings })
         : await client.joinById(targetId, options);
       if (action === "join" && isInviteFlow) connectedRoom.send("ready", { ready: true });
+      connectedRoom.reconnection.minUptime = 0;
+      connectedRoom.reconnection.maxEnqueuedMessages = 0;
+      connectedRoom.onDrop(() => setOffline(true));
+      connectedRoom.onReconnect(() => setOffline(false));
+      privateStateFor(connectedRoom);
       setRoom(connectedRoom);
       const local = connectedRoom.state.players?.get?.(connectedRoom.sessionId);
-      setSelectedAbilities([local?.ability1 ?? "timeSlow", local?.ability2 ?? "curveShot", local?.ability3 ?? "recovery"]);
+      if (!token) setSelectedAbilities([local?.ability1 ?? "timeSlow", local?.ability2 ?? "curveShot", local?.ability3 ?? "recovery"]);
       setSnapshot(makeSnapshot(connectedRoom));
       connectedRoom.onStateChange((state) => {
         setSnapshot({
@@ -215,6 +252,8 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
         setError(`O servidor recusou a ação: ${code}.`);
       });
       connectedRoom.onLeave.once((code, reason) => {
+        try { sessionStorage.removeItem(keyFor(connectedRoom.roomId)); } catch {}
+        setOffline(false);
         setRoom(null);
         if (!expectedDisconnect.current && code !== 1000) setError(reason || `A conexão foi encerrada (${code}).`);
         expectedDisconnect.current = false;
@@ -223,6 +262,11 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
       if (action === "create") nextUrl.searchParams.set("roomId", connectedRoom.roomId);
       window.history.replaceState({}, "", nextUrl);
     } catch (connectionError) {
+      if (token) {
+        try { sessionStorage.removeItem(keyFor(inviteId)); } catch {}
+        setError("Não foi possível recuperar a partida. Verifique a conexão ou peça outro convite.");
+        return;
+      }
       const message = connectionError instanceof Error ? connectionError.message : "";
       if (action === "join" && /room.*not found|expired/i.test(message)) {
         setError("Sala não encontrada ou encerrada. Peça um novo convite ao anfitrião.");
@@ -243,7 +287,7 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
 
   async function leaveRoom() {
     if (isLeavingMatch) return;
-    const wasInMatch = snapshot.phase === "in_progress" || snapshot.phase === "interrupted" || snapshot.phase === "completed";
+    const wasInMatch = snapshot.phase === "in_progress" || snapshot.phase === "reconnecting" || snapshot.phase === "interrupted" || snapshot.phase === "completed";
     if (wasInMatch) {
       setIsLeavingMatch(true);
       await new Promise<void>((resolve) => {
@@ -279,14 +323,14 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
   const bothReady = snapshot.players.length === 2 && snapshot.players.every((player) => player.ready);
 
   if (room && myPlayer && (
-    snapshot.phase === "in_progress" || snapshot.phase === "interrupted" || snapshot.phase === "completed"
+    snapshot.phase === "in_progress" || snapshot.phase === "reconnecting" || snapshot.phase === "interrupted" || snapshot.phase === "completed"
   )) {
     return (
       <Suspense fallback={<main className="screen-loading" role="status">Preparando a quadra online…</main>}>
         <OnlineMatchScreen
           room={room}
           localPlayerId={myPlayer.id}
-          phase={snapshot.phase}
+          phase={offline ? "reconnecting" : snapshot.phase}
           players={snapshot.players}
           abilities={selectedAbilities as [string, string, string]}
         ball={snapshot.ball}

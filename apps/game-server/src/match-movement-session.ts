@@ -72,6 +72,7 @@ const movementBounds = {
 
 /** Server-owned movement state for a single match room. Coordinates are canonical court coordinates. */
 export class MatchMovementSession {
+  endsSwapped = false;
   private readonly players = new Map<string, RuntimePlayer>();
 
   constructor(participants: readonly MovementParticipant[]) {
@@ -160,7 +161,7 @@ export class MatchMovementSession {
   teleportTo(sessionId: string, position: Vector2): boolean {
     const player = this.players.get(sessionId);
     if (!player || !Number.isFinite(position.x) || !Number.isFinite(position.z)) return false;
-    player.position = player.participant.id === "player1"
+    player.position = (player.participant.id === "player1") !== this.endsSwapped
       ? { ...position }
       : { x: -position.x, z: -position.z };
     player.pendingDirection = { x: 0, z: 0 };
@@ -221,6 +222,6 @@ export class MatchMovementSession {
   }
 
   private toCanonicalPosition(id: MatchPlayerId, position: Vector2): Vector2 {
-    return id === "player1" ? position : { x: -position.x, z: -position.z };
+    return (id === "player1") !== this.endsSwapped ? position : { x: -position.x, z: -position.z };
   }
 }

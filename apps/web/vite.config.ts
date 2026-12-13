@@ -4,6 +4,16 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  // Cache the embedded Rapier WASM separately from frequently edited scene code.
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: "rapier", test: /@dimforge[\\/]rapier3d-compat/ }],
+        },
+      },
+    },
+  },
   cacheDir: "../../.vite/web",
   resolve: {
     alias: {

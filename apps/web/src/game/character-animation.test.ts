@@ -39,7 +39,7 @@ describe("provisional character animation", () => {
   it("keeps the character still when idle", () => {
     const pose = calculateCharacterPose(settings, idleInput);
 
-    expect(pose.bodyPosition).toEqual({ x: 0, y: 0, z: 0 });
+    expect(Math.hypot(pose.bodyPosition.x, pose.bodyPosition.y, pose.bodyPosition.z)).toBe(0);
     expect(pose.bodyRotation.x).toBeCloseTo(0);
     expect(pose.bodyRotation.y).toBeCloseTo(0);
     expect(pose.bodyRotation.z).toBeCloseTo(0);

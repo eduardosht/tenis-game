@@ -9,6 +9,18 @@ describe("MatchBallSimulation", () => {
     simulation = undefined;
   });
 
+  it("discards the interrupted rally before a fresh serve", async () => {
+    simulation = await MatchBallSimulation.create();
+    expect(simulation.launch("player1", { x: 0, z: 9.4 }).launched).toBe(true);
+    simulation.step(6);
+    simulation.resetPoint();
+    expect(simulation.getSnapshot()).toMatchObject({
+      active: false, event: "waiting", lastHitter: null, curved: false, poisoned: false,
+      velocity: { x: 0, y: 0, z: 0 },
+    });
+    expect(simulation.launch("player1", { x: 0, z: 9.4 }).launched).toBe(true);
+  });
+
   it("launches a server-generated shot into the opponent half", async () => {
     simulation = await MatchBallSimulation.create();
 
@@ -26,6 +38,21 @@ describe("MatchBallSimulation", () => {
     const after = simulation.step(1, 0.2);
     expect(Math.abs(after.position.z - before.position.z)).toBeLessThan(0.06);
     expect(Math.abs(after.position.z - before.position.z)).toBeGreaterThan(0);
+  });
+
+  it.each(["player1", "player2"] as const)("mirrors the service box after switching ends for %s", async id => {
+    simulation = await MatchBallSimulation.create();
+    simulation.endsSwapped = true;
+    const side = id === "player1" ? -1 : 1;
+    const result = simulation.launch(id, { x: 0, z: side * 9.4 }, { x: 0, z: -8 }, 11);
+    expect(result.launched).toBe(true);
+    if (result.launched) expect(result.velocity.z * side).toBeLessThan(0);
+    let ball = simulation.getSnapshot();
+    for (let i = 0; i < 240 && ball.event === "flying"; i++) ball = simulation.step();
+    expect(ball.event).toBe("bounce");
+    expect(ball.position.x * side).toBeLessThan(0);
+    expect(ball.position.z * side).toBeLessThan(0);
+    expect(ball.lastHitter).toBe(id);
   });
 
   it("mirrors the second player's shot back through canonical coordinates", async () => {

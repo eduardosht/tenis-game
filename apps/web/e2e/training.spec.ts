@@ -67,8 +67,8 @@ test("desktop training HUD controls do not overlap the settings panel", async ({
 test("robot training mode starts from the opponent side and shows the robot", async ({ page }) => {
   await page.goto("/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
-  await expect(page.getByLabel("Modo de treino")).toBeVisible();
-  await page.getByLabel("Modo de treino").selectOption("robot");
+  await expect(page.getByRole("group", { name: "Modo de treino" })).toBeVisible();
+  await page.getByText("Partida contra robô", { exact: true }).click();
   await expect.poll(async () => (await readTrainingSnapshot(page))?.robotVisible).toBe(true);
   const robotHomeZ = (await readTrainingSnapshot(page))?.robotPosition?.z ?? 0;
   await expect
@@ -131,7 +131,7 @@ test("robot training mode starts from the opponent side and shows the robot", as
 test("serve mode waits for the player's charged serve", async ({ page }) => {
   await page.goto("/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
-  await page.getByLabel("Modo de treino").selectOption("serve");
+  await page.getByText("Saque", { exact: true }).click();
   await expect(page.locator(".countdown-overlay")).toBeHidden({ timeout: 8_000 });
   await page.waitForTimeout(700);
   expect(await readTrainingSnapshot(page)).toMatchObject({ mode: "serve", ballsLaunched: 0, ball: null });
@@ -303,19 +303,20 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
   await page.mouse.up();
   await expect.poll(async () => (await readTrainingSnapshot(page))?.charging).toBe(false);
   await expect(forceMeter).toBeHidden();
-  await page.waitForFunction(
+  const swingFrame = await page.waitForFunction(
     () => {
       const testWindow = window as typeof window & {
         __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
       };
       const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
       return snapshot?.swing?.strokeSide === "backhand" && (snapshot.characterMotion.torsoPositionX ?? 0) < -0.04 &&
-        (snapshot?.characterMotion.torsoRotationY ?? 0) > 0;
+        (snapshot?.characterMotion.torsoRotationY ?? 0) > 0 ? snapshot : null;
     },
     undefined,
     { polling: "raf", timeout: 2_000 },
   );
-  const activeSwing = await readTrainingSnapshot(page);
+  const activeSwing = await swingFrame.jsonValue();
+  await swingFrame.dispose();
   expect(activeSwing?.swing?.kind).toBe("regular");
   expect(activeSwing?.racketGripDistance).toBeLessThan(0.001);
   expect(activeSwing?.characterMotion.torsoRotationY).toBeGreaterThan(0);
@@ -448,9 +449,11 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
     expect(movingRight?.characterMotion.leftKneeRotationX).toBeGreaterThan(0.05);
     expect(movingRight?.characterMotion.rightKneeRotationX).toBeGreaterThan(0.05);
     expect(movingRight?.characterMotion.leftElbowRotationX).toBeGreaterThan(0.2);
-    expect(
-      Math.abs((movingRight?.characterMotion.leftArmRotationZ ?? -0.45) + 0.45),
-    ).toBeGreaterThan(0.01);
+    // The arm crosses its resting angle during each stride.
+    await expect.poll(async () => {
+      const motion = (await readTrainingSnapshot(page))?.characterMotion;
+      return Math.abs((motion?.leftArmRotationZ ?? -0.45) + 0.45);
+    }, { intervals: [16], timeout: 1000 }).toBeGreaterThan(0.01);
     await assertCharacterVisible(page);
   } finally {
     await page.keyboard.up("d");
@@ -577,19 +580,20 @@ test("middle click prepares a high smash and returns the ball with extra power",
   if (!bounds) throw new Error("A quadra 3D não está visível.");
   const infiniteStamina = page.getByRole("checkbox", { name: /Stamina infinita/ });
   await infiniteStamina.uncheck();
-  await expect(page.locator(".countdown-overlay")).toBeHidden({ timeout: 8_000 });
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.4);
-  const initial = await readTrainingSnapshot(page);
-  await page.waitForFunction(() => {
+  const launchFrame = await page.waitForFunction(() => {
     const testWindow = window as typeof window & {
       __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
     };
-    const z = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().ball?.z;
-    return z !== undefined && z >= -6.6 && z < -2;
+    const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
+    const z = snapshot?.ball?.z;
+    return z !== undefined && z >= -8 && z < -2 ? snapshot : null;
   });
   await page.mouse.down({ button: "middle" });
+  const initial = await launchFrame.jsonValue();
+  await launchFrame.dispose();
   const forceMeter = page.getByRole("progressbar", { name: "Força do golpe" });
-  const chargeState = await page.evaluate(async () => {
+  const chargeState = await page.evaluate(async ({ startY, launch }) => {
     const testWindow = window as typeof window & {
       __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
     };
@@ -597,11 +601,12 @@ test("middle click prepares a high smash and returns the ball with extra power",
       '[role="progressbar"][aria-label="Força do golpe"]',
     );
     let snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
-    while ((snapshot?.chargeRatio ?? 0) < 0.3 || Number(element?.getAttribute("aria-valuenow")) <= 30) {
+    while ((snapshot?.chargeRatio ?? 0) < 0.3 || Number(element?.getAttribute("aria-valuenow")) <= 30 ||
+      (snapshot?.characterMotion.racketLocalPosition?.y ?? 0) <= startY + 0.2) {
       await new Promise(requestAnimationFrame);
       snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
     }
-    return {
+    const prepared = {
       snapshot,
       meter: element ? {
         visible: element.getClientRects().length > 0,
@@ -610,18 +615,18 @@ test("middle click prepares a high smash and returns the ball with extra power",
         text: element.textContent,
       } : null,
     };
-  });
+    // Observe both conditions in the same frame loop so the first ball cannot
+    // pass the contact window during a round trip to the test runner.
+    while (snapshot?.ball && snapshot.player && snapshot.ballVelocity && snapshot.ballsLaunched === launch) {
+      const distance = snapshot.player.z - snapshot.ball.z;
+      if (snapshot.ballVelocity.z > 0 && distance <= 4.25) break;
+      await new Promise(requestAnimationFrame);
+      snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+    }
+    return prepared;
+  }, { startY: initial?.characterMotion.racketLocalPosition?.y ?? 0, launch: initial?.ballsLaunched });
   const chargedPreparation = chargeState.snapshot;
   const forceMeterState = chargeState.meter;
-  // Charge uses wall time, but the ball advances in bounded simulation steps.
-  await page.waitForFunction(() => {
-    const training = (window as typeof window & {
-      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
-    }).__TENNIS_TRAINING_TEST__?.snapshot();
-    if (!training?.ball || !training.player || !training.ballVelocity) return false;
-    const distance = training.player.z - training.ball.z;
-    return training.ballVelocity.z > 0 && distance <= 4.25 && distance > 2.8;
-  });
   await page.mouse.up({ button: "middle" });
   expect(chargedPreparation?.aim.z).toBeLessThan(-2);
   expect(chargedPreparation?.chargeRatio).toBeGreaterThanOrEqual(0.3);
@@ -631,9 +636,7 @@ test("middle click prepares a high smash and returns the ball with extra power",
   expect(forceMeterState?.value).toBeGreaterThan(30);
   expect(forceMeterState?.text).toBe("");
   expect(chargedPreparation?.charging).toBe(true);
-  expect(chargedPreparation?.characterMotion.racketLocalPosition?.y).toBeGreaterThan(
-    (initial?.characterMotion.racketLocalPosition?.y ?? 0) + 0.2,
-  );
+
   expect(chargedPreparation?.racketGripDistance).toBeLessThan(0.001);
   await assertCharacterVisible(page);
   await expect(forceMeter).toBeHidden();
@@ -657,7 +660,7 @@ test("middle click prepares a high smash and returns the ball with extra power",
           racket: snapshot.racketPose,
         });
       }
-      if (snapshot.hits + snapshot.errors > 0 || snapshot.swing === null) {
+      if (snapshot.hits > 0 || snapshot.swing === null) {
         resolve(trace);
         return;
       }
@@ -675,7 +678,7 @@ test("middle click prepares a high smash and returns the ball with extra power",
   );
   const contactResultObserved = await expect.poll(async () => {
     const snapshot = await readTrainingSnapshot(page);
-    return (snapshot?.hits ?? 0) + (snapshot?.errors ?? 0);
+    return (snapshot?.hits ?? 0) + (snapshot?.errors ?? 0) - (initial?.errors ?? 0);
   }, {
     timeout: 3_000,
   }).toBeGreaterThan(0).then(() => true, () => false);
@@ -687,7 +690,8 @@ test("middle click prepares a high smash and returns the ball with extra power",
     const contactTrace = await contactTracePromise;
     throw new Error(`Smash nao conseguiu devolver a bola: ${JSON.stringify({ returned, contactTrace })}`);
   }
-  expect(returned?.errors).toBe(0);
+  expect(returned?.ballsLaunched).toBe(initial?.ballsLaunched);
+  expect(returned?.errors).toBe(initial?.errors);
   expect(
     (initial?.playerMotion?.stamina ?? 100) - (returned?.playerMotion?.stamina ?? 100),
   ).toBeGreaterThanOrEqual(36);
@@ -721,7 +725,7 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
     .poll(async () => readTrainingSnapshot(page))
     .toMatchObject({ status: "ready", error: null });
   await expect(page.locator(".countdown-overlay")).toBeHidden({ timeout: 8_000 });
-  await page.locator(".toggle-control input").uncheck();
+  await page.getByRole("checkbox", { name: "Stamina infinita" }).uncheck();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
   await page.keyboard.press("Space");

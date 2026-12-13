@@ -30,11 +30,26 @@ Brief detalhado em [Art Bible](../03-art-direction/art-bible.md) e estado em [pr
 
 - [x] **NET-E2E-001:** E2E Chromium com duas páginas na mesma sala, nicknames distintos e lados/posições opostos antes e depois do início. IDs de sessão não são expostos ao cliente e não são assertados diretamente.
 - [ ] **NET-E2E-002:** enviar movimento contínuo de ambos os jogadores, confirmar que ambos se movem no lado correto, que soltar as teclas para o deslocamento e que não há saltos/teleportes visíveis.
-- [ ] **NET-E2E-003:** validar sincronização da transição de lobby para partida, placar e posição inicial a partir dos dois clientes.
+- [x] **NET-E2E-003:** validar sincronização da transição de lobby para partida, placar e posição inicial a partir dos dois clientes.
 - [ ] **NET-BUG-001:** corrigir posicionamento/atribuição de lado caso a reprodução confirme jogadores no mesmo lado.
 - [ ] **NET-BUG-002:** investigar e corrigir a falta de fluidez observada no movimento, medindo estado autoritativo, predição local, reconciliação e interpolação.
 - [x] **NET-BUG-003:** saída voluntária não deve exibir encerramento inesperado (`4000`) como erro; distinguir encerramento normal de falha/reconexão.
 - [x] **NET-E2E-004:** salvar rastros/screenshot em falhas e repetir a suíte depois das correções; registrar resultados em [validação E2E online](e2e-validation.md). A execução Chromium de 2026-12-12 passou em 9/9.
+
+Em 13/12/2026, NET-BUG-001 não foi reproduzido. A perda de foco envia movimento zero. Teste de parada por perda de foco do convidado adicionado. Falta medir descontinuidades quadro a quadro. Ver [registro](e2e-validation.md).
+
+- [x] REC-001 a REC-004 e REC-006 — Pausa, prazo, vitória por expiração, retomada do ponto com placar e recarga da página em Chrome local.
+- [ ] REC-005 — Restauração implementada. Stamina conferida após Time Slow. Validar também energia e recargas não nulas em ponto posterior.
+- [x] Partida curta online de um game com saques sem devolução e vencedor nos dois clientes.
+- [x] Validar saque e duas devoluções no mesmo rally. Em cenário separado, validar a alternância do sacador e uma melhor de três sets de um game até 2–1.
+- [x] RUL-020 — Troca de lados, direção do saque e formatos de 3 e 6 games validados com dois clientes locais.
+
+### P3 — Validação local
+
+- [x] Medir /health e verificar dez partidas simultâneas, isolamento e interrupção por saída. Ver [resultados](e2e-validation.md).
+- [x] Exercitar carga local por mais de dois minutos e medir avanço do contador de simulação com passo fixo.
+- [x] Separar Rapier da cena de treino e validar o carregamento do build no Chrome.
+- [ ] Validar Nginx, cache HTTP e compressão em ambiente controlado. Repetir matriz em Chrome, Edge e Firefox, testar alertas, restauração e rollback.
 
 ### Continuidade do gameplay e operação
 
@@ -2399,14 +2414,14 @@ Implementação inicial concluída. Revisão visual e medição de desempenho pe
 
 ## EP-19 - Audio e ambientacao sonora
 
-P2. Pesquisar e integrar depois do aceite multiplayer, sobre interface visual consolidada. Planejado. A implementacao deve priorizar bibliotecas existentes e efeitos licenciados. O escopo desta etapa e registrar requisitos, estrategia de pesquisa e criterios de integracao. Nao criar ou produzir arquivos de audio.
+P2 em andamento. Efeitos e torcida têm volumes separados e silêncio global persistente. No treino, saque, smash e backhand usam alturas distintas. A resposta privada de golpe também diferencia o áudio online. Aplausos graduais por ponto longo, game, set e fim de partida. Ambiente filtrado em treino e partida, com volume próprio. Falta avaliação auditiva. Passos locais, impactos, quiques e aplausos por set usam amostras licenciadas. Ver [fontes](e2e-validation.md).
 
 - [ ] US-AUD-001 - Ouvir passos sincronizados com deslocamento, corrida e mergulho do personagem.
 - [ ] US-AUD-002 - Ouvir impactos distintos para saque, forehand, backhand, smash, rede e erros de timing.
 - [ ] US-AUD-003 - Ouvir quiques com variacao leve conforme quadra, altura e velocidade.
 - [ ] US-AUD-004 - Ouvir atmosfera de arena discreta durante o jogo e reacoes graduais do publico em rally longo e ponto decisivo.
 - [ ] US-AUD-005 - Ouvir aplausos ao encerrar um set e reacao apropriada ao fim da partida.
-- [ ] US-AUD-006 - Disponibilizar controles independentes para efeitos, ambiente e publico, com opcao de silenciar.
+- [x] US-AUD-006 - Disponibilizar controles independentes para efeitos, ambiente e publico, com opcao de silenciar.
 - [ ] US-AUD-007 - Respeitar desbloqueio de audio do navegador, movimento reduzido, desempenho e continuidade do jogo.
 - [ ] US-AUD-008 - Pesquisar bibliotecas de audio web e acervos com licenca clara, testar candidatos e registrar atribuicao, restricoes e arquivos selecionados antes da integracao.
 - [ ] US-AUD-009 - Validar mixagem, repeticao de passos, latencia, variacao de quique, transicoes Time Slow e comportamento em navegadores suportados.

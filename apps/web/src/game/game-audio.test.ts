@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  crowdReaction,
   getGameSoundSpec,
   getHitQualitySoundCue,
   getOnlineBallSoundCue,
@@ -7,6 +8,17 @@ import {
 } from "./game-audio.js";
 
 describe("online game sound feedback", () => {
+  it("keeps short rallies quiet and builds applause through match point", () => {
+    expect(crowdReaction("playing", 10)).toBeNull();
+    expect(crowdReaction("between-points", 4)).toBeNull();
+    const reactions = ["between-points", "between-games", "between-sets", "match-over"]
+      .map(phase => crowdReaction(phase, 5)!);
+    for (const [i, reaction] of reactions.entries()) {
+      expect(reaction.gain).toBeGreaterThan(reactions[i - 1]?.gain ?? 0);
+      expect(reaction.duration).toBeGreaterThan(reactions[i - 1]?.duration ?? 0);
+    }
+  });
+
   it("maps replicated ball events to effects without treating flight as an event", () => {
     expect(getOnlineBallSoundCue("bounce")).toBe("bounce");
     expect(getOnlineBallSoundCue("net")).toBe("net");

@@ -15,7 +15,7 @@ Esta entrega implementa e testa o núcleo compartilhado. A interface da partida 
 
 ## Estado atual da integração online - 2026-12-10
 
-O núcleo compartilhado é implementado e testado. Na sala Colyseus, a bola já tem uma primeira integração autoritativa: o servidor identifica falha de saque por rede/fora do lado adversário e permite uma segunda tentativa; a segunda falha concede o ponto ao recebedor. O servidor seleciona e valida a caixa diagonal de saque, alternando deuce/ad após cada ponto; as medidas seguem os limites provisórios da quadra do jogo. A integração online ainda não foi validada ao vivo com dois clientes.
+O núcleo compartilhado é implementado e testado. Na sala Colyseus, a bola já tem uma primeira integração autoritativa: o servidor identifica falha de saque por rede/fora do lado adversário e permite uma segunda tentativa; a segunda falha concede o ponto ao recebedor. O servidor seleciona e valida a caixa diagonal de saque, alternando deuce/ad após cada ponto; as medidas seguem os limites provisórios da quadra do jogo. Dois clientes Colyseus em Chrome local concluíram sets de 3 e 6 games e uma melhor de três sets de um game. A troca de lados usa a paridade de games do set e conserva os comandos relativos à câmera de cada jogador. Ver o [registro de testes](../08-planning/e2e-validation.md).
 
 ## RUL-001
 Pontuação 0, 15, 30, 40, game e set

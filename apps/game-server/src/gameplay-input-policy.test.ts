@@ -23,9 +23,12 @@ describe("checkGameplayInputPolicy", () => {
     });
   });
 
-  it("allows ability activation only while the point is live", () => {
+  it("routes break inputs for Recovery validation and rejects post-match activation", () => {
     expect(checkGameplayInputPolicy("ability", "in_progress", "playing")).toEqual({ allowed: true });
-    expect(checkGameplayInputPolicy("ability", "in_progress", "between-points")).toEqual({
+    for (const phase of ["between-points", "between-games", "between-sets"] as const) {
+      expect(checkGameplayInputPolicy("ability", "in_progress", phase)).toEqual({ allowed: true });
+    }
+    expect(checkGameplayInputPolicy("ability", "in_progress", "match-over")).toEqual({
       allowed: false,
       error: "invalid_phase",
     });

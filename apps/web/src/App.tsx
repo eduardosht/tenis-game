@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTrainingStore } from "./game/training-store";
-import { GameOptionsDialog } from "./game/GameOptionsDialog";
-import { setGameSoundVolume } from "./game/game-audio";
+import { GameOptionsDialog, restoreAudioPreferences } from "./game/GameOptionsDialog";
 import "./App.css";
 
 const TrainingScene = lazy(() => import("./game/TrainingScene").then((module) => ({ default: module.TrainingScene })));
@@ -17,10 +16,7 @@ export function App() {
   const [optionsOpen, setOptionsOpen] = useState(false);
 
   useEffect(() => {
-    const storedVolume = Number(window.localStorage.getItem("tennis-duel-sfx-volume"));
-    if (window.localStorage.getItem("tennis-duel-sfx-volume") !== null && Number.isFinite(storedVolume)) {
-      setGameSoundVolume(storedVolume / 100);
-    }
+    restoreAudioPreferences();
     document.documentElement.dataset.reduceMotion = String(window.localStorage.getItem("tennis-duel-reduce-motion") === "true");
     window.requestAnimationFrame(() => {
       document.querySelector<HTMLElement>(".home-page, .training-screen, .lobby-page")?.focus({ preventScroll: true });

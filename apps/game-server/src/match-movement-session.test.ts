@@ -8,6 +8,23 @@ const participants = [
 ];
 
 describe("MatchMovementSession", () => {
+  it("preserves stamina, controls and canonical dash positions across an end change", () => {
+    const session = new MatchMovementSession(participants);
+    session.consumeShotStamina("host", 30);
+    const before = session.getPlayerSnapshot("host")!;
+    session.endsSwapped = true;
+    const after = session.getPlayerSnapshot("host")!;
+    expect(after.position.z).toBe(-before.position.z);
+    expect(after.stamina).toBe(before.stamina);
+    expect(session.teleportTo("host", { x: -1, z: -5 })).toBe(true);
+    expect(session.getPlayerSnapshot("host")!.position).toEqual({ x: -1, z: -5 });
+    session.acceptInput("host", { seq: 1, tick: 0, action: "move", direction: { x: 0, z: -1 }, sprint: false }, 0);
+    session.step(0);
+    expect(session.getPlayerSnapshot("host")!.position.z).toBeGreaterThan(-5);
+    session.endsSwapped = false;
+    expect(session.getPlayerSnapshot("host")!.position.z).toBeGreaterThan(0);
+  });
+
   it("applies accepted movement on server ticks and mirrors the second player", () => {
     const session = new MatchMovementSession(participants);
     const initial = session.getSnapshot();

@@ -66,6 +66,7 @@ const shotSettings = {
 
 /** Server-owned Rapier world and ball. Each server tick advances two 120 Hz physics steps. */
 export class MatchBallSimulation {
+  endsSwapped = false;
   private active = false;
   private lastHitter: MatchPlayerId | null = null;
   private event: BallEvent = "waiting";
@@ -82,6 +83,21 @@ export class MatchBallSimulation {
 
   static async create(): Promise<MatchBallSimulation> {
     return new MatchBallSimulation(await createMatchPhysicsWorld(physicsSettings));
+  }
+
+  resetPoint(): void {
+    this.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    this.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.active = false;
+    this.lastHitter = null;
+    this.event = "waiting";
+    this.successfulRallies = 0;
+    this.serveInFlight = false;
+    this.groundWasContact = false;
+    this.groundBounces = 0;
+    this.recentBallPath = [];
+    this.curve = null;
+    this.poisoned = false;
   }
 
   launch(
@@ -156,7 +172,7 @@ export class MatchBallSimulation {
     this.groundBounces = 0;
     this.lastHitter = playerId;
     this.curve = createCurveFlight(this.physics.ballBody.translation(), velocity,
-      trainingDefaults.physics.gravity.y, ball.radius, (modifiers.curveDirection ?? 0) * (playerId === "player1" ? 1 : -1));
+      trainingDefaults.physics.gravity.y, ball.radius, (modifiers.curveDirection ?? 0) * ((playerId === "player1") !== this.endsSwapped ? 1 : -1));
     this.poisoned = modifiers.poisoned ?? false;
     this.event = "flying";
     return { launched: true, velocity };
@@ -322,7 +338,7 @@ export class MatchBallSimulation {
     this.groundWasContact = true;
 
     const { x, z } = this.physics.ballBody.translation();
-    const opponentHalf = this.lastHitter === "player1" ? z < 0 : z > 0;
+    const opponentHalf = (this.lastHitter === "player1") !== this.endsSwapped ? z < 0 : z > 0;
     const inSinglesCourt =
       Math.abs(x) <= court.singlesWidth / 2 && Math.abs(z) <= court.length / 2;
     if (!opponentHalf || !inSinglesCourt) {
@@ -346,11 +362,11 @@ export class MatchBallSimulation {
   }
 
   private toPlayerLocal<T extends Vector2 | Vector3>(playerId: MatchPlayerId, vector: T): T {
-    return playerId === "player1" ? vector : { ...vector, x: -vector.x, z: -vector.z };
+    return (playerId === "player1") !== this.endsSwapped ? vector : { ...vector, x: -vector.x, z: -vector.z };
   }
 
   private toCanonicalVector<T extends Vector3>(playerId: MatchPlayerId, vector: T): T {
-    return playerId === "player1" ? vector : { ...vector, x: -vector.x, z: -vector.z };
+    return (playerId === "player1") !== this.endsSwapped ? vector : { ...vector, x: -vector.x, z: -vector.z };
   }
 }
 
