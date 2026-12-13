@@ -3,6 +3,7 @@ import { trainingDefaults, withLauncherSpeed } from "@tennis-duel/game-config";
 import type { HitQuality } from "@tennis-duel/game-core";
 
 export type TrainingStore = {
+  mode: "rally" | "serve" | "robot";
   launcherSpeed: number;
   infiniteStamina: boolean;
   panelOpen: boolean;
@@ -17,6 +18,7 @@ export type TrainingStore = {
   goodHits: number;
   lastFeedback: HitQuality | null;
   setLauncherSpeed: (speed: number) => void;
+  setMode: (mode: TrainingStore["mode"]) => void;
   setInfiniteStamina: (enabled: boolean) => void;
   setPanelOpen: (open: boolean) => void;
   setReady: (ready: boolean) => void;
@@ -30,6 +32,7 @@ export type TrainingStore = {
 };
 
 const initialState = {
+  mode: "rally" as const,
   launcherSpeed: trainingDefaults.ball.launcher.speed,
   infiniteStamina: true,
   panelOpen: true,
@@ -47,6 +50,7 @@ const initialState = {
 
 export const useTrainingStore = create<TrainingStore>((set, get) => ({
   ...initialState,
+  setMode: (mode) => set({ mode }),
   setLauncherSpeed: (speed) => {
     try {
       const config = withLauncherSpeed(speed);

@@ -1,34 +1,14 @@
-# Índice
+# Índice da documentação
 
-- [00-governance/decision-log.md](00-governance/decision-log.md)
-- [00-governance/glossary.md](00-governance/glossary.md)
-- [00-governance/open-questions.md](00-governance/open-questions.md)
-- [00-governance/requirements-matrix.md](00-governance/requirements-matrix.md)
-- [01-product/product-vision.md](01-product/product-vision.md)
-- [02-game-design/abilities.md](02-game-design/abilities.md)
-- [02-game-design/ball-physics.md](02-game-design/ball-physics.md)
-- [02-game-design/characters.md](02-game-design/characters.md)
-- [02-game-design/match-rules.md](02-game-design/match-rules.md)
-- [02-game-design/movement-and-controls.md](02-game-design/movement-and-controls.md)
-- [02-game-design/resource-system.md](02-game-design/resource-system.md)
-- [02-game-design/shot-system.md](02-game-design/shot-system.md)
-- [02-game-design/time-slow.md](02-game-design/time-slow.md)
-- [02-game-design/training-mode.md](02-game-design/training-mode.md)
-- [03-art-direction/visual-identity.md](03-art-direction/visual-identity.md)
-- [04-user-experience/screens.md](04-user-experience/screens.md)
-- [05-architecture/ability-system.md](05-architecture/ability-system.md)
-- [05-architecture/physics-poc.md](05-architecture/physics-poc.md)
-- [05-architecture/system-architecture.md](05-architecture/system-architecture.md)
-- [05-architecture/technology-stack.md](05-architecture/technology-stack.md)
-- [05-architecture/time-system.md](05-architecture/time-system.md)
-- [06-multiplayer/game-protocol.md](06-multiplayer/game-protocol.md)
-- [06-multiplayer/reconnection.md](06-multiplayer/reconnection.md)
-- [06-multiplayer/room-lifecycle.md](06-multiplayer/room-lifecycle.md)
-- [06-multiplayer/session-management.md](06-multiplayer/session-management.md)
-- [07-infrastructure/deployment.md](07-infrastructure/deployment.md)
-- [07-infrastructure/operations.md](07-infrastructure/operations.md)
-- [07-infrastructure/testing-strategy.md](07-infrastructure/testing-strategy.md)
-- [08-planning/backlog.md](08-planning/backlog.md)
-- [08-planning/project-governance.md](08-planning/project-governance.md)
-- [08-planning/risks.md](08-planning/risks.md)
-- [08-planning/roadmap.md](08-planning/roadmap.md)
+Para iniciar em outra máquina, consulte [START-HERE](START-HERE.md).
+
+- Governança e requisitos: `00-governance/`
+- Visão e especificações do jogo: `01-product/`, `02-game-design/`
+- Arte e referências atuais: `03-art-direction/`
+- Arquitetura e multiplayer: `05-architecture/`, `06-multiplayer/`
+- Deploy e operação: `07-infrastructure/`
+- Backlog e validação: `08-planning/`
+
+Documentos principais: [backlog](08-planning/backlog.md), [roadmap](08-planning/roadmap.md), [requisitos](00-governance/requirements-matrix.md), [decisões](00-governance/decision-log.md), [arquitetura](05-architecture/system-architecture.md), [Art Bible](03-art-direction/art-bible.md), [guia de produção](07-infrastructure/production-and-migration-guide.md).
+
+O diário do rebrand foi substituído por um [resumo consolidado](08-planning/visual-rebranding-progress.md). Consulte-o junto com a Art Bible, não como uma lista paralela de tarefas.

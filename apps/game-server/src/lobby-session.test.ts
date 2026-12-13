@@ -62,6 +62,19 @@ describe("authoritative lobby session", () => {
     expect(lobby.getSnapshot().phase).toBe("in_progress");
   });
 
+  it("stores each player's Time Slow slot and resets readiness after a change", () => {
+    const lobby = new LobbySession();
+    lobby.addPlayer("host", "Ana");
+    lobby.addPlayer("guest", "Bia");
+    lobby.setSettings("host", settings);
+    lobby.setReady("host", true);
+    lobby.setReady("guest", true);
+
+    expect(lobby.setTimeSlowSlot("guest", 2)).toEqual({ ok: true });
+    expect(lobby.getSnapshot().players.find((player) => player.sessionId === "guest")?.timeSlowSlot).toBe(2);
+    expect(lobby.getSnapshot().players.every((player) => !player.ready)).toBe(true);
+  });
+
   it("closes when the host leaves before start and removes a guest without carrying readiness forward", () => {
     const hostLeaves = new LobbySession();
     hostLeaves.addPlayer("host", "Ana");

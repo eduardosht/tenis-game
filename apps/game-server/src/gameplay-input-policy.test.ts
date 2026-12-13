@@ -23,6 +23,14 @@ describe("checkGameplayInputPolicy", () => {
     });
   });
 
+  it("allows ability activation only while the point is live", () => {
+    expect(checkGameplayInputPolicy("ability", "in_progress", "playing")).toEqual({ allowed: true });
+    expect(checkGameplayInputPolicy("ability", "in_progress", "between-points")).toEqual({
+      allowed: false,
+      error: "invalid_phase",
+    });
+  });
+
   it("rejects gameplay inputs outside the match and actions not yet implemented online", () => {
     expect(checkGameplayInputPolicy("move", "waiting", "playing")).toEqual({
       allowed: false,

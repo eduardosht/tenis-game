@@ -5,6 +5,45 @@ import { calculateRacketPose } from "./racket-animation.js";
 const animation = trainingDefaults.racket.animation;
 
 describe("provisional racket animation", () => {
+  it("keeps a common ready pose and sweeps through either contact without stopping", () => {
+    for (const strokeSide of ["backhand", "forehand"] as const) {
+      const sign = strokeSide === "backhand" ? -1 : 1;
+      const contactTarget = { x: sign * 0.73, y: 0.86, z: -1.2 };
+      const stroke = { kind: "regular" as const, strokeSide, contactTarget, chargeRatio: 1 };
+      const sample = (swingProgress: number) => calculateRacketPose(animation, { ...stroke, swingProgress });
+      expect(sample(0)).toEqual(calculateRacketPose(animation, stroke));
+      expect(sample(0).position.x * sign).toBeGreaterThan(0.5);
+      expect(sample(0.5).position).toEqual(contactTarget);
+      expect(sample(0.51).position.y).toBeGreaterThan(sample(0.49).position.y);
+      expect(sample(1)).toEqual(animation.rest);
+    }
+  });
+  it("raises into the trophy position and accelerates forward without a body loop", () => {
+    const ready = calculateRacketPose(animation, { serveProgress: 0.42 });
+    const contact = calculateRacketPose(animation, { serveProgress: 0.65 });
+    const followThrough = calculateRacketPose(animation, { serveProgress: 0.83 });
+    const recovery = calculateRacketPose(animation, { serveProgress: 1 });
+    const justBeforeContact = calculateRacketPose(animation, { serveProgress: 0.649 });
+    const justAfterContact = calculateRacketPose(animation, { serveProgress: 0.651 });
+    const servePath = Array.from({ length: 101 }, (_, index) =>
+      calculateRacketPose(animation, { serveProgress: index / 100 }),
+    );
+
+    expect(ready.position.y).toBeGreaterThan(animation.rest.position.y + 0.5);
+    expect(ready.position.z).toBeGreaterThan(animation.rest.position.z);
+    expect(contact.position.y).toBeGreaterThan(animation.rest.position.y + 0.4);
+    expect(contact.rotation.z).toBeGreaterThan(ready.rotation.z);
+    expect(followThrough.position.y).toBeLessThan(contact.position.y);
+    expect(followThrough.rotation.z).toBeGreaterThan(contact.rotation.z);
+    expect(recovery.position).toEqual(animation.rest.position);
+    expect(Math.max(...servePath.map((pose) => pose.position.z))).toBeLessThan(0);
+    expect(Math.hypot(
+      justAfterContact.position.x - justBeforeContact.position.x,
+      justAfterContact.position.y - justBeforeContact.position.y,
+      justAfterContact.position.z - justBeforeContact.position.z,
+    )).toBeLessThan(0.04);
+  });
+
   it("starts at rest and moves into a backswing while charging", () => {
     const idle = calculateRacketPose(animation);
     const charged = calculateRacketPose(animation, { chargeRatio: 1 });

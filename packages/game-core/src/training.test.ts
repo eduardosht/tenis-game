@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   applyAimRetention,
-  applyChargeToAim,
   calculateBallisticVelocity,
   calculateShotStaminaCost,
   calculateShotSpeed,
@@ -10,6 +9,7 @@ import {
   clampToOwnSide,
   classifyHitTiming,
   findAssistedOpponentShot,
+  findAssistedFarSideShot,
   findAssistedServiceShot,
   findNetImpactVelocity,
   movePlayer,
@@ -64,6 +64,71 @@ describe("local training game core", () => {
     expect(shot?.target.z).toBeGreaterThanOrEqual(box.minZ);
     expect(shot?.target.z).toBeLessThanOrEqual(box.maxZ);
     expect(shot?.velocity.z).toBeLessThan(0);
+  });
+
+  it("returns a far-side robot shot from deep court into the player's court", () => {
+    const settings = {
+      halfWidth: bounds.halfWidth,
+      halfLength: bounds.halfLength,
+      netClearance: bounds.netClearance,
+      netHeight: 0.914,
+      ballRadius: 0.12,
+      landingMarginMeters: 0.25,
+      elevationLimitDegrees: 70,
+      netSafetyMarginMeters: 0.03,
+      searchSteps: 40,
+    };
+    const start = { x: 1, y: 0.13, z: -7.5 };
+    const shot = findAssistedFarSideShot(
+      start,
+      { x: 0.5, z: 10.5 },
+      17,
+      -9.81,
+      0.75,
+      settings,
+    );
+
+    expect(shot).not.toBeNull();
+    expect(shot?.velocity.z).toBeGreaterThan(0);
+    const landing = predictBallLanding(start, shot!.velocity, -9.81);
+    expect(landing).not.toBeNull();
+    expect(Math.abs(landing!.x)).toBeLessThanOrEqual(settings.halfWidth - settings.landingMarginMeters);
+    expect(landing!.z).toBeGreaterThan(0);
+    expect(landing!.z).toBeLessThanOrEqual(settings.halfLength - settings.landingMarginMeters);
+  });
+
+  it("finds a safe high-speed return from a shallow bounce near the service box", () => {
+    const settings = {
+        halfWidth: bounds.halfWidth,
+        halfLength: bounds.halfLength,
+        netClearance: bounds.netClearance,
+        netHeight: 0.914,
+        ballRadius: 0.12,
+        landingMarginMeters: 0.25,
+        elevationLimitDegrees: 70,
+        netSafetyMarginMeters: 0.03,
+        searchSteps: 40,
+      };
+    const shot = findAssistedFarSideShot(
+      { x: 0, y: 1.8, z: -2.5 },
+      { x: 0.5, z: 10.5 },
+      32,
+      -9.81,
+      0.75,
+      settings,
+    );
+
+    expect(shot).not.toBeNull();
+    expect(shot?.velocity.z).toBeGreaterThan(0);
+    const landing = predictBallLanding(
+      { x: 0, y: 1.8, z: -2.5 },
+      shot!.velocity,
+      -9.81,
+    );
+    expect(landing).not.toBeNull();
+    expect(Math.abs(landing!.x)).toBeLessThanOrEqual(settings.halfWidth - settings.landingMarginMeters);
+    expect(landing!.z).toBeGreaterThan(0);
+    expect(landing!.z).toBeLessThanOrEqual(settings.halfLength - settings.landingMarginMeters);
   });
 
   it("normalizes diagonal input so it does not move faster", () => {
@@ -246,23 +311,17 @@ describe("local training game core", () => {
       minimumStaminaPowerMultiplier: 0.7,
     };
 
-    expect(calculateShotSpeed(2, 1, "Perfect", 1, settings)).toBeCloseTo(16.8);
+    const light = calculateShotSpeed(2, 0, "Perfect", 1, settings);
+    const partial = calculateShotSpeed(2, 0.5, "Perfect", 1, settings);
+    const full = calculateShotSpeed(2, 1, "Perfect", 1, settings);
+    expect(light).toBeCloseTo(11.2);
+    expect(partial).toBeCloseTo(14);
+    expect(full).toBeCloseTo(16.8);
+    expect(light).toBeLessThan(partial);
+    expect(partial).toBeLessThan(full);
     expect(calculateShotSpeed(20, 1, "Perfect", 1, settings)).toBe(20);
     expect(calculateShotSpeed(20, 1, "Good", 1, settings)).toBe(20);
     expect(calculateShotSpeed(0, 1, "Perfect", 0, settings)).toBeCloseTo(8.4);
-  });
-
-  it("sends a more charged shot farther while preserving its horizontal aim", () => {
-    const aim = { x: 2.5, z: -7 };
-    const light = applyChargeToAim(aim, 0, 0.7, 0.85, 1.2);
-    const partial = applyChargeToAim(aim, 0.5, 0.7, 0.85, 1.2);
-    const full = applyChargeToAim(aim, 1, 0.7, 0.85, 1.2);
-
-    expect(light.x).toBe(aim.x);
-    expect(full.x).toBe(aim.x);
-    expect(partial.z).toBeLessThan(light.z);
-    expect(full.z).toBeLessThan(partial.z);
-    expect(full.z).toBeCloseTo(-8.26);
   });
 
   it("finds a trajectory that physically reaches the net below its top", () => {
@@ -366,9 +425,9 @@ describe("local training game core", () => {
     expect(Math.hypot(shot.velocity.x, shot.velocity.y, shot.velocity.z)).toBeCloseTo(16, 5);
   });
 
-  it("finds a safe deeper landing for a fast smash when the short aim cannot clear the net", () => {
+  it("finds a safe deeper landing for a full-speed smash when the short aim cannot clear the net", () => {
     const start = { x: 0, y: 0.988, z: 7.67 };
-    const speed = 24;
+    const speed = 32;
     const settings = {
       halfWidth: 4.115,
       halfLength: 11.885,
@@ -377,7 +436,7 @@ describe("local training game core", () => {
       ballRadius: 0.034,
       landingMarginMeters: 0.65,
       elevationLimitDegrees: 70,
-      netSafetyMarginMeters: 0.08,
+      netSafetyMarginMeters: 0.03,
       searchSteps: 64,
     };
     const shot = findAssistedOpponentShot(

@@ -147,7 +147,7 @@ export class MatchMovementSession {
     return true;
   }
 
-  step(nowMs: number): readonly MovementPlayerSnapshot[] {
+  step(nowMs: number, timeSlowOwner?: MatchPlayerId, timeScale = 1): readonly MovementPlayerSnapshot[] {
     for (const player of this.players.values()) {
       if (player.hasPendingMovement && player.guard.shouldApplyContinuousState(nowMs)) {
         player.direction = player.pendingDirection;
@@ -157,14 +157,17 @@ export class MatchMovementSession {
       const result = movePlayer(
         player.position,
         { x: player.direction.x, z: player.direction.z, sprint: player.sprint },
-        SERVER_SIMULATION_STEP_SECONDS,
+        SERVER_SIMULATION_STEP_SECONDS * (timeSlowOwner && player.participant.id !== timeSlowOwner ? timeScale : 1),
         player.stamina,
         false,
         movementSettings,
         movementBounds,
       );
       player.position = result.position;
-      player.stamina = result.stamina;
+      const slowedResources = timeSlowOwner !== undefined && timeScale < 1;
+      player.stamina = slowedResources
+        ? Math.max(0, Math.min(movementSettings.staminaMax, player.stamina + (result.stamina - player.stamina) * timeScale))
+        : result.stamina;
       player.sprinting = result.sprinting;
     }
     return this.getSnapshot();

@@ -44,10 +44,20 @@ O Vite usa o carregador nativo de configuração do Node.js 24 e mantém o cache
 - Observe tronco, braco livre, cotovelos, pernas e joelhos durante caminhada e corrida com Shift. A passada lateral deve ter movimento proprio e retornar suavemente a postura de espera.
 - Confirme que a mao azul tem palma, dedos e polegar ao redor do cabo e que permanece presa a empunhadura ao parar, carregar, golpear e mergulhar.
 - Confira a silhueta arredondada e mais alongada, o aro suave do painel facial e os dois olhos; compare de frente e de costas com a referencia. O personagem nao deve desaparecer nem sair da tela nas poses testadas.
-- No smash com botao direito, compare preparacao do corpo e elevacao da raquete com o golpe normal. Observe o ponto de contato, a potencia da bola, o cruzamento da rede e se a bola cai dentro da quadra adversaria.
+- No smash com botao do meio, compare preparacao do corpo e elevacao da raquete com o golpe normal. Observe o ponto de contato, a potencia da bola, o cruzamento da rede e se a bola cai dentro da quadra adversaria.
 - Repita com Shift e em diagonal. Registre passos cruzados, deslizamento aparente, mao separada do grip ou oscilacao excessiva; os valores atuais continuam provisionais.
 - Na raquete (ART-018), confira aro oval, cordas, ponte, grip e continuidade visual durante carga, contato e mergulho. A escala visual `0.90` e o sensor `0.34 x 0.32 x 0.19 m` devem manter contato previsivel sem ampliar o alcance configurado.
 ## Testes automatizados relacionados
+
+### Menu e partida online (2026-12-11)
+
+- Home: conferir wallpaper da arena e ações no centro inferior; abrir em desktop e viewport estreito.
+- Criação: o anfitrião informa nick e formato, cria uma sala e copia o convite.
+- Convite: abrir o link diretamente em nova sessão; conferir que a tela pede apenas nick e mostra **Entrar e ficar pronto**, sem configurações/criação.
+- Sala: confirmar prontidão automática do convidado, prontidão manual do anfitrião, e lados opostos já no lobby e após iniciar.
+- Movimento: mover cada lado individualmente, conferir atualização nos dois clientes, diagonais, soltura das teclas, atraso e ausência de saltos.
+- Saída: convidado sai normalmente; confirmar que não aparece alerta técnico de código `4000` e que o anfitrião recebe o estado de partida interrompida.
+- O E2E local passou para menu e rota de convite. O fluxo de sala conectada em duas sessões continua aguardando um ambiente local com os pacotes de workspace instalados; acompanhar em [validação E2E online](e2e-validation.md).
 
 ### Profundidade por carga do golpe
 
@@ -272,7 +282,7 @@ Os itens bloqueados não são considerados aprovados. Repetir as verificações 
 ### Camera elevada, carga do smash, pegada e rastro - 2026-12-07
 
 1. Entre no treino e confirme que a camera elevada acompanha suavemente o jogador; veja as duas metades da quadra, a rede e os quatro cantos das linhas principais.
-2. Segure o clique esquerdo e depois o direito: o medidor circular deve aparecer sobre o personagem e encher ate 100%; solte e confirme golpe normal/smash, respectivamente. Compare cargas curtas e longas. A raquete e o corpo devem preparar o smash enquanto o botao estiver pressionado. Ao soltar, o golpe deve varrer de lado e para cima, atingir a bola no contato fisico e continuar o movimento sem salto de pose.
+2. Segure o clique esquerdo e depois o direito: o medidor circular deve aparecer sobre o personagem e encher ate 100%; solte e confirme backhand e forehand, respectivamente. Use o botão do meio para o smash. Compare cargas curtas e longas. A raquete e o corpo devem preparar o smash enquanto o botao estiver pressionado. Ao soltar, o golpe deve varrer de lado e para cima, atingir a bola no contato fisico e continuar o movimento sem salto de pose.
 3. Observe a palma na parte baixa do cabo durante repouso, preparacao, contato e continuacao. A mao nao deve atravessar ou se soltar da empunhadura.
 4. Acompanhe a bola durante o voo: deve haver um rastro azul-ciano curto, afunilado e com desaparecimento gradual. Confirme que ele nao permanece parado nem encobre a bola ou a quadra.
 5. Compare a forca de smash curto e carregado. Registre se a diferenca e perceptivel e se a bola continua dentro do limite de velocidade e da quadra adversaria.
@@ -312,7 +322,7 @@ Os valores atuais de camera, carga, potencia e rastro sao defaults provisorios e
 
 - A câmera recebeu aproximação leve, mantendo ângulo e campo de visão; conferir no playtest que os quatro cantos seguem visíveis.
 - O medidor circular permanece pequeno e sem texto, com centro transparente; a faixa de carga é azul-clara no início e progride até vermelho.
-- O smash do botão direito consome 40% da stamina máxima em cada rebatida bem-sucedida (40 pontos em 100), sem depender do tempo de carga. O custo do golpe normal segue proporcional à carga. O modo de stamina infinita continua sem consumo.
+- O smash do botão do meio consome 40% da stamina máxima em cada rebatida bem-sucedida (40 pontos em 100), sem depender do tempo de carga. O custo do golpe normal segue proporcional à carga. O modo de stamina infinita continua sem consumo.
 - `pnpm test`: 74 testes passaram em 15 arquivos. `pnpm typecheck`: 9 tarefas passaram. `pnpm build`: 6 tarefas passaram; o bundle principal segue acima do aviso de 500 kB.
 - E2E não foi executado nesta rodada; validar visualmente o anel durante a carga e a redução da barra após um smash bem-sucedido.
 
@@ -534,3 +544,9 @@ Os valores atuais de camera, carga, potencia e rastro sao defaults provisorios e
 - [ ] Confirmar que o audio e liberado em navegadores suportados apos gesto do jogador, sem disparo automatico ao abrir a tela.
 - [ ] Conferir que sons simultaneos nao ficam altos ou repetitivos durante rallies.
 - [ ] Registrar separadamente que sons ambientais de cenario ainda nao foram validados/implementados.
+
+### Tentativa de validação visual do rastro - 2026-12-12
+
+- Com o lançador ajustado ao mínimo provisório (12,5 m/s), o HUD registrou lançamentos/erros e a câmera/rede permaneceram legíveis.
+- A carga do golpe apareceu e chegou a 100%, confirmando a resposta do medidor ao botão esquerdo. Nesta tentativa não houve rebatida; a janela de contato, o feedback de acerto/erro e o rastro durante o voo continuam sem aceite visual.
+- Resultado inconclusivo sobre a lógica de contato: revisar a sincronização do instante de soltura em uma sessão manual orientada, sem alterar alcance ou física com base apenas nessa observação.

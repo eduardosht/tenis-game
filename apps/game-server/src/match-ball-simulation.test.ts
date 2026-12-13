@@ -19,6 +19,15 @@ describe("MatchBallSimulation", () => {
     if (result.launched) expect(result.velocity.z).toBeLessThan(0);
   });
 
+  it("advances ball physics at one fifth real-time during Time Slow", async () => {
+    simulation = await MatchBallSimulation.create();
+    simulation.launch("player1", { x: 0, z: 9.4 });
+    const before = simulation.getSnapshot();
+    const after = simulation.step(1, 0.2);
+    expect(Math.abs(after.position.z - before.position.z)).toBeLessThan(0.06);
+    expect(Math.abs(after.position.z - before.position.z)).toBeGreaterThan(0);
+  });
+
   it("mirrors the second player's shot back through canonical coordinates", async () => {
     simulation = await MatchBallSimulation.create();
 
@@ -32,7 +41,7 @@ describe("MatchBallSimulation", () => {
   it("keeps a low-power serve inside the selected diagonal service box", async () => {
     simulation = await MatchBallSimulation.create();
 
-    const result = simulation.launch("player1", { x: 0, z: 9.4 }, { x: 0, z: -8 }, 11, 0.1);
+    const result = simulation.launch("player1", { x: 0, z: 9.4 }, { x: 0, z: -8 }, 11);
 
     expect(result.launched).toBe(true);
     if (result.launched) expect(result.velocity.z).toBeLessThan(0);
@@ -50,7 +59,7 @@ describe("MatchBallSimulation", () => {
   it("mirrors the target service box when the server changes court side", async () => {
     simulation = await MatchBallSimulation.create();
 
-    const result = simulation.launch("player1", { x: 0, z: 9.4 }, { x: 0, z: -4 }, 20, 0.5, "ad");
+    const result = simulation.launch("player1", { x: 0, z: 9.4 }, { x: 0, z: -4 }, 20, "ad");
     expect(result.launched).toBe(true);
 
     let snapshot = simulation.getSnapshot();

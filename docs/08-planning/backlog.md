@@ -1,5 +1,49 @@
 # Backlog rastreável
 
+## Repriorização do produto - 2026-12-11
+
+Roadmap prioritário aprovado pelo usuário. As notas de execução anteriores neste arquivo são históricas; esta seção e `roadmap.md` representam a ordem atual. Infraestrutura publicada em HostGator, DNS, TLS e primeira versão estão concluídos conforme [guia de produção](../07-infrastructure/production-and-migration-guide.md); checklists anteriores que ainda os mostram como pendentes devem ser lidos como fotografia da época.
+
+### P0 - Rebranding visual 2.0
+
+Brief detalhado em [Art Bible](../03-art-direction/art-bible.md) e estado em [progresso do rebranding](visual-rebranding-progress.md). Esta frente muda apresentação, composição, arte e feedback visual; regras, balanceamento, física e contratos permanecem vinculantes.
+
+- [x] **ART-REBRAND-001:** consolidar tokens, direção de tela e referências oficiais consultáveis.
+- [x] **ART-REBRAND-002:** primeira fatia de arena: saibro/textura procedural, público instanciado nos três lados, árvores de moldura e HUD flutuante; silhueta da rede e uniforme base conferidos visualmente.
+- [x] **ART-REBRAND-003:** corrigir a contagem do treino para relógio monotônico e adicionar regressão unitária; E2E existente cobre o fim da contagem e o loop do treino.
+- [ ] **ART-REBRAND-004:** rever trama/silhueta da rede, fidelidade visual de mascote/cenário, validar por captura a câmera fixa atrás do jogador no treino/online e arena 3D da home, revisar responsividade e medir custo WebGL/draw calls. Captura manual em 1920×900 confirma o novo ângulo, a arena 3D da home e a grade de rede compartilhada; regras de paisagem compacta foram adicionadas, mas faltam capturas 16:9/tela estreita e multiplayer dos dois lados, além de métricas de custo. A quadra online agora reutiliza as texturas procedurais de saibro/gramado do treino; falta captura conectada dos dois lados e em tela baixa.
+- [ ] **ART-REBRAND-005:** reformatar criação/entrada de sala e lobby com tela de configuração integrada ao estilo do jogo, preservando o fluxo aprovado. Primeira composição 3D lado a lado e regras CSS de paisagem compacta implementadas; faltam validar breakpoints e fluxo de dois clientes.
+- [ ] **ART-REBRAND-006:** adicionar animação de arena/público e transições finais; cobrir redução de movimento, foco e E2E dos fluxos. Beans agora têm idle de baixa amplitude e uma fração do público instanciado tem balanço sutil nas arenas de treino, lobby e partida online; ambos respeitam `prefers-reduced-motion`; entrada/saída e foco entre telas foram conferidos manualmente no fluxo home → treino → home. Falta validar foco/redução de movimento em diferentes telas e E2E integrado.
+- [ ] **ART-REBRAND-007:** consolidar tipografia do jogo: primeira passada dos papéis Display, Interface e Data aplicada à home, lobby, controles e HUD. Falta captura de todas as telas/estados em breakpoints menores e revisão dos fallbacks tipográficos em outros sistemas.
+- [ ] **ART-REBRAND-008:** rebrand do feedback de gameplay e setup pré-partida: stamina e energia especial em medidores distintos, carga/smash, saque potente, loadout dos três poderes, ativação/estado/cooldown/encerramento dos sete poderes, combinação de efeitos e leitura do poder adversário. Aviso de stamina baixa, diferenciação visual de carga do smash e rastro que varia moderadamente conforme a velocidade real da bola estão implementados no treino e no online; a captura de validação do rastro em movimento ainda falta. Energia/poderes e feedback específico de saque continuam pendentes, pois o estado/contrato autoritativo não os fornece. Seguir a direção do Art Bible, sem alterar regras, custos ou física.
+
+### P0 - Menu de jogo e jornadas distintas
+
+**Implementacao:** menu principal de jogo, fluxo de anfitriao separado, tela de convidado por link e prévia 3D do lobby implementados. E2E Chromium cobre home, criar sala, convidado por link, prontidão e início entre dois clientes; fluxos de erro/loading e breakpoints menores continuam pendentes.
+
+- [x] **UX-MENU-001:** transformar a tela inicial em menu de jogo, com wallpaper/arte temática no fundo e menu de ações no centro inferior. Garantir contraste, responsividade e foco de teclado.
+- [x] **UX-MENU-002:** separar criação de sala e entrada por convite em telas/rotas distintas.
+- [x] **UX-MENU-003:** ao abrir link compartilhado (`roomId`), mostrar somente entrada de nick e ação de confirmar prontidão; sem formulário de criação ou configuração de sala.
+- [ ] **UX-MENU-004:** criar E2E para home → criar sala → compartilhar link → convidado informa nick/prontidão → anfitrião inicia; validar erros e carregamento.
+
+### P1 — Estabilidade da partida online
+
+- [x] **NET-E2E-001:** E2E Chromium com duas páginas na mesma sala, nicknames distintos e lados/posições opostos antes e depois do início. IDs de sessão não são expostos ao cliente e não são assertados diretamente.
+- [ ] **NET-E2E-002:** enviar movimento contínuo de ambos os jogadores, confirmar que ambos se movem no lado correto, que soltar as teclas para o deslocamento e que não há saltos/teleportes visíveis.
+- [ ] **NET-E2E-003:** validar sincronização da transição de lobby para partida, placar e posição inicial a partir dos dois clientes.
+- [ ] **NET-BUG-001:** corrigir posicionamento/atribuição de lado caso a reprodução confirme jogadores no mesmo lado.
+- [ ] **NET-BUG-002:** investigar e corrigir a falta de fluidez observada no movimento, medindo estado autoritativo, predição local, reconciliação e interpolação.
+- [x] **NET-BUG-003:** saída voluntária não deve exibir encerramento inesperado (`4000`) como erro; distinguir encerramento normal de falha/reconexão.
+- [x] **NET-E2E-004:** salvar rastros/screenshot em falhas e repetir a suíte depois das correções; registrar resultados em [validação E2E online](e2e-validation.md). A execução Chromium de 2026-12-12 passou em 9/9.
+
+### P2 - Qualidade e expansao
+
+- [x] **GAME-BUG-001:** o E2E anterior carregava o smash depois da janela de aproximação e combinava carga máxima com alvo curto, para o qual a trajetória segura não estava disponível. O cenário agora sincroniza a bola na janela de contato, mira fundo e usa carga parcial; o smash retorna a bola e a suite cobre velocidade e stamina.
+- [ ] Completar o ciclo de regras (saque, rally, faltas, pontuação, games/sets e troca de lados) com duas sessões online.
+- [ ] Corrigir e priorizar bugs visuais/interacionais reportados em playtests.
+- [ ] Completar poderes, áudio, arte final e balanceamento após estabilidade do ciclo básico.
+- [ ] Exercitar carga, compatibilidade, reconexão e recuperação operacional da VPS; documentar evidência.
+
 Itens sem atualização de estado permanecem planejados. Os estados abaixo registram implementação e evidência automatizada; isso não substitui aceite manual nem altera requisitos aprovados.
 
 ## Diagnóstico pós-merge e implantação HostGator - 2026-12-11
@@ -1252,7 +1296,7 @@ Como participante ou responsável pelo sistema, quero que página em segundo pla
 
 #### US-ART-001 — Vibrant Arcade
 Como participante ou responsável pelo sistema, quero que vibrant Arcade, para cumprir a especificação ART-001.
-- TASK-ART-001-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-001-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-001-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-001-03: revisar integração e registrar evidência de aceite.
 - Aceite: Vibrant Arcade; nenhuma regressão nos requisitos relacionados.
@@ -1260,7 +1304,7 @@ Como participante ou responsável pelo sistema, quero que vibrant Arcade, para c
 
 #### US-ART-002 — Paleta Sport Classic
 Como participante ou responsável pelo sistema, quero que paleta Sport Classic, para cumprir a especificação ART-002.
-- TASK-ART-002-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-002-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-002-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-002-03: revisar integração e registrar evidência de aceite.
 - Aceite: Paleta Sport Classic; nenhuma regressão nos requisitos relacionados.
@@ -1268,7 +1312,7 @@ Como participante ou responsável pelo sistema, quero que paleta Sport Classic, 
 
 #### US-ART-003 — Atmosfera divertida e descontraída
 Como participante ou responsável pelo sistema, quero que atmosfera divertida e descontraída, para cumprir a especificação ART-003.
-- TASK-ART-003-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-003-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-003-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-003-03: revisar integração e registrar evidência de aceite.
 - Aceite: Atmosfera divertida e descontraída; nenhuma regressão nos requisitos relacionados.
@@ -1276,7 +1320,7 @@ Como participante ou responsável pelo sistema, quero que atmosfera divertida e 
 
 #### US-ART-004 — Bean arredondado compacto com membros curtos
 Como participante ou responsável pelo sistema, quero que bean arredondado compacto com membros curtos, para cumprir a especificação ART-004.
-- TASK-ART-004-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-004-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-004-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-004-03: revisar integração e registrar evidência de aceite.
 - TASK-ART-004-04 (fase 3, provisoria): aproximar a silhueta arredondada da referencia visual com extensao vertical moderada e membros curtos; ajustar a escala da raquete e do sensor ao avatar e cobrir proporcoes e contato com testes, preservando as cores aprovadas.
@@ -1285,7 +1329,7 @@ Como participante ou responsável pelo sistema, quero que bean arredondado compa
 
 #### US-ART-005 — Olhos e boca com expressões simples
 Como participante ou responsável pelo sistema, quero que olhos e boca com expressões simples, para cumprir a especificação ART-005.
-- TASK-ART-005-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-005-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-005-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-005-03: revisar integração e registrar evidência de aceite.
 - Aceite: Olhos e boca com expressões simples; nenhuma regressão nos requisitos relacionados.
@@ -1293,7 +1337,7 @@ Como participante ou responsável pelo sistema, quero que olhos e boca com expre
 
 #### US-ART-006 — Materiais foscos de brinquedo
 Como participante ou responsável pelo sistema, quero que materiais foscos de brinquedo, para cumprir a especificação ART-006.
-- TASK-ART-006-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-006-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-006-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-006-03: revisar integração e registrar evidência de aceite.
 - Aceite: Materiais foscos de brinquedo; nenhuma regressão nos requisitos relacionados.
@@ -1301,7 +1345,7 @@ Como participante ou responsável pelo sistema, quero que materiais foscos de br
 
 #### US-ART-007 — Animações fluidas próximas de movimentos esportivos reais
 Como participante ou responsável pelo sistema, quero que animações fluidas próximas de movimentos esportivos reais, para cumprir a especificação ART-007.
-- TASK-ART-007-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-007-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-007-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-007-03: revisar integração e registrar evidência de aceite.
 - TASK-ART-007-04 (fase 8): refinar as animações de deslocamento, corrida, salto, mergulho/recuperação e rebatida; articular pernas, corpo, braço e raquete para transmitir apoio, transferência de peso, preparação, contato, continuação e retorno.
@@ -1318,7 +1362,7 @@ Como participante ou responsável pelo sistema, quero que animações fluidas pr
 
 #### US-ART-008 — Uma quadra compartilhada treino e multiplayer
 Como participante ou responsável pelo sistema, quero que uma quadra compartilhada treino e multiplayer, para cumprir a especificação ART-008.
-- TASK-ART-008-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-008-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-008-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-008-03: revisar integração e registrar evidência de aceite.
 - Aceite: Uma quadra compartilhada treino e multiplayer; nenhuma regressão nos requisitos relacionados.
@@ -1326,7 +1370,7 @@ Como participante ou responsável pelo sistema, quero que uma quadra compartilha
 
 #### US-ART-009 — Saibro em estádio esportivo
 Como participante ou responsável pelo sistema, quero que saibro em estádio esportivo, para cumprir a especificação ART-009.
-- TASK-ART-009-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-009-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-009-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-009-03: revisar integração e registrar evidência de aceite.
 - Aceite: Saibro em estádio esportivo; nenhuma regressão nos requisitos relacionados.
@@ -1334,7 +1378,7 @@ Como participante ou responsável pelo sistema, quero que saibro em estádio esp
 
 #### US-ART-010 — Cenário detalhado com animações ambientais
 Como participante ou responsável pelo sistema, quero que cenário detalhado com animações ambientais, para cumprir a especificação ART-010.
-- TASK-ART-010-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-010-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-010-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-010-03: revisar integração e registrar evidência de aceite.
 - Aceite: Cenário detalhado com animações ambientais; nenhuma regressão nos requisitos relacionados.
@@ -1342,7 +1386,7 @@ Como participante ou responsável pelo sistema, quero que cenário detalhado com
 
 #### US-ART-011 — Público estático
 Como participante ou responsável pelo sistema, quero que público estático, para cumprir a especificação ART-011.
-- TASK-ART-011-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-011-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-011-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-011-03: revisar integração e registrar evidência de aceite.
 - Aceite: Público estático; nenhuma regressão nos requisitos relacionados.
@@ -1350,7 +1394,7 @@ Como participante ou responsável pelo sistema, quero que público estático, pa
 
 #### US-ART-012 — Dia ensolarado
 Como participante ou responsável pelo sistema, quero que dia ensolarado, para cumprir a especificação ART-012.
-- TASK-ART-012-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-012-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-012-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-012-03: revisar integração e registrar evidência de aceite.
 - Aceite: Dia ensolarado; nenhuma regressão nos requisitos relacionados.
@@ -1358,7 +1402,7 @@ Como participante ou responsável pelo sistema, quero que dia ensolarado, para c
 
 #### US-ART-013 — Clima fixo
 Como participante ou responsável pelo sistema, quero que clima fixo, para cumprir a especificação ART-013.
-- TASK-ART-013-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-013-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-013-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-013-03: revisar integração e registrar evidência de aceite.
 - Aceite: Clima fixo; nenhuma regressão nos requisitos relacionados.
@@ -1366,7 +1410,7 @@ Como participante ou responsável pelo sistema, quero que clima fixo, para cumpr
 
 #### US-ART-014 — Criador escolhe quadra
 Como participante ou responsável pelo sistema, quero que criador escolhe quadra, para cumprir a especificação ART-014.
-- TASK-ART-014-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-014-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-014-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-014-03: revisar integração e registrar evidência de aceite.
 - Aceite: Criador escolhe quadra; nenhuma regressão nos requisitos relacionados.
@@ -1374,7 +1418,7 @@ Como participante ou responsável pelo sistema, quero que criador escolhe quadra
 
 #### US-ART-015 — Bola tradicional amarela
 Como participante ou responsável pelo sistema, quero que bola tradicional amarela, para cumprir a especificação ART-015.
-- TASK-ART-015-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-015-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-015-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-015-03: revisar integração e registrar evidência de aceite.
 - Aceite: Bola tradicional amarela; nenhuma regressão nos requisitos relacionados.
@@ -1382,7 +1426,7 @@ Como participante ou responsável pelo sistema, quero que bola tradicional amare
 
 #### US-ART-016 — Rastro discreto normal
 Como participante ou responsável pelo sistema, quero que rastro discreto normal, para cumprir a especificação ART-016.
-- TASK-ART-016-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-016-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-016-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-016-03: revisar integração e registrar evidência de aceite.
 - Aceite: Rastro discreto normal; nenhuma regressão nos requisitos relacionados.
@@ -1390,7 +1434,7 @@ Como participante ou responsável pelo sistema, quero que rastro discreto normal
 
 #### US-ART-017 — Sombra da bola no chão
 Como participante ou responsável pelo sistema, quero que sombra da bola no chão, para cumprir a especificação ART-017.
-- TASK-ART-017-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-017-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-017-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-017-03: revisar integração e registrar evidência de aceite.
 - Aceite: Sombra da bola no chão; nenhuma regressão nos requisitos relacionados.
@@ -1398,7 +1442,7 @@ Como participante ou responsável pelo sistema, quero que sombra da bola no chã
 
 #### US-ART-018 — Raquetes esportivas convencionais
 Como participante ou responsável pelo sistema, quero que raquetes esportivas convencionais, para cumprir a especificação ART-018.
-- TASK-ART-018-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-018-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-018-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-018-03: revisar integração e registrar evidência de aceite.
 - TASK-ART-018-04 (fase 3, provisória): modelar raquete esportiva convencional em geometria procedural com aro oval oco, cordas, garganta e empunhadura texturizada; validar dimensões, geometria finita e montagem no navegador sem alterar o sensor fisico.
@@ -1410,7 +1454,7 @@ Como participante ou responsável pelo sistema, quero que raquetes esportivas co
 
 #### US-ART-019 — Efeitos moderados identificáveis
 Como participante ou responsável pelo sistema, quero que efeitos moderados identificáveis, para cumprir a especificação ART-019.
-- TASK-ART-019-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-019-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-019-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-019-03: revisar integração e registrar evidência de aceite.
 - Aceite: Efeitos moderados identificáveis; nenhuma regressão nos requisitos relacionados.
@@ -1418,7 +1462,7 @@ Como participante ou responsável pelo sistema, quero que efeitos moderados iden
 
 #### US-ART-020 — Cor exclusiva por habilidade
 Como participante ou responsável pelo sistema, quero que cor exclusiva por habilidade, para cumprir a especificação ART-020.
-- TASK-ART-020-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-020-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-020-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-020-03: revisar integração e registrar evidência de aceite.
 - Aceite: Cor exclusiva por habilidade; nenhuma regressão nos requisitos relacionados.
@@ -1426,7 +1470,7 @@ Como participante ou responsável pelo sistema, quero que cor exclusiva por habi
 
 #### US-ART-021 — Tremor de câmera apenas golpes especiais
 Como participante ou responsável pelo sistema, quero que tremor de câmera apenas golpes especiais, para cumprir a especificação ART-021.
-- TASK-ART-021-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-021-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-021-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-021-03: revisar integração e registrar evidência de aceite.
 - Aceite: Tremor de câmera apenas golpes especiais; nenhuma regressão nos requisitos relacionados.
@@ -1434,7 +1478,7 @@ Como participante ou responsável pelo sistema, quero que tremor de câmera apen
 
 #### US-ART-022 — Cinemáticas curtas sem interromper partida
 Como participante ou responsável pelo sistema, quero que cinemáticas curtas sem interromper partida, para cumprir a especificação ART-022.
-- TASK-ART-022-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-022-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-022-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-022-03: revisar integração e registrar evidência de aceite.
 - Aceite: Cinemáticas curtas sem interromper partida; nenhuma regressão nos requisitos relacionados.
@@ -1442,7 +1486,7 @@ Como participante ou responsável pelo sistema, quero que cinemáticas curtas se
 
 #### US-ART-023 — Sobreposição dos efeitos individuais
 Como participante ou responsável pelo sistema, quero que sobreposição dos efeitos individuais, para cumprir a especificação ART-023.
-- TASK-ART-023-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-023-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-023-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-023-03: revisar integração e registrar evidência de aceite.
 - Aceite: Sobreposição dos efeitos individuais; nenhuma regressão nos requisitos relacionados.
@@ -1450,7 +1494,7 @@ Como participante ou responsável pelo sistema, quero que sobreposição dos efe
 
 #### US-ART-024 — Sem música durante partidas
 Como participante ou responsável pelo sistema, quero que sem música durante partidas, para cumprir a especificação ART-024.
-- TASK-ART-024-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-024-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-024-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-024-03: revisar integração e registrar evidência de aceite.
 - Aceite: Sem música durante partidas; nenhuma regressão nos requisitos relacionados.
@@ -1458,7 +1502,7 @@ Como participante ou responsável pelo sistema, quero que sem música durante pa
 
 #### US-ART-025 — Sons ambientais por cenário
 Como participante ou responsável pelo sistema, quero que sons ambientais por cenário, para cumprir a especificação ART-025.
-- TASK-ART-025-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-025-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-025-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-025-03: revisar integração e registrar evidência de aceite.
 - Aceite: Sons ambientais por cenário; nenhuma regressão nos requisitos relacionados.
@@ -1466,7 +1510,7 @@ Como participante ou responsável pelo sistema, quero que sons ambientais por ce
 
 #### US-ART-026 — Qualidade gráfica única otimizada
 Como participante ou responsável pelo sistema, quero que qualidade gráfica única otimizada, para cumprir a especificação ART-026.
-- TASK-ART-026-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-026-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-026-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-026-03: revisar integração e registrar evidência de aceite.
 - Aceite: Qualidade gráfica única otimizada; nenhuma regressão nos requisitos relacionados.
@@ -1474,7 +1518,7 @@ Como participante ou responsável pelo sistema, quero que qualidade gráfica ún
 
 #### US-ART-027 — Meta 30 quadros por segundo
 Como participante ou responsável pelo sistema, quero que meta 30 quadros por segundo, para cumprir a especificação ART-027.
-- TASK-ART-027-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-027-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-027-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-027-03: revisar integração e registrar evidência de aceite.
 - Aceite: Meta 30 quadros por segundo; nenhuma regressão nos requisitos relacionados.
@@ -1482,7 +1526,7 @@ Como participante ou responsável pelo sistema, quero que meta 30 quadros por se
 
 #### US-ART-028 — Sem opção de reduzir efeitos inicialmente
 Como participante ou responsável pelo sistema, quero que sem opção de reduzir efeitos inicialmente, para cumprir a especificação ART-028.
-- TASK-ART-028-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/visual-identity.md`.
+- TASK-ART-028-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-028-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-028-03: revisar integração e registrar evidência de aceite.
 - Aceite: Sem opção de reduzir efeitos inicialmente; nenhuma regressão nos requisitos relacionados.
@@ -1493,7 +1537,7 @@ Como participante ou responsável pelo sistema, quero que sem opção de reduzir
 
 #### US-UX-001 — Sport Arcade
 Como participante ou responsável pelo sistema, quero que sport Arcade, para cumprir a especificação UX-001.
-- TASK-UX-001-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-001-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-001-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-001-03: revisar integração e registrar evidência de aceite.
 - Aceite: Sport Arcade; nenhuma regressão nos requisitos relacionados.
@@ -1501,7 +1545,7 @@ Como participante ou responsável pelo sistema, quero que sport Arcade, para cum
 
 #### US-UX-002 — Tema claro
 Como participante ou responsável pelo sistema, quero que tema claro, para cumprir a especificação UX-002.
-- TASK-UX-002-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-002-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-002-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-002-03: revisar integração e registrar evidência de aceite.
 - Aceite: Tema claro; nenhuma regressão nos requisitos relacionados.
@@ -1509,7 +1553,7 @@ Como participante ou responsável pelo sistema, quero que tema claro, para cumpr
 
 #### US-UX-003 — Menu com estádio 3D animado e mascote
 Como participante ou responsável pelo sistema, quero que menu com estádio 3D animado e mascote, para cumprir a especificação UX-003.
-- TASK-UX-003-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-003-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-003-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-003-03: revisar integração e registrar evidência de aceite.
 - Aceite: Menu com estádio 3D animado e mascote; nenhuma regressão nos requisitos relacionados.
@@ -1517,7 +1561,7 @@ Como participante ou responsável pelo sistema, quero que menu com estádio 3D a
 
 #### US-UX-004 — Transições suaves rápidas
 Como participante ou responsável pelo sistema, quero que transições suaves rápidas, para cumprir a especificação UX-004.
-- TASK-UX-004-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-004-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-004-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-004-03: revisar integração e registrar evidência de aceite.
 - Aceite: Transições suaves rápidas; nenhuma regressão nos requisitos relacionados.
@@ -1525,7 +1569,7 @@ Como participante ou responsável pelo sistema, quero que transições suaves r�
 
 #### US-UX-005 — Português brasileiro
 Como participante ou responsável pelo sistema, quero que português brasileiro, para cumprir a especificação UX-005.
-- TASK-UX-005-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-005-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-005-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-005-03: revisar integração e registrar evidência de aceite.
 - Aceite: Português brasileiro; nenhuma regressão nos requisitos relacionados.
@@ -1533,7 +1577,7 @@ Como participante ou responsável pelo sistema, quero que português brasileiro,
 
 #### US-UX-006 — Tela exclusiva de nome no primeiro acesso
 Como participante ou responsável pelo sistema, quero que tela exclusiva de nome no primeiro acesso, para cumprir a especificação UX-006.
-- TASK-UX-006-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-006-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-006-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-006-03: revisar integração e registrar evidência de aceite.
 - Aceite: Tela exclusiva de nome no primeiro acesso; nenhuma regressão nos requisitos relacionados.
@@ -1541,7 +1585,7 @@ Como participante ou responsável pelo sistema, quero que tela exclusiva de nome
 
 #### US-UX-007 — Nome alterável fora da partida
 Como participante ou responsável pelo sistema, quero que nome alterável fora da partida, para cumprir a especificação UX-007.
-- TASK-UX-007-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-007-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-007-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-007-03: revisar integração e registrar evidência de aceite.
 - Aceite: Nome alterável fora da partida; nenhuma regressão nos requisitos relacionados.
@@ -1549,7 +1593,7 @@ Como participante ou responsável pelo sistema, quero que nome alterável fora d
 
 #### US-UX-008 — Menu criar partida, treinamento e configurações
 Como participante ou responsável pelo sistema, quero que menu criar partida, treinamento e configurações, para cumprir a especificação UX-008.
-- TASK-UX-008-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-008-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-008-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-008-03: revisar integração e registrar evidência de aceite.
 - Aceite: Menu criar partida, treinamento e configurações; nenhuma regressão nos requisitos relacionados.
@@ -1557,7 +1601,7 @@ Como participante ou responsável pelo sistema, quero que menu criar partida, tr
 
 #### US-UX-009 — Tutorial opcional
 Como participante ou responsável pelo sistema, quero que tutorial opcional, para cumprir a especificação UX-009.
-- TASK-UX-009-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-009-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-009-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-009-03: revisar integração e registrar evidência de aceite.
 - Aceite: Tutorial opcional; nenhuma regressão nos requisitos relacionados.
@@ -1565,7 +1609,7 @@ Como participante ou responsável pelo sistema, quero que tutorial opcional, par
 
 #### US-UX-010 — Configuração em tela antes de criar sala
 Como participante ou responsável pelo sistema, quero que configuração em tela antes de criar sala, para cumprir a especificação UX-010.
-- TASK-UX-010-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-010-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-010-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-010-03: revisar integração e registrar evidência de aceite.
 - Aceite: Configuração em tela antes de criar sala; nenhuma regressão nos requisitos relacionados.
@@ -1573,7 +1617,7 @@ Como participante ou responsável pelo sistema, quero que configuração em tela
 
 #### US-UX-011 — Personagem, raquete e poderes na mesma tela do lobby
 Como participante ou responsável pelo sistema, quero que personagem, raquete e poderes na mesma tela do lobby, para cumprir a especificação UX-011.
-- TASK-UX-011-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-011-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-011-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-011-03: revisar integração e registrar evidência de aceite.
 - Aceite: Personagem, raquete e poderes na mesma tela do lobby; nenhuma regressão nos requisitos relacionados.
@@ -1581,7 +1625,7 @@ Como participante ou responsável pelo sistema, quero que personagem, raquete e 
 
 #### US-UX-012 — Botão copiar link
 Como participante ou responsável pelo sistema, quero que botão copiar link, para cumprir a especificação UX-012.
-- TASK-UX-012-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-012-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-012-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-012-03: revisar integração e registrar evidência de aceite.
 - Aceite: Botão copiar link; nenhuma regressão nos requisitos relacionados.
@@ -1589,7 +1633,7 @@ Como participante ou responsável pelo sistema, quero que botão copiar link, pa
 
 #### US-UX-013 — Painel de detalhes de habilidade ao selecionar
 Como participante ou responsável pelo sistema, quero que painel de detalhes de habilidade ao selecionar, para cumprir a especificação UX-013.
-- TASK-UX-013-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-013-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-013-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-013-03: revisar integração e registrar evidência de aceite.
 - Aceite: Painel de detalhes de habilidade ao selecionar; nenhuma regressão nos requisitos relacionados.
@@ -1597,7 +1641,7 @@ Como participante ou responsável pelo sistema, quero que painel de detalhes de 
 
 #### US-UX-014 — Reordenar atalhos de poderes
 Como participante ou responsável pelo sistema, quero que reordenar atalhos de poderes, para cumprir a especificação UX-014.
-- TASK-UX-014-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-014-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-014-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-014-03: revisar integração e registrar evidência de aceite.
 - Aceite: Reordenar atalhos de poderes; nenhuma regressão nos requisitos relacionados.
@@ -1605,7 +1649,7 @@ Como participante ou responsável pelo sistema, quero que reordenar atalhos de p
 
 #### US-UX-015 — Sem apresentação pré-partida
 Como participante ou responsável pelo sistema, quero que sem apresentação pré-partida, para cumprir a especificação UX-015.
-- TASK-UX-015-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-015-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-015-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-015-03: revisar integração e registrar evidência de aceite.
 - Aceite: Sem apresentação pré-partida; nenhuma regressão nos requisitos relacionados.
@@ -1613,7 +1657,7 @@ Como participante ou responsável pelo sistema, quero que sem apresentação pr�
 
 #### US-UX-016 — Contagem inicial de 3 segundos
 Como participante ou responsável pelo sistema, quero que contagem inicial de 3 segundos, para cumprir a especificação UX-016.
-- TASK-UX-016-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-016-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-016-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-016-03: revisar integração e registrar evidência de aceite.
 - Aceite: Contagem inicial de 3 segundos; nenhuma regressão nos requisitos relacionados.
@@ -1621,7 +1665,7 @@ Como participante ou responsável pelo sistema, quero que contagem inicial de 3 
 
 #### US-UX-017 — Placar nos cantos superiores
 Como participante ou responsável pelo sistema, quero que placar nos cantos superiores, para cumprir a especificação UX-017.
-- TASK-UX-017-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-017-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-017-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-017-03: revisar integração e registrar evidência de aceite.
 - Aceite: Placar nos cantos superiores; nenhuma regressão nos requisitos relacionados.
@@ -1629,7 +1673,7 @@ Como participante ou responsável pelo sistema, quero que placar nos cantos supe
 
 #### US-UX-018 — Somente recursos próprios visíveis
 Como participante ou responsável pelo sistema, quero que somente recursos próprios visíveis, para cumprir a especificação UX-018.
-- TASK-UX-018-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-018-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-018-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-018-03: revisar integração e registrar evidência de aceite.
 - Aceite: Somente recursos próprios visíveis; nenhuma regressão nos requisitos relacionados.
@@ -1637,7 +1681,7 @@ Como participante ou responsável pelo sistema, quero que somente recursos próp
 
 #### US-UX-019 — Marcador circular privado na quadra adversária
 Como participante ou responsável pelo sistema, quero que marcador circular privado na quadra adversária, para cumprir a especificação UX-019.
-- TASK-UX-019-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-019-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-019-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-019-03: revisar integração e registrar evidência de aceite.
 - Aceite: Marcador circular privado na quadra adversária; nenhuma regressão nos requisitos relacionados.
@@ -1645,7 +1689,7 @@ Como participante ou responsável pelo sistema, quero que marcador circular priv
 
 #### US-UX-020 — Barra de carga próxima ao personagem
 Como participante ou responsável pelo sistema, quero que barra de carga próxima ao personagem, para cumprir a especificação UX-020.
-- TASK-UX-020-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-020-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-020-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-020-03: revisar integração e registrar evidência de aceite.
 - Aceite: Barra de carga próxima ao personagem; nenhuma regressão nos requisitos relacionados.
@@ -1653,7 +1697,7 @@ Como participante ou responsável pelo sistema, quero que barra de carga próxim
 
 #### US-UX-021 — Feedback de golpe próximo ao personagem
 Como participante ou responsável pelo sistema, quero que feedback de golpe próximo ao personagem, para cumprir a especificação UX-021.
-- TASK-UX-021-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-021-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-021-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-021-03: revisar integração e registrar evidência de aceite.
 - Aceite: Feedback de golpe próximo ao personagem; nenhuma regressão nos requisitos relacionados.
@@ -1661,7 +1705,7 @@ Como participante ou responsável pelo sistema, quero que feedback de golpe pró
 
 #### US-UX-022 — Notificação lateral de poder adversário
 Como participante ou responsável pelo sistema, quero que notificação lateral de poder adversário, para cumprir a especificação UX-022.
-- TASK-UX-022-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-022-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-022-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-022-03: revisar integração e registrar evidência de aceite.
 - Aceite: Notificação lateral de poder adversário; nenhuma regressão nos requisitos relacionados.
@@ -1669,7 +1713,7 @@ Como participante ou responsável pelo sistema, quero que notificação lateral 
 
 #### US-UX-023 — Cooldown adversário oculto
 Como participante ou responsável pelo sistema, quero que cooldown adversário oculto, para cumprir a especificação UX-023.
-- TASK-UX-023-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-023-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-023-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-023-03: revisar integração e registrar evidência de aceite.
 - Aceite: Cooldown adversário oculto; nenhuma regressão nos requisitos relacionados.
@@ -1677,7 +1721,7 @@ Como participante ou responsável pelo sistema, quero que cooldown adversário o
 
 #### US-UX-024 — Ícone de qualidade da conexão
 Como participante ou responsável pelo sistema, quero que ícone de qualidade da conexão, para cumprir a especificação UX-024.
-- TASK-UX-024-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-024-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-024-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-024-03: revisar integração e registrar evidência de aceite.
 - Aceite: Ícone de qualidade da conexão; nenhuma regressão nos requisitos relacionados.
@@ -1685,7 +1729,7 @@ Como participante ou responsável pelo sistema, quero que ícone de qualidade da
 
 #### US-UX-025 — Sem menu durante partida, apenas abandono
 Como participante ou responsável pelo sistema, quero que sem menu durante partida, apenas abandono, para cumprir a especificação UX-025.
-- TASK-UX-025-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-025-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-025-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-025-03: revisar integração e registrar evidência de aceite.
 - Aceite: Sem menu durante partida, apenas abandono; nenhuma regressão nos requisitos relacionados.
@@ -1693,7 +1737,7 @@ Como participante ou responsável pelo sistema, quero que sem menu durante parti
 
 #### US-UX-026 — Tela cheia opcional
 Como participante ou responsável pelo sistema, quero que tela cheia opcional, para cumprir a especificação UX-026.
-- TASK-UX-026-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-026-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-026-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-026-03: revisar integração e registrar evidência de aceite.
 - Aceite: Tela cheia opcional; nenhuma regressão nos requisitos relacionados.
@@ -1701,7 +1745,7 @@ Como participante ou responsável pelo sistema, quero que tela cheia opcional, p
 
 #### US-UX-027 — Intervalo entre pontos apenas reposicionamento
 Como participante ou responsável pelo sistema, quero que intervalo entre pontos apenas reposicionamento, para cumprir a especificação UX-027.
-- TASK-UX-027-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-027-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-027-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-027-03: revisar integração e registrar evidência de aceite.
 - Aceite: Intervalo entre pontos apenas reposicionamento; nenhuma regressão nos requisitos relacionados.
@@ -1709,7 +1753,7 @@ Como participante ou responsável pelo sistema, quero que intervalo entre pontos
 
 #### US-UX-028 — Intervalos de games e sets com sobreposição discreta
 Como participante ou responsável pelo sistema, quero que intervalos de games e sets com sobreposição discreta, para cumprir a especificação UX-028.
-- TASK-UX-028-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-028-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-028-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-028-03: revisar integração e registrar evidência de aceite.
 - Aceite: Intervalos de games e sets com sobreposição discreta; nenhuma regressão nos requisitos relacionados.
@@ -1717,7 +1761,7 @@ Como participante ou responsável pelo sistema, quero que intervalos de games e 
 
 #### US-UX-029 — Resultado com mascote animado, vencedor e placar final
 Como participante ou responsável pelo sistema, quero que resultado com mascote animado, vencedor e placar final, para cumprir a especificação UX-029.
-- TASK-UX-029-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-029-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-029-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-029-03: revisar integração e registrar evidência de aceite.
 - Aceite: Resultado com mascote animado, vencedor e placar final; nenhuma regressão nos requisitos relacionados.
@@ -1725,7 +1769,7 @@ Como participante ou responsável pelo sistema, quero que resultado com mascote 
 
 #### US-UX-030 — Botão revanche com status de aceitação
 Como participante ou responsável pelo sistema, quero que botão revanche com status de aceitação, para cumprir a especificação UX-030.
-- TASK-UX-030-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-030-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-030-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-030-03: revisar integração e registrar evidência de aceite.
 - Aceite: Botão revanche com status de aceitação; nenhuma regressão nos requisitos relacionados.
@@ -1733,7 +1777,7 @@ Como participante ou responsável pelo sistema, quero que botão revanche com st
 
 #### US-UX-031 — Volume geral
 Como participante ou responsável pelo sistema, quero que volume geral, para cumprir a especificação UX-031.
-- TASK-UX-031-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-031-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-031-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-031-03: revisar integração e registrar evidência de aceite.
 - Aceite: Volume geral; nenhuma regressão nos requisitos relacionados.
@@ -1741,7 +1785,7 @@ Como participante ou responsável pelo sistema, quero que volume geral, para cum
 
 #### US-UX-032 — Restaurar padrões com confirmação
 Como participante ou responsável pelo sistema, quero que restaurar padrões com confirmação, para cumprir a especificação UX-032.
-- TASK-UX-032-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/04-user-experience/screens.md`.
+- TASK-UX-032-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-UX-032-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-UX-032-03: revisar integração e registrar evidência de aceite.
 - Aceite: Restaurar padrões com confirmação; nenhuma regressão nos requisitos relacionados.
@@ -2337,3 +2381,40 @@ Como participante ou responsável pelo sistema, quero que contratos, critérios 
 - Uma tentativa desta sessao de abrir SSH terminou antes da autenticacao com `ssh: connect to host 143.95.217.57 port 22022: Permission denied`; nenhum comando remoto foi executado. Para continuar a configuracao, e necessario um terminal SSH com acesso de rede a VPS.
 - Ainda nao foi verificado se `tennis-game-vps-deploy` tem sudo. O acesso SSH nao comprova configuracao, firewall, dominio, TLS/WSS, deploy ou health check; todos permanecem pendentes.
 - O usuario forneceu a saida de `whoami`, `id`, `hostname` e `/etc/os-release`: Ubuntu 22.04.5, `tennis-game-vps-deploy` pertence ao grupo `sudo`, mas `sudo -n true` retorna `SUDO_REQUIRED`. Nenhuma senha foi compartilhada; comandos administrativos precisarao de senha digitada diretamente no terminal SSH.
+
+- Atualização de ART-REBRAND-004: primeira iteração de fidelidade do uniforme e raquete implementada nos três contextos; manter o item aberto até capturar treino/lobby/online e revisar escala/silhueta contra a referência fornecida pelo usuário.
+
+- Revisão de ART-REBRAND-004 após captura: observado corte da sola pelo plano da quadra, pegada visual deslocada para a ponta do cabo, aro e encordoamento com contraste insuficiente. Correções aplicadas em modelo compartilhado e materiais; aguarda nova captura para fechar proporções e leitura da raquete.
+
+## EP-18 - Publicidade da arena
+
+Planejado. [Plano, dimensões e critérios de aceite](arena-marketing.md).
+
+- [ ] US-MKT-001 — Agrupar as placas existentes em esquerda, direita e fundo adversário no treino e online.
+- [ ] US-MKT-002 — Preparar três artes Tennis Duel e validar o formato de entrega.
+- [ ] US-MKT-003 — Alternar imagens por zona com transições suaves e opção de movimento reduzido.
+- [ ] US-MKT-004 — Permitir cadastrar parceiros por configuração e recuperar a arte padrão em caso de falha.
+- [ ] US-MKT-005 — Validar leitura, enquadramento, desempenho e continuidade da partida.
+
+
+## EP-19 - Audio e ambientacao sonora
+
+Planejado. A implementacao deve priorizar bibliotecas existentes e efeitos licenciados. O escopo desta etapa e registrar requisitos, estrategia de pesquisa e criterios de integracao. Nao criar ou produzir arquivos de audio.
+
+- [ ] US-AUD-001 - Ouvir passos sincronizados com deslocamento, corrida e mergulho do personagem.
+- [ ] US-AUD-002 - Ouvir impactos distintos para saque, forehand, backhand, smash, rede e erros de timing.
+- [ ] US-AUD-003 - Ouvir quiques com variacao leve conforme quadra, altura e velocidade.
+- [ ] US-AUD-004 - Ouvir atmosfera de arena discreta durante o jogo e reacoes graduais do publico em rally longo e ponto decisivo.
+- [ ] US-AUD-005 - Ouvir aplausos ao encerrar um set e reacao apropriada ao fim da partida.
+- [ ] US-AUD-006 - Disponibilizar controles independentes para efeitos, ambiente e publico, com opcao de silenciar.
+- [ ] US-AUD-007 - Respeitar desbloqueio de audio do navegador, movimento reduzido, desempenho e continuidade do jogo.
+- [ ] US-AUD-008 - Pesquisar bibliotecas de audio web e acervos com licenca clara, testar candidatos e registrar atribuicao, restricoes e arquivos selecionados antes da integracao.
+- [ ] US-AUD-009 - Validar mixagem, repeticao de passos, latencia, variacao de quique, transicoes Time Slow e comportamento em navegadores suportados.
+
+### Tarefas de pesquisa e integracao
+
+- TASK-AUD-001: mapear bibliotecas de audio compatíveis com navegadores e Three.js, avaliando Web Audio API, Howler.js e alternativas mantidas.
+- TASK-AUD-002: comparar acervos de efeitos gratuitos e comerciais pela licenca, atribuicao, redistribuicao e uso em jogo publicado.
+- TASK-AUD-003: definir catalogo de eventos, prioridades, variacoes, volumes, atenuacao e limitacao de repeticoes.
+- TASK-AUD-004: prototipar selecao de efeitos existentes para passos, raquete, quique, rede, publico e aplausos, sem produzir sons originais.
+- TASK-AUD-005: documentar origem, licenca, atribuicao e processo de atualizacao de cada arquivo incorporado.

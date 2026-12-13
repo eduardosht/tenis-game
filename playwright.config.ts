@@ -4,7 +4,7 @@ const chromiumExecutablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:5173";
 const port = new URL(baseURL).port || "5173";
 const webServerCommand = process.env.PLAYWRIGHT_BASE_URL
-  ? `pnpm --filter @tennis-duel/web dev -- --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`
+  ? `pnpm --filter @tennis-duel/web dev --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`
   : "pnpm dev";
 const desktopChromium = {
   ...devices["Desktop Chrome"],

@@ -2,6 +2,8 @@
 
 Status: APPROVED — requisitos da entrevista v1.0.
 
+**Implementação parcial:** o lobby permite posicionar o Time Slow em qualquer um dos três espaços e apresenta a escolha de ambos enquanto aguardam. A seleção fica oculta ao iniciar a partida. Curve Shot, Recovery, Flash Dash, Blink, Super Jump e Gravity Shot seguem indisponíveis até terem regras e execução autoritativa implementadas.
+
 ## ABL-001
 Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash, Blink, Super Jump, Gravity Shot
 

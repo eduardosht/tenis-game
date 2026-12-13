@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": false,
+    "types": ["node"],
+    "paths": {
+      "@tennis-duel/game-config": ["../../packages/game-config/dist/training.js"],
+      "@tennis-duel/game-core": ["../../packages/game-core/dist/training.js"],
+      "@tennis-duel/game-physics/match-world": ["../../packages/game-physics/dist/match-world.js"],
+      "@tennis-duel/game-protocol": ["../../packages/game-protocol/dist/index.js"],
+      "@tennis-duel/game-protocol/input-session-guard": ["../../packages/game-protocol/dist/input-session-guard.js"]
+    },
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts"]
+}

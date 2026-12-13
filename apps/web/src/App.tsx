@@ -1,105 +1,107 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTrainingStore } from "./game/training-store";
+import { GameOptionsDialog } from "./game/GameOptionsDialog";
+import { setGameSoundVolume } from "./game/game-audio";
 import "./App.css";
 
 const TrainingScene = lazy(() => import("./game/TrainingScene").then((module) => ({ default: module.TrainingScene })));
 const LobbyScreen = lazy(() => import("./multiplayer/LobbyScreen").then((module) => ({ default: module.LobbyScreen })));
 
 export function App() {
-  const [screen, setScreen] = useState<"home" | "training" | "multiplayer">("home");
+  const [screen, setScreen] = useState<"home" | "training" | "multiplayer">(() =>
+    new URLSearchParams(window.location.search).has("roomId") ? "multiplayer" : "home",
+  );
   const resetTraining = useTrainingStore((state) => state.reset);
+  const [isLeavingHome, setIsLeavingHome] = useState(false);
+  const [isReturningHome, setIsReturningHome] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+
+  useEffect(() => {
+    const storedVolume = Number(window.localStorage.getItem("tennis-duel-sfx-volume"));
+    if (window.localStorage.getItem("tennis-duel-sfx-volume") !== null && Number.isFinite(storedVolume)) {
+      setGameSoundVolume(storedVolume / 100);
+    }
+    document.documentElement.dataset.reduceMotion = String(window.localStorage.getItem("tennis-duel-reduce-motion") === "true");
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(".home-page, .training-screen, .lobby-page")?.focus({ preventScroll: true });
+    });
+  }, [screen]);
+
+  function openScreen(next: "training" | "multiplayer") {
+    if (isLeavingHome) return;
+    setIsLeavingHome(true);
+    window.setTimeout(() => {
+      setScreen(next);
+      setIsLeavingHome(false);
+    }, shouldReduceGameMotion() ? 0 : 190);
+  }
+
+  function returnHome(resetTrainingState = false) {
+    if (isReturningHome) return;
+    setIsReturningHome(true);
+    const reducedMotion = shouldReduceGameMotion();
+    window.setTimeout(() => {
+      if (resetTrainingState) resetTraining();
+      setScreen("home");
+      setIsReturningHome(false);
+    }, reducedMotion ? 0 : 190);
+  }
 
   if (screen === "training") {
-    return (
-      <Suspense fallback={<main className="screen-loading" role="status">Preparando o treino…</main>}>
-        <TrainingScene
-          onExit={() => {
-            resetTraining();
-            setScreen("home");
-          }}
-        />
-      </Suspense>
-    );
+    return <Suspense fallback={<main className="screen-loading" role="status">Preparando o treino.</main>}>
+      <TrainingScene isLeaving={isReturningHome} onExit={() => returnHome(true)} />
+    </Suspense>;
   }
-
   if (screen === "multiplayer") {
-    return (
-      <Suspense fallback={<main className="screen-loading" role="status">Conectando à sala…</main>}>
-        <LobbyScreen onExit={() => setScreen("home")} />
-      </Suspense>
-    );
+    return <Suspense fallback={<main className="screen-loading" role="status">Conectando a sala.</main>}>
+      <LobbyScreen isLeaving={isReturningHome} onExit={returnHome} />
+    </Suspense>;
   }
 
-  return (
-    <main className="home-page">
-      <div className="home-topbar">
-        <a className="brand-mark" href="#inicio" aria-label="Tennis Duel, início">
-          <span className="brand-ball" />
-          <span>TENNIS DUEL</span>
-        </a>
-        <span className="build-status"><i /> Versão de validação</span>
+  return <main className={`home-page${isLeavingHome ? " is-leaving" : ""}`} tabIndex={-1}>
+    <div className="home-arena" aria-hidden="true">
+<img src="/images/rebrand/menu-main-background.jpg" alt="" />
+    </div>
+    <div className="home-topbar">
+      <a className="brand-mark" href="#inicio" aria-label="Tennis Duel, inicio">
+        <span className="brand-ball" /><span>TENNIS DUEL</span>
+      </a>
+      <div className="home-topbar-actions">
+        <span className="build-status"><i /> Arena online</span>
+        <button className="home-options-button" aria-label="Opções do jogo" onClick={() => setOptionsOpen(true)} type="button">
+          <span aria-hidden="true">⚙</span>
+        </button>
       </div>
+    </div>
 
-      <section className="home-hero" id="inicio">
-        <div className="hero-copy">
-          <p className="home-kicker">Entre na quadra</p>
-          <h1>Seu próximo ponto começa <em>aqui.</em></h1>
-          <p className="hero-description">
-            Treine os golpes, encontre seu tempo e sinta a bola. Esta versão abre
-            uma sessão local para você testar a jogabilidade.
-          </p>
-          <button
-            className="primary-cta"
-            onClick={() => setScreen("training")}
-            type="button"
-          >
-            Entrar no treino <span aria-hidden="true">↗</span>
-          </button>
-          <button className="secondary-cta" onClick={() => setScreen("multiplayer")} type="button">
-            Jogar com um amigo
-          </button>          <p className="local-note"><span /> Jogo local · sem cadastro ou conexão
-          </p>
-        </div>
+    <section className="home-hero" id="inicio">
+      <div className="hero-copy">
+        <p className="home-kicker">ARENA PRINCIPAL <span>&#8226;</span> SAIBRO</p>
+        <h1>TENNIS<br /><em>DUEL</em></h1>
+        <p className="hero-description">O pr&#243;ximo ponto &#233; seu. Aque&#231;a o bra&#231;o e chame algu&#233;m para o duelo.</p>
+      </div>
+    </section>
 
-        <div className="court-art" aria-hidden="true">
-          <div className="court-art-sun" />
-          <div className="court-art-stands"><span /><span /><span /><span /><span /></div>
-          <div className="court-art-court">
-            <i className="court-art-baseline court-art-baseline-top" />
-            <i className="court-art-baseline court-art-baseline-bottom" />
-            <i className="court-art-singles court-art-singles-left" />
-            <i className="court-art-singles court-art-singles-right" />
-            <i className="court-art-service court-art-service-top" />
-            <i className="court-art-service court-art-service-bottom" />
-            <i className="court-art-center court-art-center-top" />
-            <i className="court-art-center court-art-center-bottom" />
-            <i className="court-art-net" />
-            <span className="court-art-player"><b /><b /><b /></span>
-            <span className="court-art-ball" />
-          </div>
-          <p>Quadra de saibro · treino individual</p>
-        </div>
-      </section>
+    <nav className="game-menu" aria-label="Menu principal">
+      <button className="primary-cta" onClick={() => openScreen("multiplayer")} type="button">
+        <span className="game-menu-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="12" cy="10" r="5" fill="currentColor"/><circle cx="23" cy="12" r="4" fill="currentColor"/><path d="M2.5 27c.5-5.3 4.2-8 9.5-8s9 2.7 9.5 8H2.5ZM19 20c4.9-.8 8.4 1.5 9.5 6.5h-5.2c-.4-2.6-1.8-4.8-4.3-6.5Z" fill="currentColor"/></svg></span>
+        <span><strong>JOGAR ONLINE</strong></span><span className="menu-arrow" aria-hidden="true">&#8594;</span>
+      </button>
+      <button className="secondary-cta" onClick={() => openScreen("training")} type="button">
+        <span className="game-menu-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="14" cy="17" r="11" stroke="currentColor" strokeWidth="2.5"/><circle cx="14" cy="17" r="6" stroke="currentColor" strokeWidth="2.5"/><circle cx="14" cy="17" r="1.5" fill="currentColor"/><path d="m16 15 11-11m-6 0h6v6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
+        <span><strong>TREINO</strong></span><span className="menu-arrow" aria-hidden="true">&#8594;</span>
+      </button>
+    </nav>
 
-      <section className="home-details" aria-label="Como testar">
-        <article>
-          <span className="detail-icon detail-icon-move">W</span>
-          <div><h2>Movimente-se</h2><p>WASD para correr pela sua metade da quadra.</p></div>
-        </article>
-        <article>
-          <span className="detail-icon detail-icon-hit">↗</span>
-          <div><h2>Encontre o tempo</h2><p>Segure e solte o clique esquerdo para rebater.</p></div>
-        </article>
-        <article>
-          <span className="detail-icon detail-icon-aim">◎</span>
-          <div><h2>Escolha a direção</h2><p>Mova o mouse para mirar no lado adversário.</p></div>
-        </article>
-      </section>
+    <footer className="home-footer">
+      <span>WASD mover · Shift correr · Segure e solte para rebater</span>
+      <span>Tennis Duel <b>·</b> 2026</span>
+    </footer>
+    {optionsOpen && <GameOptionsDialog onClose={() => setOptionsOpen(false)} />}
+  </main>;
+}
 
-      <footer className="home-footer">
-        <span>Os valores de velocidade, movimento e timing são provisórios.</span>
-        <span>Tennis Duel <b>©</b> 2026</span>
-      </footer>
-    </main>
-  );
+function shouldReduceGameMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    window.localStorage.getItem("tennis-duel-reduce-motion") === "true";
 }

@@ -126,3 +126,9 @@ A tela online renderiza bola e placar, permite mirar pelo mouse e mostra Perfect
 #### Razão de carga replicada para a pose do swing - 2026-12-10
 
 Após `chargeRelease` válido, o estado público do jogador inclui `swingType`, `swingStartTick` e `swingChargeRatio` para reproduzir os keyframes de preparação e acompanhamento no cliente. A razão é calculada pelo servidor no instante da soltura, limitada pelo tempo máximo de carga e zerada quando a pose expira ou é limpa. Não inclui a mira privada. O servidor continua decidindo contato, potência e resultado; a pose da raquete não é fonte de colisão.
+
+### Potência e destino do golpe - 2026-12-12
+
+A carga afeta a velocidade do golpe; a mira define o destino sem deslocá-lo para mais fundo. A assistência só modifica o alvo quando necessário para produzir uma trajetória dentro da quadra e acima da rede. A margem de segurança de rede foi reduzida para 3 cm para permitir trajetórias de smash com velocidade máxima sem registrar contato com a rede.
+
+O campo shotType de chargeStart aceita regular (forehand), backhand e smash. O servidor replica o valor em swingType. Os dois primeiros têm a mesma regra de potência e custo. O servidor valida a proximidade e o quique para a devolução.

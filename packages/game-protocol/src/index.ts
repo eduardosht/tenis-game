@@ -22,6 +22,7 @@ export type RoomCreateOptions = RoomJoinOptions & {
 };
 
 export type ReadyMessage = { ready: boolean };
+export type SelectLoadoutMessage = { timeSlowSlot: 0 | 1 | 2 };
 export type SetMatchSettingsMessage = MatchSettings;
 export type StartMatchMessage = Record<string, never>;
 
@@ -58,7 +59,7 @@ export type Input =
       sprint: boolean;
       aim?: Vector2;
     })
-  | (SequencedInput & { action: "chargeStart"; shotType: "regular" | "smash" })
+  | (SequencedInput & { action: "chargeStart"; shotType: "regular" | "backhand" | "smash" })
   | (SequencedInput & { action: "chargeRelease" })
   | (SequencedInput & { action: "chargeCancel" })
   | (SequencedInput & { action: "jump" })
@@ -171,6 +172,11 @@ export function isReadyMessage(value: unknown): value is ReadyMessage {
   return isRecord(value) && hasOnlyKeys(value, ["ready"]) && typeof value.ready === "boolean";
 }
 
+export function isSelectLoadoutMessage(value: unknown): value is SelectLoadoutMessage {
+  return isRecord(value) && hasOnlyKeys(value, ["timeSlowSlot"]) &&
+    (value.timeSlowSlot === 0 || value.timeSlowSlot === 1 || value.timeSlowSlot === 2);
+}
+
 export function isSetMatchSettingsMessage(value: unknown): value is SetMatchSettingsMessage {
   return isMatchSettings(value);
 }
@@ -232,7 +238,7 @@ export function isInput(value: unknown): value is Input {
         typeof value.sprint === "boolean";
     case "chargeStart":
       return hasOnlyKeys(value, ["seq", "tick", "action", "shotType"]) &&
-        (value.shotType === "regular" || value.shotType === "smash");
+        (value.shotType === "regular" || value.shotType === "backhand" || value.shotType === "smash");
     case "chargeRelease":
     case "chargeCancel":
     case "jump":

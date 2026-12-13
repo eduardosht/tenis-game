@@ -18,6 +18,7 @@ import {
   type MatchScore,
 } from "@tennis-duel/game-core";
 import { trainingDefaults } from "@tennis-duel/game-config";
+import { isSelectLoadoutMessage } from "@tennis-duel/game-protocol";
 import {
   isCreateOptions,
   isJoinOptions,
@@ -32,11 +33,15 @@ import {
 const EMPTY_ROOM_TTL_MS = 5 * 60 * 1000;
 const MAX_INPUT_PAYLOAD_CHARS = 1_024;
 const CHARGE_TIMEOUT_GRACE_MS = 5_000;
+const TIME_SLOW_DURATION_MS = 5_000;
+const TIME_SLOW_FACTOR = 0.2;
+const TIME_SLOW_COOLDOWN_MS = 20_000;
+const TIME_SLOW_STAMINA_COST = trainingDefaults.player.staminaMax * 0.8;
 type PendingShot = Readonly<{
   playerId: "player1" | "player2";
   startedAtMs: number;
   chargeRatio: number;
-  shotType: "regular" | "smash";
+  shotType: "regular" | "backhand" | "smash";
   staminaCost: number;
   aim: { x: number; z: number };
 }>;
@@ -45,6 +50,7 @@ const PlayerState = schema({
   id: t.string(),
   displayName: t.string(),
   ready: t.boolean(),
+  timeSlowSlot: t.number().default(0),
   x: t.number().default(0),
   z: t.number().default(0),
   sprinting: t.boolean().default(false),
@@ -76,6 +82,8 @@ const MatchRoomState = schema({
   scorePhase: t.string().default("playing"),
   intervalRemainingMs: t.number().default(0),
   scoreWinner: t.string().default(""),
+  timeSlowOwner: t.string().default(""),
+  timeSlowEndsAt: t.number().default(0),
   servingPlayer: t.string().default("player1"),
   serveSide: t.string().default("deuce"),
   players: t.map(PlayerState),
@@ -91,9 +99,12 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
   private matchScore: MatchScore | undefined;
   private starting = false;
   private serveFaults = 0;
-  private readonly chargeStarts = new Map<string, { atMs: number; shotType: "regular" | "smash" }>();
+  private readonly chargeStarts = new Map<string, { atMs: number; shotType: "regular" | "backhand" | "smash" }>();
   private readonly pendingShots = new Map<string, PendingShot>();
   private readonly nextShotAllowedAt = new Map<string, number>();
+  private readonly timeSlowCooldownUntil = new Map<string, number>();
+  private timeSlowOwner: string | undefined;
+  private timeSlowEndsAt = 0;
   private readonly lastInputWarningAt = new Map<string, number>();
 
   override async onCreate(options: unknown): Promise<void> {
@@ -110,6 +121,12 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       if (this.starting) return this.sendError(client, "invalid_phase");
       if (!isReadyMessage(message)) return this.sendError(client, "invalid_message");
       const result = this.lobby.setReady(client.sessionId, message.ready);
+      if (!result.ok) return this.sendError(client, result.error);
+      this.syncState();
+    });
+    this.onMessage("selectLoadout", (client, message: unknown) => {
+      if (!isSelectLoadoutMessage(message)) return this.sendError(client, "invalid_message");
+      const result = this.lobby.setTimeSlowSlot(client.sessionId, message.timeSlowSlot);
       if (!result.ok) return this.sendError(client, result.error);
       this.syncState();
     });
@@ -171,6 +188,8 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
         this.releaseShot(client, nowMs);
       } else if (result.input.action === "chargeCancel") {
         this.chargeStarts.delete(client.sessionId);
+      } else if (result.input.action === "ability") {
+        this.activateTimeSlow(client, result.input.slot, nowMs);
       } else if (result.input.action !== "move") {
         this.sendError(client, "unsupported_action");
       }
@@ -207,6 +226,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     this.chargeStarts.delete(client.sessionId);
     this.pendingShots.delete(client.sessionId);
     this.nextShotAllowedAt.delete(client.sessionId);
+    this.timeSlowCooldownUntil.delete(client.sessionId);
     this.lastInputWarningAt.delete(client.sessionId);
     const disposition = this.lobby.removePlayer(client.sessionId);
     if (disposition === "close") {
@@ -221,6 +241,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       this.pendingShots.clear();
       this.nextShotAllowedAt.clear();
       this.serveFaults = 0;
+      this.endTimeSlow();
       this.clearSwingAnimations();
     }
 
@@ -238,6 +259,8 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     this.chargeStarts.clear();
     this.pendingShots.clear();
     this.nextShotAllowedAt.clear();
+    this.timeSlowCooldownUntil.clear();
+    this.endTimeSlow();
     this.lastInputWarningAt.clear();
   }
 
@@ -255,6 +278,11 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       state.id = player.id;
       state.displayName = player.displayName;
       state.ready = player.ready;
+      state.timeSlowSlot = snapshot.phase === "in_progress" ? -1 : player.timeSlowSlot;
+      // Keep both sides visibly assigned before the host starts the simulation.
+      const side = player.id === "player1" ? 1 : -1;
+      state.x = trainingDefaults.player.start.x * side;
+      state.z = trainingDefaults.player.start.z * side;
       this.state.players.set(player.sessionId, state);
     }
   }
@@ -270,18 +298,20 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
 
   private advanceSimulation(): void {
     if (this.state.phase !== "in_progress" || !this.movementSession) return;
+    const nowMs = performance.now();
+    if (this.timeSlowOwner && nowMs >= this.timeSlowEndsAt) this.endTimeSlow();
     this.state.serverTick += 1;
-    this.movementSession.step(performance.now());
-    this.expireStaleCharges(performance.now());
+    this.movementSession.step(nowMs, this.timeSlowOwner ? this.lobby.getSnapshot().players.find((p) => p.sessionId === this.timeSlowOwner)?.id : undefined, this.timeSlowOwner ? TIME_SLOW_FACTOR : 1);
+    this.expireStaleCharges(nowMs);
     const previousBall = this.ballSimulation?.getSnapshot();
     if (this.matchScore && this.matchScore.phase !== "playing") {
       this.matchScore = advanceMatchInterval(this.matchScore, 1_000 / 60);
       this.syncScore();
     }
     const ball = this.matchScore?.phase === "playing"
-      ? this.ballSimulation?.step(1)
+      ? this.ballSimulation?.step(1, this.timeSlowOwner ? TIME_SLOW_FACTOR : 1)
       : previousBall;
-    if (this.matchScore?.phase === "playing") this.processPendingShots(performance.now());
+    if (this.matchScore?.phase === "playing") this.processPendingShots(nowMs);
     this.expireSwingAnimations();
     if (
       previousBall?.event !== "bounce" &&
@@ -300,6 +330,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
           this.serveFaults,
         );
         if (updatedScore) {
+          this.endTimeSlow();
           this.matchScore = updatedScore;
           this.serveFaults = 0;
           this.syncScore();
@@ -514,9 +545,9 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
         player.position,
         shot.aim,
         speed,
-        shot.chargeRatio,
         this.matchScore.serveSide,
         resolution.quality,
+        shot.chargeRatio,
       );
       if (!launch.launched) {
         if (client) this.sendError(client, launch.reason);
@@ -526,6 +557,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
 
       this.movementSession.consumeShotStamina(sessionId, shot.staminaCost);
       this.syncBallState(this.ballSimulation.getSnapshot());
+      if (client && this.timeSlowOwner === client.sessionId) this.endTimeSlow();
       client?.send("hitQuality", { quality: resolution.quality });
     }
   }
@@ -541,15 +573,45 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       }
       if (!sendPrivateState) continue;
       const client = this.clients.find((candidate) => candidate.sessionId === player.sessionId);
+      const equippedSlot = this.lobby.getSnapshot().players.find((candidate) => candidate.sessionId === player.sessionId)?.timeSlowSlot;
+      const cooldownMs = [0, 0, 0];
+      if (equippedSlot !== undefined) {
+        cooldownMs[equippedSlot] = Math.max(0, (this.timeSlowCooldownUntil.get(player.sessionId) ?? 0) - performance.now());
+      }
       client?.send("privateState", {
         ackSeq: player.ackSeq,
         stamina: player.stamina,
         position: player.position,
         serverTick: this.state.serverTick,
         energy: 0,
-        cooldownMs: [],
+        cooldownMs,
       });
     }
+  }
+
+  private activateTimeSlow(client: Client, slot: 0 | 1 | 2, nowMs: number): void {
+    const equippedSlot = this.lobby.getSnapshot().players.find((player) => player.sessionId === client.sessionId)?.timeSlowSlot;
+    if (slot !== equippedSlot) return this.sendError(client, "ability_unavailable");
+    if (this.matchScore?.phase !== "playing") return this.sendError(client, "invalid_phase");
+    if (this.timeSlowOwner) return this.sendError(client, "ability_already_active");
+    if (nowMs < (this.timeSlowCooldownUntil.get(client.sessionId) ?? 0)) return this.sendError(client, "ability_cooldown");
+    const player = this.movementSession?.getPlayerSnapshot(client.sessionId);
+    if (!player || player.stamina < TIME_SLOW_STAMINA_COST) return this.sendError(client, "insufficient_stamina");
+    this.movementSession?.consumeShotStamina(client.sessionId, TIME_SLOW_STAMINA_COST);
+    this.timeSlowOwner = client.sessionId;
+    this.timeSlowEndsAt = nowMs + TIME_SLOW_DURATION_MS;
+    this.timeSlowCooldownUntil.set(client.sessionId, nowMs + TIME_SLOW_COOLDOWN_MS);
+    this.state.timeSlowOwner = player.id;
+    this.state.timeSlowEndsAt = this.timeSlowEndsAt;
+    this.broadcast("abilityActivated", { ability: "timeSlow", playerId: player.id, endsAt: this.timeSlowEndsAt });
+    this.syncMovementState(true);
+  }
+
+  private endTimeSlow(): void {
+    this.timeSlowOwner = undefined;
+    this.timeSlowEndsAt = 0;
+    this.state.timeSlowOwner = "";
+    this.state.timeSlowEndsAt = 0;
   }
 
   private syncBallState(ball: ReturnType<MatchBallSimulation["getSnapshot"]>): void {

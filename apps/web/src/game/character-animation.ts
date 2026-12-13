@@ -12,6 +12,11 @@ export type CharacterAnimationInput = {
   chargeRatio: number;
   swingProgress?: number;
   swingKind?: "regular" | "smash" | "dive";
+  serveProgress?: number;
+  preparationBlend?: number;
+  contactHeight?: number;
+  gaitPhase?: number;
+  swingSide?: "forehand" | "backhand";
 };
 
 export type PlayerRootRotation = { x: number; y: number; z: number };
@@ -97,7 +102,7 @@ export function calculateCharacterPose(
     LEGACY_SIDE_STEP_DEFAULTS.elbowBendRadians,
   );
   const cadence = input.sprinting ? settings.sprintCadenceHz : settings.walkCadenceHz;
-  const gaitPhase = finiteOrZero(input.elapsedSeconds) * cadence * Math.PI * 2;
+  const gaitPhase = input.gaitPhase ?? finiteOrZero(input.elapsedSeconds) * cadence * Math.PI * 2;
   const gaitWave = Math.sin(gaitPhase);
   // A tennis player shuffles laterally while keeping the face aimed at the court.
   // Reserve the fore/aft leg swing for longitudinal movement so side steps do
@@ -129,48 +134,70 @@ export function calculateCharacterPose(
     settings.smashPreparationLeanRadians,
     0.14,
   );
-  const torsoTwist = getTorsoTwist(settings, input.chargeRatio, swingProgress);
+  const groundstroke = input.swingKind === "regular" && input.swingSide !== undefined;
+  const side = input.swingSide === "backhand" ? -1 : 1;
+  const preparation = 1 - 2 * clamp01(input.preparationBlend ?? Number(side < 0));
+  const turn = interpolate(preparation, side, smoothstep((swingProgress ?? 0) * 2));
+  const torsoTwist = getTorsoTwist(settings, input.chargeRatio, swingProgress) * turn;
+  const shoulderReach = groundstroke ? (1 - turn) * 0.5 * (swingProgress === null
+    ? clamp01(input.chargeRatio)
+    : interpolate(clamp01(input.chargeRatio), 1, smoothstep(swingProgress * 2)) * (1 - smoothstep((swingProgress - 0.5) * 2))) : 0;
+  const low = clamp01(1.12 - (input.contactHeight ?? 1.12));
+  const plant = groundstroke && grounded ? swingArc * (1 - movementAmount * 0.55) : 0;
+  const backhand = groundstroke && side < 0 && grounded;
+  const phase = swingProgress ?? 0;
+  const coil = backhand ? interpolate(clamp01(input.chargeRatio * 3), 1, smoothstep(phase / 0.22))
+    * (1 - smoothstep((phase - 0.24) / 0.41)) : 0;
+  const release = backhand ? smoothstep((phase - 0.32) / 0.35) * (1 - smoothstep((phase - 0.67) / 0.33)) : 0;
+  const bend = coil * 0.26 + plant * (0.16 + low * 0.52);
+  const p = input.serveProgress ?? 0;
+  const pulse = (start: number, peak: number, end: number) =>
+    smoothstep((p - start) / (peak - start)) * (1 - smoothstep((p - peak) / (end - peak)));
+  const load = pulse(0, 0.44, 0.63);
+  const drive = pulse(0.47, 0.65, 0.82);
+  const landing = pulse(0.65, 0.8, 1);
+  const toss = smoothstep(p / 0.34) * (1 - smoothstep((p - 0.42) / 0.27));
   const bodyBounce = gaitAmount > 0
     ? Math.max(0, Math.sin(gaitPhase * 2)) * settings.bodyBounceMeters * gaitAmount
     : 0;
   const swingLean = swingArc * settings.swingLeanRadians;
-  const weightShift = swingArc * settings.weightShiftMeters;
+  const weightShift = swingArc * settings.weightShiftMeters * turn;
 
   return {
     bodyPosition: {
-      x: sideStep * settings.weightShiftMeters * 0.35 + weightShift,
-      y: bodyBounce + smashPreparation * smashBodyLiftMeters,
-      z: 0,
+      x: sideStep * settings.weightShiftMeters * 0.35 + weightShift - coil * 0.13 + release * 0.07,
+      y: bodyBounce + smashPreparation * smashBodyLiftMeters - bend * 0.18 - load * 0.085 + drive * 0.115 - landing * 0.04,
+      z: -0.12 * release - 0.09 * landing - 0.05 * plant,
     },
     bodyRotation: {
       x:
-        -movementAmount * longitudinalDirection * settings.forwardLeanRadians -
+        load * 0.13 - landing * 0.25 - bend * 0.19 - movementAmount * longitudinalDirection * settings.forwardLeanRadians -
         swingLean +
         smashPreparation * smashPreparationLeanRadians +
         divePoseAmount * settings.forwardLeanRadians * 0.35,
-      y: torsoTwist,
+      y: backhand ? 1.02 * coil + 0.34 * swingArc - 0.54 * release : torsoTwist * (groundstroke ? 2 : 1) + shoulderReach * 0.85 - load * 0.21 + drive * 0.29 + landing * 0.36,
       z:
-        -directionX * movementAmount * settings.lateralLeanRadians -
+        coil * 0.14 - release * 0.09 - load * 0.14 + drive * 0.16 - directionX * movementAmount * settings.lateralLeanRadians -
         sideStep * sideStepBodySwayRadians -
-        swingArc * swingLean * 0.35,
+        swingArc * swingLean * turn * 0.35,
     },
-    leftLegRotationX: stride - jumpFold + diveFold * 0.55,
-    rightLegRotationX: -stride - jumpFold - diveFold,
+    leftLegRotationX: stride - bend * 0.5 - load * 0.18 - jumpFold + diveFold * 0.55,
+    rightLegRotationX: 0.24 * coil + 0.13 * release - stride - bend * 0.5 - load * 0.18 - landing * 0.41 - jumpFold - diveFold,
     leftLegRotationZ: sideStep * sideStepSwingRadians,
-    rightLegRotationZ: -sideStep * sideStepSwingRadians,
+    rightLegRotationZ: -0.19 * coil - sideStep * sideStepSwingRadians,
     leftKneeRotationX:
-      gaitAmount * (0.08 + Math.max(0, -gaitWave) * kneeBendRadians) +
+      bend + load * 0.38 + landing * 0.2 + gaitAmount * (0.08 + Math.max(0, -gaitWave) * kneeBendRadians) +
       jumpBlend * kneeBendRadians +
       divePoseAmount * settings.diveLegFoldRadians * 0.5,
     rightKneeRotationX:
-      gaitAmount * (0.08 + Math.max(0, gaitWave) * kneeBendRadians) +
+      bend + load * 0.38 + landing * 0.2 + gaitAmount * (0.08 + Math.max(0, gaitWave) * kneeBendRadians) +
       jumpBlend * kneeBendRadians +
       divePoseAmount * settings.diveLegFoldRadians * 0.5,
     leftArmRotationX:
-      -stride * 0.7 - swingArc * 0.2 - divePoseAmount * settings.diveArmReachRadians,
-    leftArmRotationZ: -sideStep * sideStepArmSwingRadians,
+      toss * 2.58 - stride * 0.7 + (groundstroke ? 0.66 * turn : -0.2) * swingArc - divePoseAmount * settings.diveArmReachRadians,
+    leftArmRotationZ: -0.46 * release + toss * 0.27 - plant * 0.39 - sideStep * sideStepArmSwingRadians,
     leftElbowRotationX:
-      elbowBendRadians * (1 - divePoseAmount) +
+      elbowBendRadians * (1 - divePoseAmount) * (1 - toss * 0.86) +
       gaitAmount * Math.max(0, gaitWave) * 0.16,
   };
 }
@@ -228,7 +255,7 @@ export function calculatePlayerRootRotation(input: {
   const progress = smoothstep(clamp01(input.diveProgress));
   const directionLength = Math.hypot(diveDirectionX, diveDirectionZ);
   const diveYaw = directionLength > 0
-    ? Math.atan2(diveDirectionX / directionLength, -diveDirectionZ / directionLength)
+    ? Math.atan2(-diveDirectionX / directionLength, -diveDirectionZ / directionLength)
     : stanceYawRadians;
   const yawDelta = shortestAngleDelta(stanceYawRadians, diveYaw);
 

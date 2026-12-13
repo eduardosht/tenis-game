@@ -59,6 +59,7 @@ export type LobbyPlayer = {
   sessionId: string;
   displayName: string;
   ready: boolean;
+  timeSlowSlot: 0 | 1 | 2;
 };
 
 export type LobbyPhase = "waiting" | "ready" | "in_progress" | "interrupted" | "completed" | "closed";
@@ -98,7 +99,7 @@ export class LobbySession {
     if (this.players.length >= 2) return this.error("room_closed");
 
     const id: MatchPlayerId = this.players.length === 0 ? "player1" : "player2";
-    this.players.push({ id, sessionId, displayName, ready: false });
+    this.players.push({ id, sessionId, displayName, ready: false, timeSlowSlot: 0 });
     return OK;
   }
 
@@ -120,6 +121,17 @@ export class LobbySession {
     this.phase = this.players.length === 2 && this.players.every((candidate) => candidate.ready)
       ? "ready"
       : "waiting";
+    return OK;
+  }
+
+  setTimeSlowSlot(sessionId: string, slot: 0 | 1 | 2): LobbyResult {
+    if (this.phase !== "waiting" && this.phase !== "ready") return this.error("invalid_phase");
+    const player = this.players.find((candidate) => candidate.sessionId === sessionId);
+    if (!player) return this.error("invalid_message");
+    if (player.timeSlowSlot === slot) return OK;
+    player.timeSlowSlot = slot;
+    this.players.forEach((candidate) => { candidate.ready = false; });
+    this.phase = "waiting";
     return OK;
   }
 

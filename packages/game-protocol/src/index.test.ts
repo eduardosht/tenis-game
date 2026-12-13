@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isInput, MESSAGE_TYPES, type Input, type PrivateState, type Snapshot } from "./index.js";
+import { isInput, isSelectLoadoutMessage, MESSAGE_TYPES, type Input, type PrivateState, type Snapshot } from "./index.js";
 
 describe("documented game protocol contracts", () => {
   it("accepts a sequenced movement state with sprint and current aim", () => {
@@ -59,5 +59,12 @@ describe("documented game protocol contracts", () => {
     expect(snapshot.tick).toBe(120);
     expect(privateState.ackSeq).toBe(8);
     expect(MESSAGE_TYPES).toContain("privateState");
+    expect(MESSAGE_TYPES).toContain("selectLoadout");
+  });
+
+  it("validates loadout selection without accepting client-owned identity fields", () => {
+    expect(isSelectLoadoutMessage({ timeSlowSlot: 2 })).toBe(true);
+    expect(isSelectLoadoutMessage({ timeSlowSlot: 3 })).toBe(false);
+    expect(isSelectLoadoutMessage({ timeSlowSlot: 1, playerId: "player1" })).toBe(false);
   });
 });

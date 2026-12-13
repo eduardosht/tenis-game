@@ -49,4 +49,14 @@ describe("local training controls and stats", () => {
       errors: 0,
     });
   });
+
+  it("switches between the three local training modes", () => {
+    const store = useTrainingStore.getState();
+    store.setMode("serve");
+    expect(useTrainingStore.getState().mode).toBe("serve");
+    useTrainingStore.getState().setMode("robot");
+    expect(useTrainingStore.getState().mode).toBe("robot");
+    useTrainingStore.getState().reset();
+    expect(useTrainingStore.getState().mode).toBe("rally");
+  });
 });

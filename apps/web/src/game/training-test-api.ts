@@ -1,5 +1,13 @@
 export type TrainingTestSnapshot = Readonly<{
   status: "initializing" | "ready" | "error";
+  mode: "rally" | "serve" | "robot";
+  robotReturns: number;
+  robotVisible: boolean;
+  robotPosition: Readonly<{ x: number; z: number }> | null;
+  robotReturnTarget: Readonly<{ x: number; z: number }> | null;
+  serveProgress: number | null;
+  serveContacted: boolean;
+  serveTarget: Readonly<{ x: number; z: number }> | null;
   error: string | null;
   countdown: number | null;
   player: Readonly<{ x: number; z: number }> | null;
@@ -25,6 +33,7 @@ export type TrainingTestSnapshot = Readonly<{
   ballTrailPointCount: number;
   swing: Readonly<{
     kind: "regular" | "smash" | "dive";
+    strokeSide: "forehand" | "backhand";
     elapsed: number;
     chargeRatio: number;
     contactTargetWorld: Readonly<{ x: number; y: number; z: number }> | null;
@@ -35,6 +44,7 @@ export type TrainingTestSnapshot = Readonly<{
   errors: number;
   ball: Readonly<{ x: number; y: number; z: number }> | null;
   ballVelocity: Readonly<{ x: number; y: number; z: number }> | null;
+  aim: Readonly<{ x: number; z: number }>;
   playerMotion: Readonly<{
     phase: "grounded" | "jumping" | "diving" | "recovering";
     height: number;
@@ -55,6 +65,8 @@ export type TrainingTestSnapshot = Readonly<{
     beanBodyVisible: boolean;
     faceRimVisible: boolean;
     facePanelVisible: boolean;
+    headbandVisible: boolean;
+    visibleShoeCount: number;
     visibleEyeCount: number;
     gripPalmVisible: boolean;
     visibleGripFingerCount: number;

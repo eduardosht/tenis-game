@@ -11,10 +11,11 @@ declare global {
     id: "player1" | "player2";
     displayName: string;
     ready: boolean;
+    timeSlowSlot: number;
     x: number;
     z: number;
     sprinting: boolean;
-    swingType: "" | "regular" | "smash";
+    swingType: "" | "regular" | "backhand" | "smash";
     swingStartTick: number;
     swingChargeRatio: number;
   }
@@ -41,6 +42,8 @@ declare global {
     scorePhase: string;
     intervalRemainingMs: number;
     scoreWinner: string;
+    timeSlowOwner: string;
+    timeSlowEndsAt: number;
     servingPlayer: string;
     serveSide: string;
     players: {

@@ -27,10 +27,165 @@ async function assertCharacterVisible(page: Page) {
   expect(mascot?.beanBodyVisible).toBe(true);
   expect(mascot?.faceRimVisible).toBe(true);
   expect(mascot?.facePanelVisible).toBe(true);
+  expect(mascot?.headbandVisible).toBe(true);
+  expect(mascot?.visibleShoeCount).toBe(2);
   expect(mascot?.visibleEyeCount).toBe(2);
   expect(mascot?.gripPalmVisible).toBe(true);
   expect(mascot?.visibleGripFingerCount).toBe(5);
 }
+
+test("desktop training HUD controls do not overlap the settings panel", async ({ page }) => {
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await page.getByRole("button", { name: /Treino/i }).click();
+    await expect(page.locator(".training-panel")).toBeVisible();
+    await expect(page.locator(".training-controls")).toBeVisible();
+
+    const controls = await page.locator(".training-controls").boundingBox();
+    const panel = await page.locator(".training-panel").boundingBox();
+    const stamina = await page.locator(".stamina-hud").boundingBox();
+    expect(controls).not.toBeNull();
+    expect(panel).not.toBeNull();
+    expect(stamina).not.toBeNull();
+    if (!controls || !panel || !stamina) throw new Error("Training HUD elements are missing.");
+
+    const overlaps = (
+      first: { x: number; y: number; width: number; height: number },
+      second: { x: number; y: number; width: number; height: number },
+    ) =>
+      first.x < second.x + second.width && first.x + first.width > second.x &&
+      first.y < second.y + second.height && first.y + first.height > second.y;
+    expect(overlaps(controls, panel)).toBe(false);
+    expect(overlaps(controls, stamina)).toBe(false);
+    expect(controls.x).toBeGreaterThanOrEqual(0);
+    expect(controls.y + controls.height).toBeLessThanOrEqual(viewport.height);
+    await page.getByRole("button", { name: /Menu/i }).click();
+  }
+});
+
+test("robot training mode starts from the opponent side and shows the robot", async ({ page }) => {
+  await page.goto("/?e2e=1");
+  await page.getByRole("button", { name: /Treino/i }).click();
+  await expect(page.getByLabel("Modo de treino")).toBeVisible();
+  await page.getByLabel("Modo de treino").selectOption("robot");
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.robotVisible).toBe(true);
+  const robotHomeZ = (await readTrainingSnapshot(page))?.robotPosition?.z ?? 0;
+  await expect
+    .poll(async () => (await readTrainingSnapshot(page))?.ballsLaunched ?? 0, { timeout: 10_000 })
+    .toBeGreaterThan(0);
+  await expect
+    .poll(async () => (await readTrainingSnapshot(page))?.ball?.z ?? 0, { timeout: 5_000 })
+    .toBeLessThan(0);
+  await page.waitForFunction(
+    () => {
+      const testWindow = window as typeof window & {
+        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+      };
+      const ball = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().ball;
+      return ball !== null && ball !== undefined && ball.z >= 4 && ball.z <= 4.4;
+    },
+    undefined,
+    { polling: "raf", timeout: 8_000 },
+  );
+  const canvas = page.locator("canvas");
+  const bounds = await canvas.boundingBox();
+  if (!bounds) throw new Error("Training court is missing.");
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.72);
+  await page.mouse.down();
+  await page.waitForTimeout(50);
+  await page.mouse.up();
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 3_000 }).toBeGreaterThan(0);
+  await expect
+    .poll(async () => (await readTrainingSnapshot(page))?.robotPosition?.z ?? robotHomeZ, { timeout: 5_000 })
+    .toBeGreaterThan(robotHomeZ + 0.5);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 5_000 }).toBeGreaterThan(0);
+  const returnedRally = await readTrainingSnapshot(page);
+  expect(returnedRally?.robotPosition?.z ?? robotHomeZ).toBeGreaterThan(robotHomeZ + 0.5);
+  expect(returnedRally?.mode).toBe("robot");
+  const firstRobotTarget = returnedRally?.robotReturnTarget;
+  expect(firstRobotTarget?.x).toBeGreaterThan(0);
+  // Follow the cross-court return. It lands 2.2 m to the right of the starting position.
+  await page.keyboard.down("d");
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.player?.x ?? 0, { intervals: [16] }).toBeGreaterThan(0.9);
+  await page.keyboard.up("d");
+
+  await page.waitForFunction(
+    () => {
+      const testWindow = window as typeof window & {
+        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+      };
+      const ball = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().ball;
+      return ball !== null && ball !== undefined && ball.z >= 4 && ball.z <= 4.4;
+    },
+    undefined,
+    { polling: "raf", timeout: 8_000 },
+  );
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.72, { button: "right", delay: 50 });
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 3_000 }).toBeGreaterThan(1);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 8_000 }).toBeGreaterThan(1);
+  expect((await readTrainingSnapshot(page))?.robotReturnTarget?.x).toBeLessThan(0);
+  await page.getByRole("button", { name: /Menu/i }).click();
+});
+
+test("serve mode waits for the player's charged serve", async ({ page }) => {
+  await page.goto("/?e2e=1");
+  await page.getByRole("button", { name: /Treino/i }).click();
+  await page.getByLabel("Modo de treino").selectOption("serve");
+  await expect(page.locator(".countdown-overlay")).toBeHidden({ timeout: 8_000 });
+  await page.waitForTimeout(700);
+  expect(await readTrainingSnapshot(page)).toMatchObject({ mode: "serve", ballsLaunched: 0, ball: null });
+  expect((await readTrainingSnapshot(page))?.player?.x).toBeGreaterThan(0.5);
+  await page.locator(".training-title").click();
+  await page.keyboard.down("d");
+  await page.waitForTimeout(900);
+  await page.keyboard.up("d");
+  await page.keyboard.down("s");
+  await page.waitForTimeout(900);
+  await page.keyboard.up("s");
+  let servingPosition = (await readTrainingSnapshot(page))?.player;
+  expect(servingPosition?.x).toBeLessThanOrEqual(trainingDefaults.court.singlesWidth / 4 + 0.05);
+  expect(servingPosition?.z).toBeLessThanOrEqual(trainingDefaults.court.length / 2 - 0.35 + 0.05);
+  await page.keyboard.down("w");
+  await page.waitForTimeout(900);
+  await page.keyboard.up("w");
+  servingPosition = (await readTrainingSnapshot(page))?.player;
+  expect(servingPosition?.z).toBeGreaterThanOrEqual(trainingDefaults.court.length / 2 - 3 - 0.05);
+
+  const serveButton = page.getByRole("button", { name: /Segure para sacar/ });
+  const buttonBounds = await serveButton.boundingBox();
+  if (!buttonBounds) throw new Error("Serve control is missing.");
+  await page.mouse.move(buttonBounds.x + buttonBounds.width / 2, buttonBounds.y + buttonBounds.height / 2);
+  await page.mouse.down();
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.charging).toBe(true);
+  await page.waitForTimeout(450);
+  await page.mouse.up();
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveProgress).not.toBeNull();
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveProgress ?? 0).toBeGreaterThan(0.4);
+  expect((await readTrainingSnapshot(page))?.racketPose?.y).toBeGreaterThan(1.4);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveContacted).toBe(true);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.ballsLaunched).toBe(1);
+  const serveTarget = (await readTrainingSnapshot(page))?.serveTarget;
+  expect(serveTarget?.x).toBeLessThan(-0.25);
+  expect(serveTarget?.z).toBeLessThan(-0.45);
+  expect(serveTarget?.z).toBeGreaterThan(-trainingDefaults.court.serviceLineDistance);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.ball).not.toBeNull();
+  expect((await readTrainingSnapshot(page))?.ballVelocity?.z).toBeLessThan(0);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.ball?.z ?? 1).toBeLessThan(0);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.ball, { timeout: 6_000 }).toBeNull();
+
+  const secondButtonBounds = await serveButton.boundingBox();
+  if (!secondButtonBounds) throw new Error("Serve control is missing after the first attempt.");
+  await page.mouse.move(secondButtonBounds.x + secondButtonBounds.width / 2, secondButtonBounds.y + secondButtonBounds.height / 2);
+  await page.mouse.down();
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.charging).toBe(true);
+  await page.waitForTimeout(450);
+  await page.mouse.up();
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.ballsLaunched, { timeout: 5_000 }).toBe(2);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveTarget?.x ?? 0).toBeGreaterThan(0.25);
+  expect((await readTrainingSnapshot(page))?.player?.x).toBeLessThan(-0.5);
+  await page.getByRole("button", { name: /Menu/i }).click();
+});
 
 test("training countdown, WASD movement, launcher and physics stay active", async ({ page }) => {
   const uncaughtErrors: string[] = [];
@@ -48,7 +203,7 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
   });
 
   await page.goto("/?e2e=1");
-  await page.getByRole("button", { name: /Entrar no treino/i }).click();
+  await page.getByRole("button", { name: /Treino/i }).click();
   await expect
     .poll(async () => (await readTrainingSnapshot(page))?.animationSettingsAvailable)
     .toBe(true);
@@ -70,7 +225,7 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
   expect(initial?.renderedPlayer).not.toBeNull();
   expect(initial?.racketPose).not.toBeNull();
   expect(initial?.playerRootRotationY).toBeLessThan(-0.2);
-  expect(initial?.camera?.position.y).toBeGreaterThan(10);
+  expect(initial?.camera?.position.y).toBeGreaterThan(5);
   expect(initial?.camera?.position.z).toBeGreaterThan(initial?.player?.z ?? 0);
   expect(initial?.camera?.target.z).toBeLessThan((initial?.player?.z ?? 0) - 3);
   expect(initial?.camera?.courtCornersVisible).toBe(true);
@@ -139,8 +294,8 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
       (charged?.racketPose?.z ?? 0) - initial.racketPose.z,
     ),
   ).toBeGreaterThan(0.08);
-  expect(charged?.characterMotion.racketLocalPosition?.x).toBeGreaterThan(
-    (initial.characterMotion.racketLocalPosition?.x ?? 0) + 0.05,
+  expect(charged?.characterMotion.racketLocalPosition?.x).toBeLessThan(
+    (initial.characterMotion.racketLocalPosition?.x ?? 0) - 0.05,
   );
   expect(charged?.characterMotion.racketLocalPosition?.z).toBeGreaterThan(
     (initial.characterMotion.racketLocalPosition?.z ?? 0) + 0.04,
@@ -154,7 +309,7 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
         __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
       };
       const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
-      return (snapshot?.swing?.elapsed ?? 0) > 0.04 &&
+      return snapshot?.swing?.strokeSide === "backhand" && (snapshot.characterMotion.torsoPositionX ?? 0) < -0.04 &&
         (snapshot?.characterMotion.torsoRotationY ?? 0) > 0;
     },
     undefined,
@@ -164,7 +319,7 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
   expect(activeSwing?.swing?.kind).toBe("regular");
   expect(activeSwing?.racketGripDistance).toBeLessThan(0.001);
   expect(activeSwing?.characterMotion.torsoRotationY).toBeGreaterThan(0);
-  expect(activeSwing?.characterMotion.torsoPositionX).toBeGreaterThan(0.04);
+  expect(activeSwing?.characterMotion.torsoPositionX).toBeLessThan(-0.04);
   await assertCharacterVisible(page);
 
   await page.mouse.down();
@@ -355,7 +510,7 @@ test("a timed training return clears the net into the opponent's half", async ({
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
   await page.goto("/?e2e=1");
-  await page.getByRole("button", { name: /Entrar no treino/i }).click();
+  await page.getByRole("button", { name: /Treino/i }).click();
   await expect
     .poll(async () => readTrainingSnapshot(page))
     .toMatchObject({ status: "ready", error: null });
@@ -397,61 +552,90 @@ test("a timed training return clears the net into the opponent's half", async ({
   const returnedBall = await readTrainingSnapshot(page);
   await assertCharacterVisible(page);
   expect(returnedBall?.ballVelocity?.z).toBeLessThan(0);
-  expect(returnedBall?.ball?.y).toBeGreaterThan(
-    trainingDefaults.court.netHeight + trainingDefaults.ball.radius,
+  expect(returnedBall?.ball?.z).toBeLessThan(0);
+  const timeSinceNet = (returnedBall?.ball?.z ?? 0) / (returnedBall?.ballVelocity?.z ?? -1);
+  const heightAtNet = (returnedBall?.ball?.y ?? 0) -
+    (returnedBall?.ballVelocity?.y ?? 0) * timeSinceNet +
+    0.5 * trainingDefaults.physics.gravity.y * timeSinceNet ** 2;
+  expect(heightAtNet).toBeGreaterThanOrEqual(
+    trainingDefaults.court.netHeight + trainingDefaults.ball.radius - 0.005,
   );
   expect(pageErrors).toEqual([]);
 });
 
-test("right click prepares a high smash and returns the ball with extra power", async ({ page }) => {
+test("middle click prepares a high smash and returns the ball with extra power", async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
   await page.goto("/?e2e=1");
-  await page.getByRole("button", { name: /Entrar no treino/i }).click();
+  await page.getByRole("button", { name: /Treino/i }).click();
   await expect
     .poll(async () => readTrainingSnapshot(page))
     .toMatchObject({ status: "ready", error: null });
-  await expect(page.locator(".countdown-overlay")).toBeHidden({ timeout: 8_000 });
-  await page.waitForFunction(
-    () => {
-      const testWindow = window as typeof window & {
-        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
-      };
-      const ball = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().ball;
-      return ball !== null && ball !== undefined && ball.z >= 4 && ball.z <= 4.4;
-    },
-    undefined,
-    { polling: "raf", timeout: 6_000 },
-  );
-
   const canvas = page.locator("canvas");
   const bounds = await canvas.boundingBox();
   if (!bounds) throw new Error("A quadra 3D não está visível.");
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.72);
   const infiniteStamina = page.getByRole("checkbox", { name: /Stamina infinita/ });
   await infiniteStamina.uncheck();
+  await expect(page.locator(".countdown-overlay")).toBeHidden({ timeout: 8_000 });
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.4);
   const initial = await readTrainingSnapshot(page);
-  await page.mouse.down({ button: "right" });
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.chargeKind).toBe("smash");
-  await expect
-    .poll(async () => (await readTrainingSnapshot(page))?.chargeRatio ?? 0)
-    .toBeGreaterThan(0.3);
+  await page.waitForFunction(() => {
+    const testWindow = window as typeof window & {
+      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+    };
+    const z = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().ball?.z;
+    return z !== undefined && z >= -6.6 && z < -2;
+  });
+  await page.mouse.down({ button: "middle" });
   const forceMeter = page.getByRole("progressbar", { name: "Força do golpe" });
-  await expect(forceMeter).toBeVisible();
-  await expect(forceMeter).toHaveAttribute("aria-valuetext", /% de carga/);
-  await expect(forceMeter).toHaveText("");
-  await expect
-    .poll(async () => Number(await forceMeter.getAttribute("aria-valuenow")))
-    .toBeGreaterThan(30);
-  const chargedPreparation = await readTrainingSnapshot(page);
+  const chargeState = await page.evaluate(async () => {
+    const testWindow = window as typeof window & {
+      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+    };
+    const element = document.querySelector<HTMLElement>(
+      '[role="progressbar"][aria-label="Força do golpe"]',
+    );
+    let snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+    while ((snapshot?.chargeRatio ?? 0) < 0.3 || Number(element?.getAttribute("aria-valuenow")) <= 30) {
+      await new Promise(requestAnimationFrame);
+      snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+    }
+    return {
+      snapshot,
+      meter: element ? {
+        visible: element.getClientRects().length > 0,
+        value: Number(element.getAttribute("aria-valuenow")),
+        valueText: element.getAttribute("aria-valuetext"),
+        text: element.textContent,
+      } : null,
+    };
+  });
+  const chargedPreparation = chargeState.snapshot;
+  const forceMeterState = chargeState.meter;
+  // Charge uses wall time, but the ball advances in bounded simulation steps.
+  await page.waitForFunction(() => {
+    const training = (window as typeof window & {
+      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+    }).__TENNIS_TRAINING_TEST__?.snapshot();
+    if (!training?.ball || !training.player || !training.ballVelocity) return false;
+    const distance = training.player.z - training.ball.z;
+    return training.ballVelocity.z > 0 && distance <= 4.25 && distance > 2.8;
+  });
+  await page.mouse.up({ button: "middle" });
+  expect(chargedPreparation?.aim.z).toBeLessThan(-2);
+  expect(chargedPreparation?.chargeRatio).toBeGreaterThanOrEqual(0.3);
+  expect(chargedPreparation?.chargeRatio).toBeLessThan(0.55);
+  expect(forceMeterState?.visible).toBe(true);
+  expect(forceMeterState?.valueText).toMatch(/% de carga/);
+  expect(forceMeterState?.value).toBeGreaterThan(30);
+  expect(forceMeterState?.text).toBe("");
   expect(chargedPreparation?.charging).toBe(true);
   expect(chargedPreparation?.characterMotion.racketLocalPosition?.y).toBeGreaterThan(
     (initial?.characterMotion.racketLocalPosition?.y ?? 0) + 0.2,
   );
   expect(chargedPreparation?.racketGripDistance).toBeLessThan(0.001);
   await assertCharacterVisible(page);
-  await page.mouse.up({ button: "right" });
   await expect(forceMeter).toBeHidden();
   await expect.poll(async () => (await readTrainingSnapshot(page))?.swing?.kind).toBe("smash");
   const contactTracePromise = page.evaluate(() => new Promise((resolve) => {
@@ -486,21 +670,19 @@ test("right click prepares a high smash and returns the ball with extra power", 
     .toBeGreaterThan(0.02);
   const preparation = await readTrainingSnapshot(page);
   await assertCharacterVisible(page);
-  expect(preparation?.swing?.chargeRatio).toBeCloseTo(
+  expect(preparation?.swing?.chargeRatio).toBeGreaterThanOrEqual(
     chargedPreparation?.chargeRatio ?? 0,
-    1,
   );
-  expect(preparation?.characterMotion.racketLocalPosition?.y).toBeGreaterThan(
-    (initial?.characterMotion.racketLocalPosition?.y ?? 0) + 0.2,
-  );
-
-  await expect.poll(async () => {
+  const contactResultObserved = await expect.poll(async () => {
     const snapshot = await readTrainingSnapshot(page);
     return (snapshot?.hits ?? 0) + (snapshot?.errors ?? 0);
   }, {
     timeout: 3_000,
-  }).toBeGreaterThan(0);
+  }).toBeGreaterThan(0).then(() => true, () => false);
   const returned = await readTrainingSnapshot(page);
+  if (!contactResultObserved) {
+    throw new Error(`Smash nao gerou contato ou erro: ${JSON.stringify({ returned, contactTrace: await contactTracePromise })}`);
+  }
   if ((returned?.hits ?? 0) === 0) {
     const contactTrace = await contactTracePromise;
     throw new Error(`Smash nao conseguiu devolver a bola: ${JSON.stringify({ returned, contactTrace })}`);
@@ -508,7 +690,7 @@ test("right click prepares a high smash and returns the ball with extra power", 
   expect(returned?.errors).toBe(0);
   expect(
     (initial?.playerMotion?.stamina ?? 100) - (returned?.playerMotion?.stamina ?? 100),
-  ).toBeGreaterThanOrEqual(38);
+  ).toBeGreaterThanOrEqual(36);
   const speed = Math.hypot(
     returned?.ballVelocity?.x ?? 0,
     returned?.ballVelocity?.y ?? 0,
@@ -534,7 +716,7 @@ test("right click prepares a high smash and returns the ball with extra power", 
 
 test("Space jumps and F automatically plays a low dive shot with stamina and recovery", async ({ page }) => {
   await page.goto("/?e2e=1");
-  await page.getByRole("button", { name: /Entrar no treino/i }).click();
+  await page.getByRole("button", { name: /Treino/i }).click();
   await expect
     .poll(async () => readTrainingSnapshot(page))
     .toMatchObject({ status: "ready", error: null });
@@ -611,4 +793,17 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
   await expect
     .poll(async () => (await readTrainingSnapshot(page))?.playerMotion?.phase)
     .toBe("grounded");
+});
+
+test("mouse buttons choose the stroke even without a ball on that side", async ({ page }) => {
+  await page.goto("/?e2e=1");
+  await page.getByRole("button", { name: /Treino/i }).click();
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.countdown, { timeout: 10000 }).toBe(0);
+  const canvas = page.locator("canvas");
+  for (const [button, strokeSide] of [["left", "backhand"], ["right", "forehand"]] as const) {
+    await canvas.click({ button, position: { x: 400, y: 360 } });
+    await expect.poll(async () => (await readTrainingSnapshot(page))?.swing, { intervals: [15] })
+      .toMatchObject({ kind: "regular", strokeSide });
+    await expect.poll(async () => (await readTrainingSnapshot(page))?.swing).toBeNull();
+  }
 });

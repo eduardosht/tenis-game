@@ -1,7 +1,16 @@
 import * as THREE from "three";
 
+/** Bend the right elbow away from the ribs, straightening as the grip moves out. */
+export function placeRacketElbow(elbow: THREE.Vector3, shoulder: THREE.Vector3, hand: THREE.Vector3) {
+  const bend = THREE.MathUtils.clamp(0.35 - shoulder.distanceTo(hand) * 0.31, 0.035, 0.23);
+  elbow.lerpVectors(shoulder, hand, 0.5);
+  elbow.x += bend;
+  elbow.y -= bend * 0.7;
+  elbow.z += bend * 0.4 - THREE.MathUtils.smoothstep(shoulder.x - hand.x, 0.2, 0.85) * 0.23;
+}
+
 /** Grip center on the wrapped handle, used to keep the player's hand attached. */
-export const RACKET_GRIP_ANCHOR = { x: 0, y: -0.91, z: 0.02 } as const;
+export const RACKET_GRIP_ANCHOR = { x: 0, y: -1.01, z: 0.02 } as const;
 
 export function getRacketGripOffset(scale: number) {
   if (!Number.isFinite(scale) || scale <= 0) return { x: 0, y: 0, z: 0 };
@@ -69,6 +78,7 @@ export function createRacketAccentGeometry() {
 /** A crossing bed of strings contained by the oval head. */
 export function createRacketStringGeometry() {
   const positions: number[] = [];
+  const indices: number[] = [];
   const verticalCount = 13;
   const horizontalCount = 17;
   const innerRadiusX = 0.242;
@@ -79,19 +89,32 @@ export function createRacketStringGeometry() {
     const x = THREE.MathUtils.lerp(-0.215, 0.215, index / (verticalCount - 1));
     const normalizedX = x / innerRadiusX;
     const yExtent = innerRadiusY * Math.sqrt(1 - normalizedX * normalizedX);
-    positions.push(x, -yExtent, stringZ, x, yExtent, stringZ);
+    addStringRibbon(positions, indices, x, -yExtent, x, yExtent, stringZ, 0.0035);
   }
 
   for (let index = 0; index < horizontalCount; index += 1) {
     const y = THREE.MathUtils.lerp(-0.285, 0.285, index / (horizontalCount - 1));
     const normalizedY = y / innerRadiusY;
     const xExtent = innerRadiusX * Math.sqrt(1 - normalizedY * normalizedY);
-    positions.push(-xExtent, y, stringZ, xExtent, y, stringZ);
+    addStringRibbon(positions, indices, -xExtent, y, xExtent, y, stringZ + 0.001, 0.0035);
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
   return geometry;
+}
+
+function addStringRibbon(positions: number[], indices: number[], x1: number, y1: number, x2: number, y2: number, z: number, width: number) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const length = Math.hypot(dx, dy) || 1;
+  const ox = (-dy / length) * width * 0.5;
+  const oy = (dx / length) * width * 0.5;
+  const base = positions.length / 3;
+  positions.push(x1 + ox, y1 + oy, z, x1 - ox, y1 - oy, z, x2 + ox, y2 + oy, z, x2 - ox, y2 - oy, z);
+  indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
 }
 
 export function createRacketThroatGeometry(side: -1 | 1) {
@@ -105,7 +128,7 @@ export function createRacketThroatGeometry(side: -1 | 1) {
 }
 
 export function createRacketHandleGeometry() {
-  return new THREE.CylinderGeometry(0.036, 0.042, 0.56, 8, 1, false);
+  return new THREE.CylinderGeometry(0.025, 0.028, 0.56, 8, 1, false);
 }
 
 /** Raised diagonal tape around the handle, instead of a smooth plain cylinder. */
@@ -115,7 +138,7 @@ export function createRacketGripWrapGeometry() {
   const points = Array.from({ length: segments + 1 }, (_, index) => {
     const progress = index / segments;
     const angle = progress * turns * Math.PI * 2;
-    const radius = THREE.MathUtils.lerp(0.039, 0.035, progress);
+    const radius = THREE.MathUtils.lerp(0.023, 0.02, progress);
     return new THREE.Vector3(
       Math.cos(angle) * radius,
       -0.53 - progress * 0.53,
@@ -123,11 +146,11 @@ export function createRacketGripWrapGeometry() {
     );
   });
   const curve = new THREE.CatmullRomCurve3(points);
-  return new THREE.TubeGeometry(curve, segments, 0.004, 5, false);
+  return new THREE.TubeGeometry(curve, segments, 0.0035, 6, false);
 }
 
 export function createRacketButtCapGeometry() {
-  return new THREE.CylinderGeometry(0.043, 0.05, 0.065, 8, 1, false);
+  return new THREE.CylinderGeometry(0.025, 0.03, 0.065, 8, 1, false);
 }
 
 type HeadDimensions = {

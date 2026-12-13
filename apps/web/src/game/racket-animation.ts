@@ -10,14 +10,67 @@ type RacketAnimationState = {
   chargeRatio?: number;
   swingProgress?: number;
   kind?: SwingKind;
+  strokeSide?: "forehand" | "backhand";
+  preparationBlend?: number;
+  serveProgress?: number;
   contactTarget?: Vector3;
   diveProgress?: number;
 };
+
+export const serveTiming = { release: 0.32, contact: 0.88, duration: 1.35 } as const;
+
+/** A raised guard keeps the grip by the hip and the strings visible beside the shoulder. */
+export function calculateGuardedPose(settings: RacketAnimationSettings, state: RacketAnimationState) {
+  const pose = calculateRacketPose(settings, state);
+  const p = state.serveProgress ?? state.swingProgress;
+  const guard = state.kind === "dive" ? 0 : p === undefined
+    ? 1 - smoothstep(clamp01(state.chargeRatio ?? 0))
+    : (state.serveProgress === undefined ? 1 - smoothstep(clamp01(state.chargeRatio ?? 0)) : 1) *
+        (1 - smoothstep(clamp01(p / 0.24))) + smoothstep(clamp01((p - 0.78) / 0.22));
+  return addPose(pose, {
+    position: { x: 0.42 * guard, y: 0.37 * guard + (state.kind === "smash" ? 0.15 * clamp01(state.chargeRatio ?? 0) * (1 - smoothstep(clamp01((p ?? 0) * 2))) : 0), z: -0.26 * guard },
+    rotation: { x: -0.36 * guard, y: 0, z: -0.31 * guard },
+  });
+}
 
 export function calculateRacketPose(
   settings: RacketAnimationSettings,
   state: RacketAnimationState = {},
 ): RacketPose {
+  if (state.serveProgress !== undefined) {
+    const progress = clamp01(state.serveProgress);
+    const keyframes: RacketPose[] = [
+      settings.rest,
+      {
+        // Compact preparation: bring the racket close before loading the toss.
+        position: { x: 0.48, y: 1.1, z: -0.32 },
+        rotation: { x: -0.22, y: -0.06, z: -0.12 },
+      },
+      {
+        // Trophy position with the hitting arm loaded, without circling the body.
+        position: { x: 0.61, y: 1.89, z: -0.34 },
+        rotation: { x: -0.42, y: 0.04, z: 0.08 },
+      },
+      {
+        // Short racket drop behind the shoulder, the real serve's loading position.
+        position: { x: 0.74, y: 1.47, z: -0.29 },
+        rotation: { x: -0.67, y: 0.08, z: -0.12 },
+      },
+      {
+        // Forward and upward acceleration meets the tossed ball above the shoulder.
+        position: { x: 0.08, y: 2.32, z: -0.79 },
+        rotation: { x: -0.38, y: 0.18, z: 0.32 },
+      },
+      {
+        // Follow through across the body after contact, then recover to ready.
+        position: { x: -0.22, y: 1.32, z: -0.72 },
+        rotation: { x: -0.21, y: 0.12, z: 0.82 },
+      },
+      settings.rest,
+    ];
+    return samplePoseSpline(keyframes, [0, 0.14, 0.37, 0.51, serveTiming.contact / serveTiming.duration, 0.82, 1], progress);
+  }
+
   if (state.kind === "dive") {
     const diveProgress = clamp01(state.diveProgress ?? 0);
     if (state.swingProgress === undefined) {
@@ -33,7 +86,7 @@ export function calculateRacketPose(
             settings.dive.followThrough,
             smoothstep((progress - 0.5) * 4),
           )
-        : settings.dive.followThrough;
+        : interpolatePose(settings.dive.followThrough, settings.dive.followThrough, 0);
     if (state.contactTarget) {
       const contactArc = Math.sin(progress * Math.PI);
       divePose.position.x +=
@@ -47,10 +100,41 @@ export function calculateRacketPose(
   }
 
   const chargeRatio = clamp01(state.chargeRatio ?? 0);
-  const backswing = addPose(settings.rest, settings.backswing);
-  const contact = addPose(settings.rest, settings.contact);
-  const followThrough = addPose(settings.rest, settings.followThrough);
-  const chargedPose = interpolatePose(settings.rest, backswing, smoothstep(chargeRatio));
+  const rest = settings.rest;
+  const backswing = addPose(rest, settings.backswing);
+  const contact = addPose(rest, settings.contact);
+  const followThrough = addPose(rest, settings.followThrough);
+  const chargedPose = interpolatePose(rest, backswing, smoothstep(chargeRatio));
+
+  if (state.kind === "regular" && state.strokeSide) {
+    const back = state.strokeSide === "backhand";
+    const blend = clamp01(state.preparationBlend ?? Number(back));
+    // The right hand crosses in front of the chest. Keep both strokes on one ready pose.
+    const leftSetup = {
+      position: { x: -0.72, y: 1.24, z: -0.63 },
+      rotation: { x: -0.24, y: 0.32, z: 0.96 },
+    };
+    const setup = interpolatePose(backswing, leftSetup, blend);
+    const start = interpolatePose(rest, setup, smoothstep(chargeRatio));
+    if (state.swingProgress === undefined) return start;
+    const target = state.contactTarget ?? { x: back ? -0.82 : 0.54, y: 1.1, z: -0.94 };
+    // An assisted return on the opposite side still plays the requested stroke.
+    const hit = { ...target, x: back ? Math.min(-0.48, target.x) : Math.max(0.18, target.x) };
+    const height = Math.max(-0.6, Math.min(0.7, hit.y - 1.1));
+    const sweep = back ? leftSetup : backswing;
+    const low = {
+      position: { x: sweep.position.x, y: 0.86 + height * 0.66, z: back ? -0.68 : -0.42 },
+      rotation: { x: -0.36, y: back ? 0.28 : -0.18, z: back ? 1.12 : -0.83 },
+    };
+    const impact = {
+      position: hit,
+      rotation: { x: -0.56, y: back ? -0.34 : 0.34, z: (back ? 1 : -1) * (0.82 - height * 0.63) },
+    };
+    const finish = back
+      ? { position: { x: 0.14, y: 1.73 + height * 0.35, z: -0.91 }, rotation: { x: -0.48, y: -0.26, z: 0.54 } }
+      : { position: { x: -0.55, y: 1.54 + height * 0.35, z: -0.76 }, rotation: { x: -0.34, y: 0.19, z: 0.96 } };
+    return samplePoseSpline([start, low, impact, finish, rest], [0, 0.27, 0.5, 0.76, 1], clamp01(state.swingProgress));
+  }
 
   if (state.swingProgress === undefined) {
     if (state.kind === "smash") {
@@ -69,7 +153,7 @@ export function calculateRacketPose(
   } else if (progress <= 0.75) {
     pose = interpolatePose(contact, followThrough, smoothstep((progress - 0.5) * 4));
   } else {
-    pose = interpolatePose(followThrough, settings.rest, smoothstep((progress - 0.75) * 4));
+    pose = interpolatePose(followThrough, rest, smoothstep((progress - 0.75) * 4));
   }
 
   if (state.contactTarget) {
@@ -90,6 +174,47 @@ export function calculateRacketPose(
   }
 
   return pose;
+}
+
+function samplePoseSpline(poses: RacketPose[], times: number[], progress: number): RacketPose {
+  let segment = times.findIndex((time, index) => index < times.length - 1 && progress <= times[index + 1]!);
+  if (segment < 0) segment = times.length - 2;
+  const from = poses[segment]!;
+  const to = poses[segment + 1]!;
+  const previous = poses[Math.max(0, segment - 1)]!;
+  const next = poses[Math.min(poses.length - 1, segment + 2)]!;
+  const startTime = times[segment]!;
+  const endTime = times[segment + 1]!;
+  const span = endTime - startTime;
+  const tangentFromScale = segment === 0
+    ? 0
+    : span / (times[segment + 1]! - times[segment - 1]!);
+  const tangentToScale = segment + 1 === poses.length - 1
+    ? 0
+    : span / (times[segment + 2]! - times[segment]!);
+  const amount = clamp01((progress - startTime) / span);
+  const position = {
+    x: splineValue(previous.position.x, from.position.x, to.position.x, next.position.x, amount, tangentFromScale, tangentToScale),
+    y: splineValue(previous.position.y, from.position.y, to.position.y, next.position.y, amount, tangentFromScale, tangentToScale),
+    z: splineValue(previous.position.z, from.position.z, to.position.z, next.position.z, amount, tangentFromScale, tangentToScale),
+  };
+  const rotation = {
+    x: splineValue(previous.rotation.x, from.rotation.x, to.rotation.x, next.rotation.x, amount, tangentFromScale, tangentToScale),
+    y: splineValue(previous.rotation.y, from.rotation.y, to.rotation.y, next.rotation.y, amount, tangentFromScale, tangentToScale),
+    z: splineValue(previous.rotation.z, from.rotation.z, to.rotation.z, next.rotation.z, amount, tangentFromScale, tangentToScale),
+  };
+  return { position, rotation };
+}
+
+function splineValue(previous: number, from: number, to: number, next: number, amount: number, tangentFromScale: number, tangentToScale: number) {
+  const tangentFrom = (to - previous) * tangentFromScale;
+  const tangentTo = (next - from) * tangentToScale;
+  const t2 = amount * amount;
+  const t3 = t2 * amount;
+  return (2 * t3 - 3 * t2 + 1) * from +
+    (t3 - 2 * t2 + amount) * tangentFrom +
+    (-2 * t3 + 3 * t2) * to +
+    (t3 - t2) * tangentTo;
 }
 
 function interpolatePose(from: RacketPose, to: RacketPose, amount: number): RacketPose {

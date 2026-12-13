@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="256" viewBox="0 0 2048 256">
+  <title>Tennis Duel — gabarito de publicidade 2048 × 256</title>
+  <rect width="2048" height="256" fill="#103e30"/>
+  <g id="guias-remover-antes-de-exportar" text-anchor="middle" font-family="Arial, sans-serif">
+    <rect x="104" y="32" width="1840" height="192" fill="none" stroke="#d2f529" stroke-width="2" stroke-dasharray="14 8"/>
+    <text x="1024" y="123" fill="#fff9ed" font-size="62" font-weight="900" font-style="italic">LOGO E MENSAGEM • 1840 × 192 px</text>
+    <text x="1024" y="177" fill="#d2f529" font-size="29">Fundo até as bordas • Remova as guias antes de exportar em 2048 × 256 px</text>
+  </g>
+</svg>

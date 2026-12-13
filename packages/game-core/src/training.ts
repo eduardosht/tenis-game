@@ -340,30 +340,6 @@ export function calculateShotSpeed(
   return Math.min(rallySpeed * chargeMultiplier * qualityMultiplier * staminaMultiplier, cap);
 }
 
-/** Moves a requested landing point farther from the net as the player charges the shot. */
-export function applyChargeToAim(
-  requestedAim: Vector2,
-  chargeRatio: number,
-  netClearance: number,
-  minimumDistanceMultiplier: number,
-  maximumDistanceMultiplier: number,
-): Vector2 {
-  const charge = clamp(Number.isFinite(chargeRatio) ? chargeRatio : 0, 0, 1);
-  const minimum = Number.isFinite(minimumDistanceMultiplier)
-    ? Math.max(0, minimumDistanceMultiplier)
-    : 1;
-  const maximum = Number.isFinite(maximumDistanceMultiplier)
-    ? Math.max(minimum, maximumDistanceMultiplier)
-    : minimum;
-  const distanceMultiplier = minimum + (maximum - minimum) * charge;
-  const distanceFromNet = Math.max(0, -requestedAim.z - netClearance);
-
-  return {
-    x: requestedAim.x,
-    z: -(netClearance + distanceFromNet * distanceMultiplier),
-  };
-}
-
 /** Returns a trajectory that reaches the physical net below its top when a shot cannot clear it. */
 export function findNetImpactVelocity(
   start: Vector3,
@@ -501,6 +477,7 @@ export function findAssistedOpponentShot(
   gravityY: number,
   retention: number,
   settings: AssistedShotSettings,
+  chargeRatio?: number,
 ): AssistedShot | null {
   const courtBounds: CourtMovementBounds = {
     halfWidth: settings.halfWidth,
@@ -519,6 +496,25 @@ export function findAssistedOpponentShot(
     z: -(settings.netClearance + settings.halfLength) / 2,
   };
   const assistedAim = applyAimRetention(requested, safeCenter, retention);
+  // Human returns use lateral aim only. The robot retains its safe landing search.
+  if (chargeRatio !== undefined && start.z > 0 && gravityY < 0) {
+    const charge = clamp(chargeRatio, 0, 1);
+    const advance = clamp(1 - start.z / settings.halfLength, -0.2, 1);
+    const depth = settings.halfLength * (0.32 + 0.61 * charge + 0.36 * advance * charge ** 2);
+    const target = { x: assistedAim.x, z: -depth };
+    const dx = target.x - start.x;
+    const dz = target.z - start.z;
+    const dy = settings.ballRadius - start.y;
+    const g = -gravityY;
+    // At fraction f of flight the arc rises g*T²*f*(1-f)/2 above the chord.
+    const f = start.z / -dz;
+    const clearance = settings.netHeight + settings.ballRadius + settings.netSafetyMarginMeters;
+    const minTime = Math.sqrt(2 * Math.max(0, clearance - start.y - f * dy) / (g * f * (1 - f)));
+    const pace = Math.min(29, speed * 0.54 + 5.8 + 5.4 * charge);
+    const time = Math.max(minTime, Math.hypot(dx, dz) / pace);
+    const velocity = { x: dx / time, y: dy / time + g * time / 2, z: dz / time };
+    return { target, velocity };
+  }
   const deepOpponentAim = {
     x: assistedAim.x,
     z: -settings.halfLength + settings.landingMarginMeters,
@@ -568,6 +564,30 @@ export function findAssistedOpponentShot(
   }
 
   return null;
+}
+
+/** Mirrors the assisted rally shot so an opponent on the far side can return the ball safely. */
+export function findAssistedFarSideShot(
+  start: Vector3,
+  requestedAim: Vector2,
+  speed: number,
+  gravityY: number,
+  retention: number,
+  settings: AssistedShotSettings,
+): AssistedShot | null {
+  const shot = findAssistedOpponentShot(
+    { x: start.x, y: start.y, z: -start.z },
+    { x: requestedAim.x, z: -requestedAim.z },
+    speed,
+    gravityY,
+    retention,
+    settings,
+  );
+  if (!shot) return null;
+  return {
+    target: { x: shot.target.x, z: -shot.target.z },
+    velocity: { x: shot.velocity.x, y: shot.velocity.y, z: -shot.velocity.z },
+  };
 }
 
 /** Finds a server-generated serve trajectory that lands inside one specific diagonal service box. */

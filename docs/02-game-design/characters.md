@@ -43,7 +43,7 @@ Cores predefinidas azul e vermelho
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
 ## CHR-009
-Sem acessórios inicialmente
+Sem acessórios selecionáveis inicialmente. O uniforme base inclui a faixa branca de cabeça e tênis esportivos conforme a direção visual aprovada em 2026-12-11.
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 

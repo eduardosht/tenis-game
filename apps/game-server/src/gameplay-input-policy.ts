@@ -9,6 +9,7 @@ const SUPPORTED_GAMEPLAY_ACTIONS = new Set<InputAction>([
   "chargeStart",
   "chargeRelease",
   "chargeCancel",
+  "ability",
 ]);
 
 /** Keeps the first online gameplay slice explicit about supported actions and match phases. */
@@ -26,6 +27,9 @@ export function checkGameplayInputPolicy(
 
   // Movement remains available during point breaks; an in-progress charge can always be cancelled.
   if (action === "chargeCancel") return { allowed: true };
+  if (action === "ability") return scorePhase === "playing"
+    ? { allowed: true }
+    : { allowed: false, error: "invalid_phase" };
   if (action === "move") {
     return scorePhase === "playing" || scorePhase === "between-points" ||
       scorePhase === "between-games" || scorePhase === "between-sets"

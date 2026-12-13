@@ -1,0 +1,25 @@
+import * as THREE from "three";
+
+/** Shared fixed camera framing used by training and online matches. */
+export const GAMEPLAY_CAMERA = {
+  // Low elevated broadcast angle: keep both baselines readable while giving
+  // the local Bean the foreground scale seen in the approved reference.
+  position: [0, 7.8, 25.5] as const,
+  target: [0, 0.9, 2.4] as const,
+  fov: 34,
+} as const;
+
+/** Position the camera behind the local player for either end of the court. */
+export function applyGameplayCamera(camera: THREE.Camera, viewSign: 1 | -1): void {
+  camera.position.set(
+    GAMEPLAY_CAMERA.position[0],
+    GAMEPLAY_CAMERA.position[1],
+    GAMEPLAY_CAMERA.position[2] * viewSign,
+  );
+  camera.lookAt(
+    GAMEPLAY_CAMERA.target[0],
+    GAMEPLAY_CAMERA.target[1],
+    GAMEPLAY_CAMERA.target[2] * viewSign,
+  );
+  camera.updateMatrixWorld();
+}

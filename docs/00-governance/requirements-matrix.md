@@ -62,8 +62,8 @@
 | SHT-006 | Timing ruim reduz potência e precisão | [shot-system](../02-game-design/shot-system.md) | US-SHT-006 |
 | SHT-007 | Potência máxima depende de stamina | [shot-system](../02-game-design/shot-system.md) | US-SHT-007 |
 | SHT-008 | Mira assistida mantém bola dentro em golpe bem executado | [shot-system](../02-game-design/shot-system.md) | US-SHT-008 |
-| SHT-009 | Smash com clique direito pressionado no timing correto | [shot-system](../02-game-design/shot-system.md) | US-SHT-009 |
-| SHT-010 | Contato físico e validação de timing | [shot-system](../02-game-design/shot-system.md) | US-SHT-010 |
+| SHT-009 | Smash com o botão do meio | [shot-system](../02-game-design/shot-system.md) | US-SHT-009 |
+| SHT-010 | Contato físico ou por proximidade na janela do golpe | [shot-system](../02-game-design/shot-system.md) | US-SHT-010 |
 | SHT-011 | Carga maior aumenta a profundidade do golpe no lado adversário | [shot-system](../02-game-design/shot-system.md) | US-SHT-011 |
 | PHY-001 | Aceleração por rebatida definida em testes | [ball-physics](../02-game-design/ball-physics.md) | US-PHY-001 |
 | PHY-002 | Limite absoluto de 200% da velocidade inicial inclusive poderes | [ball-physics](../02-game-design/ball-physics.md) | US-PHY-002 |
@@ -115,7 +115,7 @@
 | CHR-006 | Personalização apenas seleção de personagem | [characters](../02-game-design/characters.md) | US-CHR-006 |
 | CHR-007 | Raquetes diferentes exclusivamente cosméticas | [characters](../02-game-design/characters.md) | US-CHR-007 |
 | CHR-008 | Cores predefinidas azul e vermelho | [characters](../02-game-design/characters.md) | US-CHR-008 |
-| CHR-009 | Sem acessórios inicialmente | [characters](../02-game-design/characters.md) | US-CHR-009 |
+| CHR-009 | Sem acessórios selecionáveis inicialmente; faixa branca e tênis fazem parte do uniforme base aprovado | [characters](../02-game-design/characters.md) | US-CHR-009 |
 | CHR-010 | Seleção antes de cada partida | [characters](../02-game-design/characters.md) | US-CHR-010 |
 | CHR-011 | Animações compartilhadas | [characters](../02-game-design/characters.md) | US-CHR-011 |
 | CHR-012 | Sem emotes | [characters](../02-game-design/characters.md) | US-CHR-012 |
@@ -149,66 +149,66 @@
 | REC-006 | Atualizar página reconecta automaticamente | [reconnection](../06-multiplayer/reconnection.md) | US-REC-006 |
 | REC-007 | Latência alta gera alerta sem bloquear | [reconnection](../06-multiplayer/reconnection.md) | US-REC-007 |
 | REC-008 | Página em segundo plano mantém partida ativa | [reconnection](../06-multiplayer/reconnection.md) | US-REC-008 |
-| ART-001 | Vibrant Arcade | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-001 |
-| ART-002 | Paleta Sport Classic | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-002 |
-| ART-003 | Atmosfera divertida e descontraída | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-003 |
-| ART-004 | Bean arredondado compacto com membros curtos | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-004 |
-| ART-005 | Olhos e boca com expressões simples | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-005 |
-| ART-006 | Materiais foscos de brinquedo | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-006 |
-| ART-007 | Animações fluidas próximas de movimentos esportivos reais | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-007 |
-| ART-008 | Uma quadra compartilhada treino e multiplayer | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-008 |
-| ART-009 | Saibro em estádio esportivo | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-009 |
-| ART-010 | Cenário detalhado com animações ambientais | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-010 |
-| ART-011 | Público estático | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-011 |
-| ART-012 | Dia ensolarado | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-012 |
-| ART-013 | Clima fixo | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-013 |
-| ART-014 | Criador escolhe quadra | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-014 |
-| ART-015 | Bola tradicional amarela | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-015 |
-| ART-016 | Rastro discreto normal | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-016 |
-| ART-017 | Sombra da bola no chão | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-017 |
-| ART-018 | Raquetes esportivas convencionais | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-018 |
-| ART-019 | Efeitos moderados identificáveis | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-019 |
-| ART-020 | Cor exclusiva por habilidade | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-020 |
-| ART-021 | Tremor de câmera apenas golpes especiais | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-021 |
-| ART-022 | Cinemáticas curtas sem interromper partida | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-022 |
-| ART-023 | Sobreposição dos efeitos individuais | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-023 |
-| ART-024 | Sem música durante partidas | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-024 |
-| ART-025 | Sons ambientais por cenário | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-025 |
-| ART-026 | Qualidade gráfica única otimizada | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-026 |
-| ART-027 | Meta 30 quadros por segundo | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-027 |
-| ART-028 | Sem opção de reduzir efeitos inicialmente | [visual-identity](../03-art-direction/visual-identity.md) | US-ART-028 |
-| UX-001 | Sport Arcade | [screens](../04-user-experience/screens.md) | US-UX-001 |
-| UX-002 | Tema claro | [screens](../04-user-experience/screens.md) | US-UX-002 |
-| UX-003 | Menu com estádio 3D animado e mascote | [screens](../04-user-experience/screens.md) | US-UX-003 |
-| UX-004 | Transições suaves rápidas | [screens](../04-user-experience/screens.md) | US-UX-004 |
-| UX-005 | Português brasileiro | [screens](../04-user-experience/screens.md) | US-UX-005 |
-| UX-006 | Tela exclusiva de nome no primeiro acesso | [screens](../04-user-experience/screens.md) | US-UX-006 |
-| UX-007 | Nome alterável fora da partida | [screens](../04-user-experience/screens.md) | US-UX-007 |
-| UX-008 | Menu criar partida, treinamento e configurações | [screens](../04-user-experience/screens.md) | US-UX-008 |
-| UX-009 | Tutorial opcional | [screens](../04-user-experience/screens.md) | US-UX-009 |
-| UX-010 | Configuração em tela antes de criar sala | [screens](../04-user-experience/screens.md) | US-UX-010 |
-| UX-011 | Personagem, raquete e poderes na mesma tela do lobby | [screens](../04-user-experience/screens.md) | US-UX-011 |
-| UX-012 | Botão copiar link | [screens](../04-user-experience/screens.md) | US-UX-012 |
-| UX-013 | Painel de detalhes de habilidade ao selecionar | [screens](../04-user-experience/screens.md) | US-UX-013 |
-| UX-014 | Reordenar atalhos de poderes | [screens](../04-user-experience/screens.md) | US-UX-014 |
-| UX-015 | Sem apresentação pré-partida | [screens](../04-user-experience/screens.md) | US-UX-015 |
-| UX-016 | Contagem inicial de 3 segundos | [screens](../04-user-experience/screens.md) | US-UX-016 |
-| UX-017 | Placar nos cantos superiores | [screens](../04-user-experience/screens.md) | US-UX-017 |
-| UX-018 | Somente recursos próprios visíveis | [screens](../04-user-experience/screens.md) | US-UX-018 |
-| UX-019 | Marcador circular privado na quadra adversária | [screens](../04-user-experience/screens.md) | US-UX-019 |
-| UX-020 | Barra de carga próxima ao personagem | [screens](../04-user-experience/screens.md) | US-UX-020 |
-| UX-021 | Feedback de golpe próximo ao personagem | [screens](../04-user-experience/screens.md) | US-UX-021 |
-| UX-022 | Notificação lateral de poder adversário | [screens](../04-user-experience/screens.md) | US-UX-022 |
-| UX-023 | Cooldown adversário oculto | [screens](../04-user-experience/screens.md) | US-UX-023 |
-| UX-024 | Ícone de qualidade da conexão | [screens](../04-user-experience/screens.md) | US-UX-024 |
-| UX-025 | Sem menu durante partida, apenas abandono | [screens](../04-user-experience/screens.md) | US-UX-025 |
-| UX-026 | Tela cheia opcional | [screens](../04-user-experience/screens.md) | US-UX-026 |
-| UX-027 | Intervalo entre pontos apenas reposicionamento | [screens](../04-user-experience/screens.md) | US-UX-027 |
-| UX-028 | Intervalos de games e sets com sobreposição discreta | [screens](../04-user-experience/screens.md) | US-UX-028 |
-| UX-029 | Resultado com mascote animado, vencedor e placar final | [screens](../04-user-experience/screens.md) | US-UX-029 |
-| UX-030 | Botão revanche com status de aceitação | [screens](../04-user-experience/screens.md) | US-UX-030 |
-| UX-031 | Volume geral | [screens](../04-user-experience/screens.md) | US-UX-031 |
-| UX-032 | Restaurar padrões com confirmação | [screens](../04-user-experience/screens.md) | US-UX-032 |
+| ART-001 | Vibrant Arcade | [art-bible](../03-art-direction/art-bible.md) | US-ART-001 |
+| ART-002 | Paleta Sport Classic | [art-bible](../03-art-direction/art-bible.md) | US-ART-002 |
+| ART-003 | Atmosfera divertida e descontraída | [art-bible](../03-art-direction/art-bible.md) | US-ART-003 |
+| ART-004 | Bean arredondado compacto com membros curtos | [art-bible](../03-art-direction/art-bible.md) | US-ART-004 |
+| ART-005 | Olhos e boca com expressões simples | [art-bible](../03-art-direction/art-bible.md) | US-ART-005 |
+| ART-006 | Materiais foscos de brinquedo | [art-bible](../03-art-direction/art-bible.md) | US-ART-006 |
+| ART-007 | Animações fluidas próximas de movimentos esportivos reais | [art-bible](../03-art-direction/art-bible.md) | US-ART-007 |
+| ART-008 | Uma quadra compartilhada treino e multiplayer | [art-bible](../03-art-direction/art-bible.md) | US-ART-008 |
+| ART-009 | Saibro em estádio esportivo | [art-bible](../03-art-direction/art-bible.md) | US-ART-009 |
+| ART-010 | Cenário detalhado com animações ambientais | [art-bible](../03-art-direction/art-bible.md) | US-ART-010 |
+| ART-011 | Público estático | [art-bible](../03-art-direction/art-bible.md) | US-ART-011 |
+| ART-012 | Dia ensolarado | [art-bible](../03-art-direction/art-bible.md) | US-ART-012 |
+| ART-013 | Clima fixo | [art-bible](../03-art-direction/art-bible.md) | US-ART-013 |
+| ART-014 | Criador escolhe quadra | [art-bible](../03-art-direction/art-bible.md) | US-ART-014 |
+| ART-015 | Bola tradicional amarela | [art-bible](../03-art-direction/art-bible.md) | US-ART-015 |
+| ART-016 | Rastro discreto normal | [art-bible](../03-art-direction/art-bible.md) | US-ART-016 |
+| ART-017 | Sombra da bola no chão | [art-bible](../03-art-direction/art-bible.md) | US-ART-017 |
+| ART-018 | Raquetes esportivas convencionais | [art-bible](../03-art-direction/art-bible.md) | US-ART-018 |
+| ART-019 | Efeitos moderados identificáveis | [art-bible](../03-art-direction/art-bible.md) | US-ART-019 |
+| ART-020 | Cor exclusiva por habilidade | [art-bible](../03-art-direction/art-bible.md) | US-ART-020 |
+| ART-021 | Tremor de câmera apenas golpes especiais | [art-bible](../03-art-direction/art-bible.md) | US-ART-021 |
+| ART-022 | Cinemáticas curtas sem interromper partida | [art-bible](../03-art-direction/art-bible.md) | US-ART-022 |
+| ART-023 | Sobreposição dos efeitos individuais | [art-bible](../03-art-direction/art-bible.md) | US-ART-023 |
+| ART-024 | Sem música durante partidas | [art-bible](../03-art-direction/art-bible.md) | US-ART-024 |
+| ART-025 | Sons ambientais por cenário | [art-bible](../03-art-direction/art-bible.md) | US-ART-025 |
+| ART-026 | Qualidade gráfica única otimizada | [art-bible](../03-art-direction/art-bible.md) | US-ART-026 |
+| ART-027 | Meta 30 quadros por segundo | [art-bible](../03-art-direction/art-bible.md) | US-ART-027 |
+| ART-028 | Sem opção de reduzir efeitos inicialmente | [art-bible](../03-art-direction/art-bible.md) | US-ART-028 |
+| UX-001 | Sport Arcade | [art-bible](../03-art-direction/art-bible.md) | US-UX-001 |
+| UX-002 | Tema claro | [art-bible](../03-art-direction/art-bible.md) | US-UX-002 |
+| UX-003 | Menu com estádio 3D animado e mascote | [art-bible](../03-art-direction/art-bible.md) | US-UX-003 |
+| UX-004 | Transições suaves rápidas | [art-bible](../03-art-direction/art-bible.md) | US-UX-004 |
+| UX-005 | Português brasileiro | [art-bible](../03-art-direction/art-bible.md) | US-UX-005 |
+| UX-006 | Tela exclusiva de nome no primeiro acesso | [art-bible](../03-art-direction/art-bible.md) | US-UX-006 |
+| UX-007 | Nome alterável fora da partida | [art-bible](../03-art-direction/art-bible.md) | US-UX-007 |
+| UX-008 | Menu criar partida, treinamento e configurações | [art-bible](../03-art-direction/art-bible.md) | US-UX-008 |
+| UX-009 | Tutorial opcional | [art-bible](../03-art-direction/art-bible.md) | US-UX-009 |
+| UX-010 | Configuração em tela antes de criar sala | [art-bible](../03-art-direction/art-bible.md) | US-UX-010 |
+| UX-011 | Personagem, raquete e poderes na mesma tela do lobby | [art-bible](../03-art-direction/art-bible.md) | US-UX-011 |
+| UX-012 | Botão copiar link | [art-bible](../03-art-direction/art-bible.md) | US-UX-012 |
+| UX-013 | Painel de detalhes de habilidade ao selecionar | [art-bible](../03-art-direction/art-bible.md) | US-UX-013 |
+| UX-014 | Reordenar atalhos de poderes | [art-bible](../03-art-direction/art-bible.md) | US-UX-014 |
+| UX-015 | Sem apresentação pré-partida | [art-bible](../03-art-direction/art-bible.md) | US-UX-015 |
+| UX-016 | Contagem inicial de 3 segundos | [art-bible](../03-art-direction/art-bible.md) | US-UX-016 |
+| UX-017 | Placar nos cantos superiores | [art-bible](../03-art-direction/art-bible.md) | US-UX-017 |
+| UX-018 | Somente recursos próprios visíveis | [art-bible](../03-art-direction/art-bible.md) | US-UX-018 |
+| UX-019 | Marcador circular privado na quadra adversária | [art-bible](../03-art-direction/art-bible.md) | US-UX-019 |
+| UX-020 | Barra de carga próxima ao personagem | [art-bible](../03-art-direction/art-bible.md) | US-UX-020 |
+| UX-021 | Feedback de golpe próximo ao personagem | [art-bible](../03-art-direction/art-bible.md) | US-UX-021 |
+| UX-022 | Notificação lateral de poder adversário | [art-bible](../03-art-direction/art-bible.md) | US-UX-022 |
+| UX-023 | Cooldown adversário oculto | [art-bible](../03-art-direction/art-bible.md) | US-UX-023 |
+| UX-024 | Ícone de qualidade da conexão | [art-bible](../03-art-direction/art-bible.md) | US-UX-024 |
+| UX-025 | Sem menu durante partida, apenas abandono | [art-bible](../03-art-direction/art-bible.md) | US-UX-025 |
+| UX-026 | Tela cheia opcional | [art-bible](../03-art-direction/art-bible.md) | US-UX-026 |
+| UX-027 | Intervalo entre pontos apenas reposicionamento | [art-bible](../03-art-direction/art-bible.md) | US-UX-027 |
+| UX-028 | Intervalos de games e sets com sobreposição discreta | [art-bible](../03-art-direction/art-bible.md) | US-UX-028 |
+| UX-029 | Resultado com mascote animado, vencedor e placar final | [art-bible](../03-art-direction/art-bible.md) | US-UX-029 |
+| UX-030 | Botão revanche com status de aceitação | [art-bible](../03-art-direction/art-bible.md) | US-UX-030 |
+| UX-031 | Volume geral | [art-bible](../03-art-direction/art-bible.md) | US-UX-031 |
+| UX-032 | Restaurar padrões com confirmação | [art-bible](../03-art-direction/art-bible.md) | US-UX-032 |
 | TRN-001 | Quadra livre individual compartilhada com multiplayer | [training-mode](../02-game-design/training-mode.md) | US-TRN-001 |
 | TRN-002 | Simulação local reutiliza Game Core | [training-mode](../02-game-design/training-mode.md) | US-TRN-002 |
 | TRN-003 | Lançador automático com apenas velocidade configurável | [training-mode](../02-game-design/training-mode.md) | US-TRN-003 |

@@ -1,3 +1,5 @@
 # Instruções para agentes
 
 Leia README.md, matriz de requisitos, documento do domínio e tarefa. APPROVED é vinculante; RECOMMENDED é proposta; TBD exige investigação ou aprovação. Não invente comportamento nem altere stack, regras ou balanceamento sem autorização. Preserve servidor autoritativo e privacidade. Não introduza banco, microsserviços ou dependências desnecessárias. Implemente somente escopo da tarefa, com testes e documentação. Registre arquivos alterados, testes realmente executados, falhas e pendências. Nunca marque teste não executado como aprovado. Se houver conflito, interrompa a decisão afetada e registre no open-questions.md. Código proprietário; verificar licenças de terceiros.
+
+Para tarefas visuais, consulte `docs/03-art-direction/art-bible.md` e `docs/03-art-direction/ui-reference-board.md`. Registre tarefas e validações atuais no backlog e nos roteiros aplicáveis. `docs/08-planning/visual-rebranding-progress.md` é um resumo, não um diário. Diretrizes visuais não autorizam mudanças de regras, física, rede ou stack.

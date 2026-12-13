@@ -41,6 +41,19 @@ describe("MatchMovementSession", () => {
       .toBe(trainingDefaults.player.staminaMax);
   });
 
+  it("keeps the Time Slow activator at normal movement speed and slows the opponent by 80%", () => {
+    const session = new MatchMovementSession(participants);
+    session.acceptInput("host", { seq: 1, tick: 0, action: "move", direction: { x: 1, z: 0 }, sprint: false }, 0);
+    session.acceptInput("guest", { seq: 1, tick: 0, action: "move", direction: { x: 1, z: 0 }, sprint: false }, 0);
+    const before = session.getSnapshot();
+    const hostBefore = before.find((player) => player.id === "player1")!.position.x;
+    const guestBefore = before.find((player) => player.id === "player2")!.position.x;
+    const after = session.step(20, "player1", 0.2);
+    const hostDistance = after.find((player) => player.id === "player1")!.position.x - hostBefore;
+    const guestDistance = after.find((player) => player.id === "player2")!.position.x - guestBefore;
+    expect(Math.abs(hostDistance) / Math.abs(guestDistance)).toBeCloseTo(5, 5);
+  });
+
   it("does not consume sequence numbers for unsupported gameplay actions", () => {
     const session = new MatchMovementSession(participants);
 

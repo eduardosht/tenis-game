@@ -1,5 +1,5 @@
+import { assistedReach } from "@tennis-duel/game-config";
 import {
-  applyChargeToAim,
   findNetImpactVelocity,
   findAssistedServiceShot,
   findAssistedOpponentShot,
@@ -84,9 +84,9 @@ export class MatchBallSimulation {
     playerPosition: Vector2,
     aim: Vector2 = { x: 0, z: -court.length * 0.35 },
     speed = ball.initialSpeed,
-    chargeRatio = 0.5,
     serveSide: ServeSide = "deuce",
     quality: Exclude<HitQuality, "Miss"> = "Good",
+    chargeRatio?: number,
   ): BallLaunchResult {
     if (!isFiniteVector2(playerPosition) || !isFiniteVector2(aim) || !Number.isFinite(speed) || speed <= 0) {
       return { launched: false, reason: "invalid_shot" };
@@ -108,25 +108,19 @@ export class MatchBallSimulation {
           y: 1.1,
           z: localPlayer.z - 0.55,
         };
-    const chargedAim = applyChargeToAim(
-      aim,
-      chargeRatio,
-      court.netClearance,
-      trainingDefaults.shot.minimumChargeMultiplier,
-      trainingDefaults.shot.maximumChargeMultiplier,
-    );
     const assisted = isReturn
       ? findAssistedOpponentShot(
           localStart,
-          chargedAim,
+          aim,
           speed,
           trainingDefaults.physics.gravity.y,
           quality === "Perfect" ? 1 : trainingDefaults.shot.goodAimRetention,
           shotSettings,
+          chargeRatio,
         )
       : findAssistedServiceShot(
           localStart,
-          chargedAim,
+          aim,
           speed,
           trainingDefaults.physics.gravity.y,
           court.netHeight,
@@ -137,7 +131,7 @@ export class MatchBallSimulation {
         );
     const velocityLocal = assisted?.velocity ?? findNetImpactVelocity(
       localStart,
-      chargedAim.x,
+      aim.x,
       speed,
       trainingDefaults.physics.gravity.y,
       court.netHeight,
@@ -159,27 +153,34 @@ export class MatchBallSimulation {
     return { launched: true, velocity };
   }
 
-  step(ticks = 1): MatchBallSnapshot {
-    if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks > 8) {
+  step(ticks = 1, timeScale = 1): MatchBallSnapshot {
+    if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks > 8 || !Number.isFinite(timeScale) || timeScale <= 0 || timeScale > 1) {
       throw new RangeError("A quantidade de ticks deve ser um inteiro entre 0 e 8.");
     }
     if (!this.active) return this.getSnapshot();
 
     this.recentBallPath = [{ ...this.physics.ballBody.translation() }];
-    for (let tick = 0; tick < ticks && this.active; tick += 1) {
-      for (let substep = 0; substep < MATCH_PHYSICS_SUBSTEPS_PER_TICK; substep += 1) {
-        this.physics.world.step();
-        this.recentBallPath.push({ ...this.physics.ballBody.translation() });
-        const contact = this.detectContactEvent();
-        if (contact) {
-          this.event = contact.event;
-        }
-        if (contact?.terminal) {
-          this.active = false;
-          this.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
-          break;
+    const world = this.physics.world as typeof this.physics.world & { timestep: number };
+    const originalTimeStep = world.timestep;
+    try {
+      world.timestep = originalTimeStep * timeScale;
+      for (let tick = 0; tick < ticks && this.active; tick += 1) {
+        for (let substep = 0; substep < MATCH_PHYSICS_SUBSTEPS_PER_TICK; substep += 1) {
+          this.physics.world.step();
+          this.recentBallPath.push({ ...this.physics.ballBody.translation() });
+          const contact = this.detectContactEvent();
+          if (contact) {
+            this.event = contact.event;
+          }
+          if (contact?.terminal) {
+            this.active = false;
+            this.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+            break;
+          }
         }
       }
+    } finally {
+      world.timestep = originalTimeStep;
     }
     return this.getSnapshot();
   }
@@ -211,7 +212,7 @@ export class MatchBallSimulation {
   getRacketContact(playerId: MatchPlayerId, playerPosition: Vector2): RacketContact | null {
     if (!this.active || !isFiniteVector2(playerPosition)) return null;
     const localPlayer = this.toPlayerLocal(playerId, playerPosition);
-    const reach = trainingDefaults.racket.contactReach;
+    const reach = assistedReach;
     const bounds = {
       minX: localPlayer.x + reach.minX,
       maxX: localPlayer.x + reach.maxX,

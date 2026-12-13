@@ -5,6 +5,8 @@ import {
   createBeanEyeGeometry,
   createBeanFaceGeometry,
   createBeanFaceRimGeometry,
+  createBeanHeadbandGeometry,
+  createBeanShoeGeometry,
   createMascotFingerGeometry,
   createMascotPalmGeometry,
 } from "./mascot-model.js";
@@ -56,5 +58,16 @@ describe("rounded mascot model geometry", () => {
     expect(palm.x).toBeGreaterThan(palm.y);
     expect(palm.y).toBeGreaterThan(palm.z);
     expect(finger.y).toBeGreaterThan(finger.x * 2);
+  });
+
+  it("creates a wraparound headband and rounded tennis shoe proportions", () => {
+    const headband = bounds(createBeanHeadbandGeometry());
+    const shoe = bounds(createBeanShoeGeometry());
+
+    expect(headband.x).toBeGreaterThan(0.8);
+    expect(headband.y).toBeGreaterThan(0.14);
+    expect(headband.z).toBeGreaterThan(0.8);
+    expect(shoe.z).toBeGreaterThan(shoe.x);
+    expect(shoe.x).toBeGreaterThan(shoe.y);
   });
 });

@@ -30,7 +30,7 @@ Estas pendências não alteram requisitos aprovados. Permanecem abertas para inv
 - Velocidade inicial, incremento por rebatida, janela fixa de timing, duração das animações e tolerância de contato.
 - Energia por rebatida, custos e cooldowns individuais (mínimo 20 s), consumo e regeneração de stamina, potência mínima e máxima.
 - Curve e Gravity: intensidade, direção, duração e composição de forças; Blink e Dash: distância, direção e colisões; Super Jump: altura; Recovery: quantidade.
-- Time Slow: ordem atômica de rebatida/encerramento, consumo de stamina durante movimento normal, restauração de velocidade com modificadores concorrentes; validar Rapier com escalas individuais.
+- Time Slow: custo de 80% da stamina máxima aprovado em 2026-12-12; recarga provisória de 20 s (mínimo aprovado). Validar ambos em playtest. A seleção no lobby já permite equipar Time Slow em qualquer um dos três espaços; os demais poderes continuam sem implementação.
 - Regras de saque let, faltas de pé, escolha de lado inicial e precedência dos intervalos; nenhum poder inicial possui exceção de pontuação explicitamente definida.
 - Reconexão simultânea de ambos, identidade entre abas, definição de inatividade, política de abuso de reconexão.
 - Limite de compensação de latência, limiares do ícone de conexão, tolerâncias de performance, hardware de referência.
@@ -50,6 +50,11 @@ Em 2026-12-04, o usuário autorizou usar defaults provisórios e editáveis para
 - Validar o raio visual provisório de 0,045 m contra o collider físico de 0,034 m: legibilidade em voo, percepção do contato e consistência com uma bola tradicional.
 - O usuário validou mecanicamente salto, mergulho e recuperação em 2026-12-07 e relatou naturalidade visual insuficiente. Uma primeira animação procedural provisória foi implementada na fase 3; validar manualmente contra `ART-007` e manter coerência entre animação, timing e sensor Rapier.
 - A técnica procedural atende somente ao protótipo. Escolher na fase 8 se a arte definitiva usará animação procedural refinada ou rig/poses animadas; nenhum pacote, asset ou pipeline foi aprovado. Comparar também o volume do sensor da raquete com a área percebida no playtest.
+
+## Atributo de saque potente - esclarecimento para efeitos visuais
+
+- O rebrand deve comunicar visualmente o saque mais forte associado a atributo especial, conforme pedido do usuário em 2026-12-12. As regras atuais cobrem saque manual com direção e potência (`RUL-004`) e permitem poderes aplicáveis no saque (`ABL-013`), mas não identificam no catálogo um atributo de saque separado, seu gatilho exato, custo ou estado autoritativo.
+- **TBD:** na implementação do feedback visual, vincular o efeito ao atributo/estado já aprovado no gameplay. Não criar atributo, valor, custo ou regra nova por causa da animação. Se esse atributo ainda não estiver especificado em gameplay/código, confirmar os detalhes antes de ligar o VFX.
 - Validar os limites provisórios de alcance horizontal e vertical da raquete e se o alvo previsto no instante de contato deixa a animação legível sem esticar o braço.
 - Confirmar em playtest se a postura lateral de `-0,48 rad` melhora a visibilidade/timing sem atrapalhar orientação de deslocamento. O mergulho automático foi solicitado pelo usuário; validar leitura da animação e se a carga fixa de 65%, a altura de 0,66 m e alcance de 1,55 m são adequados.
 - Validar a margem provisória de 0,08 m acima da altura da rede usada pela assistência de mira. A assistência procura um ponto mais profundo quando o alvo indicado não permite cruzar a rede com essa margem.

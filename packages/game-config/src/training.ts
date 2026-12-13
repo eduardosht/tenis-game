@@ -272,7 +272,7 @@ export const trainingDefaults: TrainingConfig = {
     smashSpeedMultiplier: 1.55,
     aimAssistOffsetMeters: 0.65,
     elevationLimitDegrees: 70,
-    netSafetyMarginMeters: 0.08,
+    netSafetyMarginMeters: 0.03,
     aimSearchSteps: 64,
   },
 };
@@ -291,3 +291,6 @@ export function withLauncherSpeed(speed: number): TrainingConfig {
     },
   };
 }
+
+// Local coordinates, measured from the feet toward the net (-Z).
+export const assistedReach = { minX: -1.55, maxX: 1.55, minY: 0.08, maxY: 2.4, minZ: -2.35, maxZ: 0.4 } as const;

@@ -1,30 +1,38 @@
+import { assistedReach } from "@tennis-duel/game-config";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import {
   calculateBallisticVelocity,
-  applyChargeToAim,
   findNetImpactVelocity,
   calculateShotStaminaCost,
   calculateSmashPowerMultiplier,
   calculateShotSpeed,
   clampAimToOpponentHalf,
   classifyHitTiming,
+  findAssistedFarSideShot,
   findAssistedOpponentShot,
+  findAssistedServiceShot,
   predictBallLanding,
   stepPlayerActions,
   type PlayerActionState,
   type HitQuality,
 } from "@tennis-duel/game-core";
 import { trainingDefaults } from "@tennis-duel/game-config";
+import { GAMEPLAY_CAMERA } from "./gameplay-camera";
 import { createTrainingPhysicsWorld } from "@tennis-duel/game-physics/training-world";
 import { Court } from "./Court";
+import { TennisShoe } from "./TennisShoe";
 import { getTrainingAccuracy, useTrainingStore } from "./training-store";
 import { attachTrainingTestApi } from "./training-test-api";
-import { calculateRacketPose } from "./racket-animation";
+import { calculateGuardedPose, serveTiming } from "./racket-animation";
+import { getRobotRallyTarget, moveRobotTowardTarget } from "./robot-movement";
+import { sweptBallTouchesRacket, type ContactTransform } from "./swept-racket-contact";
+import { getRemainingCountdownSeconds } from "./training-countdown";
 import {
   createBallTrailGeometry,
   createBallTrailMaterial,
+  getBallTrailStrength,
   updateBallTrailGeometry,
   type BallTrailSample,
 } from "./ball-trail";
@@ -33,6 +41,10 @@ import {
   createBeanEyeGeometry,
   createBeanFaceGeometry,
   createBeanFaceRimGeometry,
+  createBeanHeadbandGeometry,
+  createBeanShoeGeometry,
+  createBeanShoeSoleGeometry,
+  createTerryclothTexture,
   createMascotFingerGeometry,
   createMascotPalmGeometry,
 } from "./mascot-model";
@@ -42,6 +54,7 @@ import {
   createRacketFrameGeometry,
   createRacketGripWrapGeometry,
   createRacketHandleGeometry,
+  placeRacketElbow,
   RACKET_GRIP_ANCHOR,
   createRacketStringGeometry,
   createRacketThroatGeometry,
@@ -56,9 +69,15 @@ import {
 const LEFT_ARM_READY_ROTATION_Z = -0.45;
 const LEFT_LEG_READY_ROTATION_Z = -0.12;
 const RIGHT_LEG_READY_ROTATION_Z = 0.12;
+const {
+  release: SERVE_RELEASE_SECONDS,
+  contact: SERVE_CONTACT_SECONDS,
+  duration: SERVE_ACTION_DURATION_SECONDS,
+} = serveTiming;
 
 type Swing = {
   kind: "regular" | "smash" | "dive";
+  strokeSide: "forehand" | "backhand";
   chargeRatio: number;
   elapsed: number;
   contactTargetWorld: { x: number; y: number; z: number } | null;
@@ -70,12 +89,19 @@ type Runtime = {
   elapsed: number;
   uiAccumulator: number;
   countdown: number;
+  countdownStartedAtMilliseconds: number;
   nextLaunchAt: number;
   ballAge: number;
   ballTrailSamples: BallTrailSample[];
   ballActive: boolean;
   ballAttempted: boolean;
   player: { x: number; z: number };
+  robotPosition: { x: number; z: number };
+  robotTarget: { x: number; z: number } | null;
+  robotHasValidBounce: boolean;
+  lastRobotReturnTarget: { x: number; z: number } | null;
+  preparationBlend: number;
+  gaitPhase: number;
   headingYaw: number;
   playerAction: PlayerActionState;
   jumpRequested: boolean;
@@ -84,7 +110,14 @@ type Runtime = {
   aim: { x: number; z: number };
   keys: Set<string>;
   chargeStartedAt: number | null;
+  chargeButton: number;
   chargeKind: "regular" | "smash" | null;
+  mode: "rally" | "serve" | "robot";
+  lastHitBy: "player" | "robot" | "launcher";
+  robotReturns: number;
+  serveSide: "deuce" | "ad";
+  serveAction: { elapsed: number; chargeRatio: number; contacted: boolean } | null;
+  lastServeTarget: { x: number; z: number } | null;
   swing: Swing | null;
   rallyHits: number;
   predictedLanding: { x: number; z: number; timeSeconds: number } | null;
@@ -93,6 +126,7 @@ type Runtime = {
 
 type TrainingSceneProps = {
   onExit: () => void;
+  isLeaving?: boolean;
 };
 
 const config = trainingDefaults;
@@ -107,7 +141,7 @@ const gripAnchor = new THREE.Vector3(
 ).multiplyScalar(config.racket.modelScale);
 const segmentMidpoint = new THREE.Vector3();
 const rightElbowPosition = new THREE.Vector3();
-const elbowOutward = new THREE.Vector3(0.1, 0.025, 0.035);
+
 const halfCourt = {
   halfWidth: config.court.singlesWidth / 2,
   halfLength: config.court.length / 2,
@@ -116,8 +150,10 @@ const halfCourt = {
   netClearance: config.court.netClearance,
 };
 
-export function TrainingScene({ onExit }: TrainingSceneProps) {
+export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps) {
+  const feedbackRef = useRef<HTMLDivElement>(null);
   const chargeMeterRef = useRef<HTMLDivElement>(null);
+  const mode = useTrainingStore((state) => state.mode);
   const launcherSpeed = useTrainingStore((state) => state.launcherSpeed);
   const panelOpen = useTrainingStore((state) => state.panelOpen);
   const ready = useTrainingStore((state) => state.ready);
@@ -129,29 +165,43 @@ export function TrainingScene({ onExit }: TrainingSceneProps) {
   const hits = useTrainingStore((state) => state.hits);
   const misses = useTrainingStore((state) => state.errors);
   const accuracy = useTrainingStore((state) => getTrainingAccuracy(state.hits, state.errors));
+  const isLowStamina = !infiniteStamina && stamina <= trainingDefaults.player.staminaMax * 0.25;
   const feedback = useTrainingStore((state) => state.lastFeedback);
   const setLauncherSpeed = useTrainingStore((state) => state.setLauncherSpeed);
+  const setMode = useTrainingStore((state) => state.setMode);
   const setInfiniteStamina = useTrainingStore((state) => state.setInfiniteStamina);
   const setPanelOpen = useTrainingStore((state) => state.setPanelOpen);
 
   return (
-    <main className="training-screen" onContextMenu={(event) => event.preventDefault()}>
+    <main className={isLeaving ? "training-screen is-leaving" : "training-screen"} tabIndex={-1}
+      onClickCapture={(event) => {
+        // A label forwards a second click to its input after moving focus.
+        if (event.detail > 0 || (event.target instanceof HTMLInputElement && !event.target.matches(":focus-visible"))) {
+          event.currentTarget.focus({ preventScroll: true });
+        }
+      }}
+      onContextMenu={(event) => event.preventDefault()}>
       <Canvas
         shadows
         dpr={[1, 1.5]}
-        camera={{ position: [0, 17.5, 28.5], fov: 48, near: 0.1, far: 100 }}
+        camera={{ position: GAMEPLAY_CAMERA.position, fov: GAMEPLAY_CAMERA.fov, near: 0.1, far: 100 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
       >
-        <color attach="background" args={["#c7dbe0"]} />
-        <fog attach="fog" args={["#c7dbe0", 32, 72]} />
-        <ambientLight intensity={0.72} />
+        <color attach="background" args={["#9fd4e5"]} />
+        <fog attach="fog" args={["#bed9d2", 37, 108]} />
+        <hemisphereLight args={["#eefaff", "#567044", 0.85]} />
+        <ambientLight intensity={0.58} />
         <directionalLight
-          position={[-7, 13, 7]}
-          intensity={2.1}
+          color="#fff1d4"
+          position={[-8, 16, 6]}
+          intensity={2.35}
           castShadow
           shadow-mapSize={[1024, 1024]}
+          shadow-camera-left={-16} shadow-camera-right={16}
+          shadow-camera-top={16} shadow-camera-bottom={-16}
+          shadow-normalBias={0.025} shadow-bias={-0.0004}
         />
-        <TrainingWorld launcherSpeed={launcherSpeed} chargeMeterRef={chargeMeterRef} />
+        <TrainingWorld feedbackRef={feedbackRef} launcherSpeed={launcherSpeed} mode={mode} chargeMeterRef={chargeMeterRef} />
       </Canvas>
 
       <header className="training-topbar">
@@ -161,16 +211,17 @@ export function TrainingScene({ onExit }: TrainingSceneProps) {
         <div className="training-title">
           <span className={`status-dot${error ? " is-error" : ""}`} />
           <div>
-            <strong>Treino local</strong>
+            <strong>TENNIS DUEL</strong>
             <span>{error ? "Falha na simulação" : ready ? "Simulação ativa" : "Preparando quadra…"}</span>
           </div>
         </div>
         <button
           className="quiet-button panel-toggle"
+          aria-label={panelOpen ? "Recolher painel" : "Abrir painel"}
           onClick={() => setPanelOpen(!panelOpen)}
           type="button"
         >
-          {panelOpen ? "Recolher painel" : "Abrir painel"}
+          <span aria-hidden="true">⚙</span>
         </button>
       </header>
 
@@ -200,7 +251,7 @@ export function TrainingScene({ onExit }: TrainingSceneProps) {
       )}
 
       {feedback && (
-        <div className={`hit-feedback hit-feedback-${feedback.toLowerCase()}`} aria-live="polite">
+        <div ref={feedbackRef} onAnimationEnd={(event) => { event.currentTarget.hidden = true; }} key={hits + misses} className={`hit-feedback hit-feedback-${feedback.toLowerCase()}`} aria-live="polite">
           {feedback === "Perfect" ? "PERFEITO" : feedback === "Good" ? "BOM" : "ERRO"}
         </div>
       )}
@@ -218,41 +269,83 @@ export function TrainingScene({ onExit }: TrainingSceneProps) {
             type="button"
           >×</button>
         </div>
-        <label className="range-control">
-          <span>Velocidade do lançador <strong>{launcherSpeed.toFixed(1)} m/s</strong></span>
-          <input
-            type="range"
-            min={config.ball.launcher.minSpeed}
-            max={config.ball.launcher.maxSpeed}
-            step="0.5"
-            value={launcherSpeed}
-            onChange={(event) => setLauncherSpeed(Number(event.currentTarget.value))}
-          />
-        </label>
+        <fieldset className="training-modes">
+          <legend>Modo de treino</legend>
+          {(["rally", "serve", "robot"] as const).map((value) => (
+            <label key={value}>
+              <input type="radio" name="training-mode" value={value}
+                checked={mode === value} onChange={() => setMode(value)} />
+              <span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  {value === "robot" ? (
+                    <path d="M12 3v4M10 3h4M5 7h14l2 3v8l-2 2H5l-2-2v-8zM8 12v2m8-2v2m-6 3h4" />
+                  ) : value === "serve" ? (
+                    <path d="M12 20V9m-4 4 4-4 4 4M4 21h16M14.5 4a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z" />
+                  ) : (
+                    <path d="M3 21l6-6m-2 0 2 2m10-5c-3 3-7 4-9 2s-1-6 2-9 7-4 9-2 1 6-2 9ZM12 7l5 5m-7-1 5-5" />
+                  )}
+                </svg>
+                {value === "rally" ? "Rebatida" : value === "serve" ? "Saque" : "Partida contra robô"}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {mode === "serve" && (
+          <button
+            className="serve-action-button"
+            data-serve-action
+            onPointerDown={(event) => {
+              event.preventDefault();
+              window.dispatchEvent(new Event("tennis-serve-pointerdown"));
+            }}
+            type="button"
+          >
+            Segure para sacar
+          </button>
+        )}
+        {mode !== "serve" && (
+          <label className="range-control">
+            <span>Velocidade do lançador <strong>{launcherSpeed.toFixed(1)} m/s</strong></span>
+            <input
+              type="range"
+              min={config.ball.launcher.minSpeed}
+              max={config.ball.launcher.maxSpeed}
+              step="0.5"
+              value={launcherSpeed}
+              onChange={(event) => setLauncherSpeed(Number(event.currentTarget.value))}
+            />
+          </label>
+        )}
         <label className="toggle-control">
-          <span><strong>Stamina infinita</strong><small>Corra sem limite durante o treino</small></span>
+          <span><strong>Stamina infinita</strong></span>
           <input
             type="checkbox"
             checked={infiniteStamina}
             onChange={(event) => setInfiniteStamina(event.currentTarget.checked)}
           />
         </label>
-        <div className="stamina-readout">
-          <div><span>Stamina</span><strong>{infiniteStamina ? "∞" : `${Math.round(stamina)}%`}</strong></div>
-          <div className="stamina-track"><span style={{ width: `${infiniteStamina ? 100 : stamina}%` }} /></div>
-        </div>
         {error && <p className="training-error">{error}</p>}
-        <div className="training-note">Os ajustes físicos desta versão são provisórios e servem para validação manual.</div>
       </aside>
 
+      <div className={isLowStamina ? "stamina-hud is-low" : "stamina-hud"} aria-label={`Stamina ${infiniteStamina ? "infinita" : `${Math.round(stamina)}%${isLowStamina ? ", baixa" : ""}`}`}>
+        <span aria-hidden="true">&#9889;</span>
+        <div className="stamina-track" role="progressbar" aria-label="Stamina" aria-valuemin={0} aria-valuemax={trainingDefaults.player.staminaMax} aria-valuenow={infiniteStamina ? trainingDefaults.player.staminaMax : stamina} aria-valuetext={infiniteStamina ? "Infinita" : `${Math.round(stamina)}%${isLowStamina ? ", baixa" : ""}`}>
+          <span style={{ width: `${infiniteStamina ? 100 : stamina}%` }} />
+        </div>
+        {!infiniteStamina && <strong>{Math.round(stamina)}%</strong>}
+      </div>
+
       <div className="training-controls">
-        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover</span>
-        <span><kbd>Shift</kbd> correr</span>
-        <span><kbd>Space</kbd> saltar</span>
-        <span><kbd>F</kbd> mergulhar</span>
-        <span><kbd>segurar clique esquerdo</kbd> carregar · soltar para rebater</span>
-        <span><kbd>segurar clique direito</kbd> carregar smash e soltar para golpear</span>
-        <span>mova o mouse para mirar</span>
+        <span><kbd>WASD</kbd> mover <kbd>Shift</kbd> correr</span>
+        <span><kbd>Espaço</kbd> saltar <kbd>F</kbd> mergulhar</span>
+        {mode === "serve" ? (
+          <span><kbd>Esquerdo</kbd> segure e solte para sacar</span>
+        ) : (
+          <>
+            <span><kbd>Esquerdo</kbd> backhand <kbd>Direito</kbd> forehand</span>
+            <span><kbd>Meio</kbd> smash · Segure para carregar</span>
+          </>
+        )}
       </div>
     </main>
   );
@@ -260,13 +353,19 @@ export function TrainingScene({ onExit }: TrainingSceneProps) {
 
 function TrainingWorld({
   launcherSpeed,
+  mode,
+  feedbackRef,
   chargeMeterRef,
 }: {
   launcherSpeed: number;
+  mode: "rally" | "serve" | "robot";
+  feedbackRef: RefObject<HTMLDivElement | null>;
   chargeMeterRef: RefObject<HTMLDivElement | null>;
 }) {
   const runtimeRef = useRef<Runtime | null>(null);
+  const feedbackPoint = useMemo(() => new THREE.Vector3(), []);
   const playerRef = useRef<THREE.Group | null>(null);
+  const robotRef = useRef<THREE.Group | null>(null);
   const torsoRef = useRef<THREE.Group | null>(null);
   const leftArmRef = useRef<THREE.Group | null>(null);
   const leftElbowRef = useRef<THREE.Group | null>(null);
@@ -278,13 +377,14 @@ function TrainingWorld({
   const rightForearmRef = useRef<THREE.Mesh | null>(null);
   const rightElbowRef = useRef<THREE.Mesh | null>(null);
   const rightHandRef = useRef<THREE.Group | null>(null);
+  const rightWristbandRef = useRef<THREE.Mesh | null>(null);
   const leftLegRef = useRef<THREE.Group | null>(null);
   const rightLegRef = useRef<THREE.Group | null>(null);
   const leftKneeRef = useRef<THREE.Group | null>(null);
   const rightKneeRef = useRef<THREE.Group | null>(null);
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
-  const cameraTarget = useMemo(() => new THREE.Vector3(0, 0.8, 0), []);
+  const cameraTarget = useMemo(() => new THREE.Vector3(...GAMEPLAY_CAMERA.target), []);
   const ballTrailGeometry = useMemo(() => createBallTrailGeometry(), []);
   const ballTrailMaterial = useMemo(() => createBallTrailMaterial(), []);
 
@@ -302,6 +402,14 @@ function TrainingWorld({
       const racketPose = current ? getRacketPose(current) : null;
       return {
         status: state.error ? "error" : state.ready ? "ready" : "initializing",
+        mode: current?.mode ?? state.mode,
+        robotReturns: current?.robotReturns ?? 0,
+        robotVisible: robotRef.current?.visible ?? false,
+        robotPosition: current ? { ...current.robotPosition } : null,
+        robotReturnTarget: current?.lastRobotReturnTarget ?? null,
+        serveProgress: current?.serveAction ? Math.min(1, current.serveAction.elapsed / SERVE_ACTION_DURATION_SECONDS) : null,
+        serveContacted: current?.serveAction?.contacted ?? false,
+        serveTarget: current?.lastServeTarget ?? null,
         error: state.error,
         countdown: current?.countdown ?? null,
         player: current ? { ...current.player } : null,
@@ -332,6 +440,7 @@ function TrainingWorld({
         swing: current?.swing
           ? {
               kind: current.swing.kind,
+              strokeSide: current.swing.strokeSide,
               elapsed: current.swing.elapsed,
               chargeRatio: current.swing.chargeRatio,
               contactTargetWorld: current.swing.contactTargetWorld,
@@ -343,6 +452,7 @@ function TrainingWorld({
         errors: state.errors,
         ball: current?.ballActive ? { ...current.physics.ballBody.translation() } : null,
         ballVelocity: current?.ballActive ? { ...current.physics.ballBody.linvel() } : null,
+        aim: current ? { ...current.aim } : { x: 0, z: 0 },
         playerMotion: current
           ? {
               phase: getPlayerActionPhase(current),
@@ -422,12 +532,19 @@ function TrainingWorld({
         elapsed: 0,
         uiAccumulator: 0,
         countdown: config.countdownSeconds,
+        countdownStartedAtMilliseconds: performance.now(),
         nextLaunchAt: config.countdownSeconds,
         ballAge: 0,
         ballTrailSamples: [],
         ballActive: false,
         ballAttempted: false,
         player: { ...config.player.start },
+        robotPosition: { x: 0, z: -halfCourt.halfLength + 0.75 },
+        robotTarget: null,
+        robotHasValidBounce: false,
+        lastRobotReturnTarget: null,
+        preparationBlend: 0,
+        gaitPhase: 0,
         headingYaw: config.player.animation.readyStanceYawRadians,
         playerAction: {
           phase: "grounded",
@@ -440,7 +557,15 @@ function TrainingWorld({
         aim: { x: 0, z: -5 },
         keys: new Set<string>(),
         chargeStartedAt: null,
+        chargeButton: 0,
         chargeKind: null,
+        // Physics starts at the rally origin. Apply the selected mode on the first step.
+        mode: "rally",
+        lastHitBy: "launcher",
+        robotReturns: 0,
+        serveSide: "deuce",
+        serveAction: null,
+        lastServeTarget: null,
         swing: null,
         rallyHits: 0,
         predictedLanding: null,
@@ -472,7 +597,7 @@ function TrainingWorld({
         target instanceof HTMLElement &&
         (target.isContentEditable ||
           target.closest(
-            "textarea, input:not([type='range']):not([type='checkbox']), [contenteditable='true']",
+            "textarea, input:not([type='range']):not([type='checkbox']):not([type='radio']), [contenteditable='true']",
           ))
       ) {
         return;
@@ -480,9 +605,12 @@ function TrainingWorld({
       const isInteractiveControl =
         target instanceof HTMLElement &&
         Boolean(
-          target.closest("input[type='range'], input[type='checkbox'], button, select, a"),
+          target.closest("input, button, select, a"),
         );
-      if (!isInteractiveControl) {
+      if (isInteractiveControl && ["KeyW", "KeyA", "KeyS", "KeyD", "KeyF"].includes(event.code)) {
+        document.querySelector<HTMLElement>(".training-screen")?.focus({ preventScroll: true });
+      }
+      if (!isInteractiveControl || event.code === "KeyF") {
         if (["Space", "KeyF", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
           event.preventDefault();
         }
@@ -503,18 +631,56 @@ function TrainingWorld({
       runtime.jumpRequested = false;
       runtime.diveRequested = false;
     };
+    const onWindowPointerDown = (event: PointerEvent) => {
+      const runtime = runtimeRef.current;
+      const target = event.target;
+      if (target instanceof HTMLCanvasElement) {
+        target.closest<HTMLElement>(".training-screen")?.focus({ preventScroll: true });
+      }
+      if (runtime && runtime.mode !== "serve" && target instanceof HTMLCanvasElement &&
+          !runtime.swing && runtime.countdown <= 0 && runtime.chargeStartedAt === null && event.button <= 2) {
+        event.preventDefault();
+        runtime.chargeButton = event.button;
+        runtime.chargeStartedAt = performance.now();
+        runtime.chargeKind = event.button === 1 ? "smash" : "regular";
+        return;
+      }
+      if (
+        !runtime ||
+        event.button !== 0 ||
+        runtime.mode !== "serve" ||
+        runtime.countdown > 0 ||
+        runtime.ballActive ||
+        runtime.swing ||
+        runtime.chargeStartedAt !== null ||
+        !(target instanceof HTMLElement && target.closest("canvas, [data-serve-action]"))
+      ) return;
+      runtime.chargeStartedAt = performance.now();
+      runtime.chargeKind = "regular";
+    };
+    const onServeControlDown = () => {
+      const runtime = runtimeRef.current;
+      if (!runtime || runtime.mode !== "serve" || runtime.countdown > 0 || runtime.ballActive || runtime.swing || runtime.chargeStartedAt !== null) return;
+      runtime.chargeStartedAt = performance.now();
+      runtime.chargeKind = "regular";
+    };
     const onPointerUp = (event: PointerEvent) => {
       const runtime = runtimeRef.current;
       if (!runtime || runtime.swing || runtime.chargeStartedAt === null || !runtime.chargeKind) return;
-      const expectedButton = runtime.chargeKind === "smash" ? 2 : 0;
+      const expectedButton = runtime.mode === "serve" ? 0 : runtime.chargeButton;
       if (event.button !== expectedButton) return;
       const chargedSeconds = Math.max(0, (performance.now() - runtime.chargeStartedAt) / 1000);
       const kind = runtime.chargeKind;
       const chargeRatio = Math.min(1, chargedSeconds / config.shot.maxChargeSeconds);
       runtime.chargeStartedAt = null;
       runtime.chargeKind = null;
+      if (runtime.mode === "serve" && !runtime.ballActive && kind === "regular") {
+        if (getPlayerActionPhase(runtime) === "grounded") beginServe(runtime, chargeRatio);
+        return;
+      }
       runtime.swing = {
         kind,
+        strokeSide: runtime.chargeButton === 0 ? "backhand" : "forehand",
         chargeRatio,
         elapsed: 0,
         contactTargetWorld: calculateRacketContactTarget(runtime),
@@ -524,11 +690,15 @@ function TrainingWorld({
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointerdown", onWindowPointerDown, true);
+    window.addEventListener("tennis-serve-pointerdown", onServeControlDown);
     window.addEventListener("blur", onWindowBlur);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointerdown", onWindowPointerDown, true);
+      window.removeEventListener("tennis-serve-pointerdown", onServeControlDown);
       window.removeEventListener("blur", onWindowBlur);
     };
   }, []);
@@ -536,6 +706,12 @@ function TrainingWorld({
   useFrame((_, frameDelta) => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
+
+    runtime.countdown = getRemainingCountdownSeconds(
+      config.countdownSeconds,
+      runtime.countdownStartedAtMilliseconds,
+      performance.now(),
+    );
 
     const step = config.physics.fixedStepSeconds;
     const maximumFrameDelta = step * config.physics.maxCatchUpSteps;
@@ -546,6 +722,29 @@ function TrainingWorld({
 
     try {
       while (runtime.accumulator >= step) {
+        if (runtime.mode !== mode) {
+          runtime.mode = mode;
+          runtime.jumpRequested = false;
+          runtime.diveRequested = false;
+          runtime.ballActive = false;
+          runtime.ballAttempted = false;
+          runtime.swing = null;
+          runtime.serveAction = null;
+          runtime.robotPosition = { x: 0, z: -halfCourt.halfLength + 0.75 };
+          runtime.robotTarget = null;
+          runtime.robotHasValidBounce = false;
+          runtime.lastRobotReturnTarget = null;
+          runtime.chargeStartedAt = null;
+          runtime.chargeKind = null;
+          runtime.physics.ballBody.setTranslation({ x: 0, y: -10, z: 0 }, true);
+          runtime.nextLaunchAt = runtime.elapsed + (mode === "serve" ? 1e9 : 0.8);
+          if (mode === "serve") {
+            runtime.player.x = runtime.serveSide === "deuce" ? 1.5 : -1.5;
+            runtime.player.z = clampToRange(runtime.player.z, halfCourt.halfLength - 3, halfCourt.halfLength - 0.35);
+            const playerBodyPosition = runtime.physics.playerBody.translation();
+            runtime.physics.playerBody.setTranslation({ x: runtime.player.x, y: playerBodyPosition.y, z: runtime.player.z }, true);
+          }
+        }
         stepSimulation(runtime, step, launcherSpeed);
         runtime.accumulator -= step;
       }
@@ -570,8 +769,22 @@ function TrainingWorld({
         rightForearmRef.current,
         rightElbowRef.current,
         rightHandRef.current,
+        rightWristbandRef.current,
       );
+      if (robotRef.current) {
+        robotRef.current.visible = mode === "robot";
+        robotRef.current.position.x = runtime.robotPosition.x;
+        robotRef.current.position.z = runtime.robotPosition.z;
+      }
       camera.lookAt(cameraTarget);
+      const label = feedbackRef.current;
+      const player = playerRef.current;
+      if (label && !label.hidden && player) {
+        feedbackPoint.set(0, 2.05, 0);
+        player.localToWorld(feedbackPoint).project(camera);
+        label.style.left = ((1 + feedbackPoint.x) * size.width / 2) + "px";
+        label.style.top = ((1 - feedbackPoint.y) * size.height / 2) + "px";
+      }
       updateChargeMeter(chargeMeterRef.current, runtime, camera, size.width, size.height);
 
       runtime.uiAccumulator += frameDelta;
@@ -597,19 +810,31 @@ function TrainingWorld({
 
   const onPointerDown = (event: ThreeEvent<PointerEvent>) => {
     const runtime = runtimeRef.current;
-    if (!runtime || runtime.countdown > 0 || runtime.swing || runtime.chargeStartedAt !== null) return;
-    if (event.button === 0) {
-      runtime.chargeStartedAt = performance.now();
-      runtime.chargeKind = "regular";
-    } else if (event.button === 2) {
-      runtime.chargeStartedAt = performance.now();
-      runtime.chargeKind = "smash";
-    }
+    if (
+      !runtime ||
+      runtime.countdown > 0 ||
+      runtime.swing ||
+      runtime.chargeStartedAt !== null ||
+      (runtime.mode === "serve" && runtime.ballActive)
+    ) return;
+    if (event.button > 2 || (runtime.mode === "serve" && event.button !== 0)) return;
+    event.nativeEvent.preventDefault();
+    runtime.chargeButton = event.button;
+    runtime.chargeStartedAt = performance.now();
+    runtime.chargeKind = event.button === 1 ? "smash" : "regular";
   };
 
   const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
+    if (runtime.mode === "serve") {
+      const box = getServeTargetBox(runtime);
+      runtime.aim = {
+        x: clampToRange(event.point.x, box.minX, box.maxX),
+        z: clampToRange(event.point.z, box.minZ, box.maxZ),
+      };
+      return;
+    }
     runtime.aim = clampAimToOpponentHalf(
       { x: event.point.x, z: event.point.z },
       halfCourt,
@@ -619,7 +844,7 @@ function TrainingWorld({
 
   return (
     <>
-      <Court onPointerDown={onPointerDown} onPointerMove={onPointerMove} />
+      <Court canRotateAds={() => !runtimeRef.current?.ballActive} showLauncher={mode === "rally"} onPointerDown={onPointerDown} onPointerMove={onPointerMove} />
       <group ref={playerRef}>
         <Mascot
           torsoRef={torsoRef}
@@ -629,6 +854,7 @@ function TrainingWorld({
           rightForearmRef={rightForearmRef}
           rightElbowRef={rightElbowRef}
           rightHandRef={rightHandRef}
+          rightWristbandRef={rightWristbandRef}
           leftLegRef={leftLegRef}
           rightLegRef={rightLegRef}
           leftKneeRef={leftKneeRef}
@@ -638,12 +864,19 @@ function TrainingWorld({
           <Racket />
         </group>
       </group>
+      <group ref={robotRef} position={[0, 0, -halfCourt.halfLength + 0.75]} visible={mode === "robot"}>
+        {mode === "robot" && <PracticePartner runtimeRef={runtimeRef} />}
+      </group>
       <mesh ref={ballRef} visible={false} castShadow>
-        <sphereGeometry args={[config.ball.visualRadius, 20, 16]} />
+        <sphereGeometry args={[config.ball.visualRadius * 1.32, 16, 12]} />
+        <mesh>
+          <sphereGeometry args={[config.ball.visualRadius * 1.58, 16, 12]} />
+          <meshBasicMaterial color="#34421b" side={THREE.BackSide} />
+        </mesh>
         <meshStandardMaterial
-          color="#e0f54a"
-          emissive="#48550a"
-          emissiveIntensity={0.2}
+          color="#eaff27"
+          emissive="#c9ee11"
+          emissiveIntensity={0.65}
           roughness={0.54}
         />
       </mesh>
@@ -673,8 +906,11 @@ function TrainingWorld({
 
 function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: number) {
   runtime.elapsed += deltaSeconds;
+  const previousRacketPose: ContactTransform = {
+    position: { ...runtime.physics.racketBody.translation() },
+    rotation: { ...runtime.physics.racketBody.rotation() },
+  };
   if (runtime.countdown > 0) {
-    runtime.countdown = Math.max(0, runtime.countdown - deltaSeconds);
     runtime.jumpRequested = false;
     runtime.diveRequested = false;
   } else {
@@ -686,13 +922,16 @@ function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: n
       x: Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
       z: Number(keys.has("KeyS")) - Number(keys.has("KeyW")),
     };
+    const effectiveMovement = runtime.mode === "serve" && runtime.serveAction
+      ? { x: 0, z: 0 }
+      : movement;
     if (runtime.playerAction.phase !== "diving" && runtime.playerAction.phase !== "recovering") {
       const targetYaw = getMovementHeadingTarget({
-        movement,
+        movement: effectiveMovement,
         readyYawRadians: config.player.animation.readyStanceYawRadians,
         currentYawRadians: runtime.headingYaw,
       });
-      runtime.headingYaw = advancePlayerHeading(
+      if (!runtime.serveAction) runtime.headingYaw = advancePlayerHeading(
         runtime.headingYaw,
         targetYaw,
         deltaSeconds,
@@ -704,12 +943,12 @@ function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: n
       runtime.playerAction,
       {
         movement: {
-          x: movement.x,
-          z: movement.z,
+          x: effectiveMovement.x,
+          z: effectiveMovement.z,
           sprint: keys.has("ShiftLeft") || keys.has("ShiftRight"),
         },
-        jumpPressed: runtime.jumpRequested,
-        divePressed: runtime.diveRequested && runtime.swing === null,
+        jumpPressed: !runtime.serveAction && runtime.jumpRequested,
+        divePressed: !runtime.serveAction && runtime.diveRequested && runtime.swing === null,
         grounded: isPlayerGrounded(playerBodyPosition.y, playerBodyVelocity.y),
       },
       deltaSeconds,
@@ -729,7 +968,23 @@ function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: n
       },
       halfCourt,
     );
-    runtime.player = actionStep.position;
+    const previousPosition = runtime.player;
+    runtime.player = runtime.mode === "serve"
+      ? {
+          x: clampToRange(actionStep.position.x, ...getServingPlayerXBounds(runtime)),
+          z: clampToRange(actionStep.position.z, halfCourt.halfLength - 3, halfCourt.halfLength - 0.35),
+        }
+      : actionStep.position;
+    const distance = Math.hypot(runtime.player.x - previousPosition.x, runtime.player.z - previousPosition.z);
+    const running = distance > config.player.walkSpeed * deltaSeconds * 1.01;
+    const cadence = running ? config.player.animation.sprintCadenceHz : config.player.animation.walkCadenceHz;
+    if (actionStep.action.phase === "grounded") {
+      runtime.gaitPhase += distance * cadence * 2 * Math.PI / (running ? config.player.sprintSpeed : config.player.walkSpeed);
+    }
+    if (!runtime.swing) {
+      const back = runtime.mode !== "serve" && runtime.chargeKind === "regular" && runtime.chargeButton === 0;
+      runtime.preparationBlend = THREE.MathUtils.damp(runtime.preparationBlend, Number(back), 23, deltaSeconds);
+    }
     runtime.playerAction = actionStep.action;
     runtime.jumpRequested = false;
     runtime.diveRequested = false;
@@ -739,6 +994,7 @@ function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: n
       runtime.chargeKind = null;
       runtime.swing = {
         kind: "dive",
+        strokeSide: "forehand",
         chargeRatio: config.player.dive.shotChargeRatio,
         elapsed: 0,
         contactTargetWorld: calculateDiveContactTarget(runtime),
@@ -762,6 +1018,7 @@ function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: n
         runtime.swing.contactTargetWorld = calculateDiveContactTarget(runtime);
       }
     }
+    if (runtime.serveAction) updateServeAction(runtime, deltaSeconds);
     const racketPose = getRacketPose(runtime);
     runtime.physics.racketBody.setNextKinematicTranslation(racketPose.worldPosition);
     runtime.racketQuaternion.set(
@@ -772,19 +1029,22 @@ function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: n
     );
     runtime.physics.racketBody.setNextKinematicRotation(runtime.racketQuaternion);
 
-    if (!runtime.ballActive && runtime.elapsed >= runtime.nextLaunchAt) {
+    if (!runtime.ballActive && runtime.mode !== "serve" && runtime.elapsed >= runtime.nextLaunchAt) {
       launchBall(runtime, launcherSpeed);
     }
   }
 
+  const previousBallPosition = { ...runtime.physics.ballBody.translation() };
   runtime.physics.world.step();
 
   if (runtime.countdown > 0) return;
-  handleSwingContact(runtime);
+  handleSwingContact(runtime, previousBallPosition, previousRacketPose);
+  updateRobotMovement(runtime, deltaSeconds);
+  updateRobotReturn(runtime);
   updateBallLifecycle(runtime);
 }
 
-function getRacketPose(runtime: Runtime) {
+function getRacketPose(runtime: Runtime, serveProgressOverride?: number) {
   const swing = runtime.swing;
   const chargeRatio = getChargeRatio(runtime);
   const rootRotation = getPlayerRootRotation(runtime);
@@ -792,10 +1052,9 @@ function getRacketPose(runtime: Runtime) {
   const diveProgress = getPlayerDiveProgress(runtime);
   const diveActive =
     runtime.playerAction.phase === "diving" || runtime.playerAction.phase === "recovering";
-  const playerBob = getPlayerBob(runtime);
   const rootPosition = new THREE.Vector3(
     runtime.player.x,
-    getPlayerHeight(runtime) + playerBob,
+    getPlayerHeight(runtime),
     runtime.player.z,
   );
   const contactTarget = swing?.contactTargetWorld
@@ -805,8 +1064,13 @@ function getRacketPose(runtime: Runtime) {
         swing.contactTargetWorld.z - rootPosition.z,
       ).applyQuaternion(rootQuaternion.clone().invert())
     : null;
-  const localPose = calculateRacketPose(config.racket.animation, {
-    chargeRatio,
+  const localPose = calculateGuardedPose(config.racket.animation, {
+    chargeRatio: runtime.mode === "serve" ? 0 : chargeRatio,
+    preparationBlend: runtime.preparationBlend,
+    strokeSide: swing?.strokeSide ?? (runtime.chargeButton === 0 ? "backhand" : "forehand"),
+    ...(runtime.serveAction
+      ? { serveProgress: serveProgressOverride ?? runtime.serveAction.elapsed / SERVE_ACTION_DURATION_SECONDS }
+      : {}),
     ...(swing
       ? {
           swingProgress: swing.elapsed / config.racket.swingDurationSeconds,
@@ -851,7 +1115,7 @@ function calculateRacketContactTarget(runtime: Runtime) {
   const rootQuaternion = new THREE.Quaternion().setFromEuler(getPlayerRootRotation(runtime));
   const rootPosition = new THREE.Vector3(
     runtime.player.x,
-    getPredictedPlayerHeight(runtime, contactSeconds) + getPlayerBob(runtime),
+    getPredictedPlayerHeight(runtime, contactSeconds),
     runtime.player.z,
   );
   const relative = new THREE.Vector3(
@@ -1045,6 +1309,8 @@ function getMascotPartsSnapshot(object: THREE.Group | null) {
     beanBodyVisible: false,
     faceRimVisible: false,
     facePanelVisible: false,
+    headbandVisible: false,
+    visibleShoeCount: 0,
     visibleEyeCount: 0,
     gripPalmVisible: false,
     visibleGripFingerCount: 0,
@@ -1061,6 +1327,8 @@ function getMascotPartsSnapshot(object: THREE.Group | null) {
     if (child.name === "mascot-bean-body") parts.beanBodyVisible = true;
     if (child.name === "mascot-face-rim") parts.faceRimVisible = true;
     if (child.name === "mascot-face-panel") parts.facePanelVisible = true;
+    if (child.name === "mascot-headband") parts.headbandVisible = true;
+    if (child.name === "mascot-tennis-shoe") parts.visibleShoeCount += 1;
     if (child.name === "mascot-eye") parts.visibleEyeCount += 1;
     if (child.name === "mascot-grip-palm") parts.gripPalmVisible = true;
     if (child.name === "mascot-grip-finger") parts.visibleGripFingerCount += 1;
@@ -1080,7 +1348,10 @@ function getRacketVisualSnapshot(group: THREE.Group | null) {
     if (object instanceof THREE.Mesh && object.geometry.getAttribute("position")?.count) {
       meshCount += 1;
     }
-    if (object instanceof THREE.LineSegments && object.geometry.getAttribute("position")?.count) {
+    if (
+      ((object instanceof THREE.LineSegments || object instanceof THREE.Mesh && object.name === "mascot-racket-strings") &&
+        object.geometry.getAttribute("position")?.count)
+    ) {
       lineSegmentCount += 1;
     }
   });
@@ -1122,16 +1393,17 @@ function updateLimbSegment(
   segment.scale.set(1, length / restLength, 1);
 }
 
-function getCharacterPose(runtime: Runtime) {
+function getCharacterPose(runtime: Runtime, serveElapsed = runtime.serveAction?.elapsed) {
   const keys = runtime.keys;
   const infiniteStamina = useTrainingStore.getState().infiniteStamina;
-  const movement = {
+  const movement = runtime.serveAction ? { x: 0, z: 0 } : {
     x: Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
     z: Number(keys.has("KeyS")) - Number(keys.has("KeyW")),
   };
   const isMoving = movement.x !== 0 || movement.z !== 0;
   return calculateCharacterPose(config.player.animation, {
     elapsedSeconds: runtime.elapsed,
+    gaitPhase: runtime.gaitPhase,
     movement,
     sprinting:
       isMoving &&
@@ -1140,14 +1412,18 @@ function getCharacterPose(runtime: Runtime) {
     actionPhase: getPlayerActionPhase(runtime),
     jumpHeight: getPlayerHeight(runtime),
     diveProgress: getPlayerDiveProgress(runtime),
-    chargeRatio: getChargeRatio(runtime),
+    chargeRatio: runtime.mode === "serve" ? 0 : getChargeRatio(runtime),
+    preparationBlend: (runtime.swing?.kind ?? runtime.chargeKind) === "regular" ? runtime.preparationBlend : 0,
+    ...(serveElapsed !== undefined ? { serveProgress: serveElapsed / SERVE_ACTION_DURATION_SECONDS } : {}),
+    ...(runtime.swing?.contactTargetWorld ? { contactHeight: runtime.swing.contactTargetWorld.y - getPlayerHeight(runtime) } : {}),
     ...(runtime.swing
       ? {
           swingProgress: runtime.swing.elapsed / config.racket.swingDurationSeconds,
           swingKind: runtime.swing.kind,
+          swingSide: runtime.swing.strokeSide,
         }
       : runtime.chargeKind
-        ? { swingKind: runtime.chargeKind }
+        ? { swingKind: runtime.chargeKind, swingSide: runtime.chargeButton === 0 ? "backhand" : "forehand" }
         : {}),
   });
 }
@@ -1160,11 +1436,6 @@ function getChargeRatio(runtime: Runtime) {
     Math.max(0, (performance.now() - runtime.chargeStartedAt) / 1000) /
       config.shot.maxChargeSeconds,
   );
-}
-
-function getPlayerBob(runtime: Runtime) {
-  if (runtime.playerAction.phase !== "grounded" || getPlayerHeight(runtime) > 0.02) return 0;
-  return getCharacterPose(runtime).bodyPosition.y;
 }
 
 function getPlayerDiveProgress(runtime: Runtime) {
@@ -1191,11 +1462,15 @@ function getPlayerRootRotation(runtime: Runtime) {
     diveDirection: runtime.playerAction.diveDirection,
     diveProgress: getPlayerDiveProgress(runtime),
   });
-  return new THREE.Euler(rotation.x, rotation.y, rotation.z, "XYZ");
+  return new THREE.Euler(rotation.x, rotation.y, rotation.z, "YXZ");
 }
 
 function getPlayerHeight(runtime: Runtime) {
-  return Math.max(0, runtime.physics.playerBody.translation().y);
+  // Pivot at the feet. Raise the root as the torso rotates toward the court.
+  const height = Math.max(0, runtime.physics.playerBody.translation().y);
+  if (runtime.playerAction.phase === "grounded") return height;
+  const tilt = Math.abs(getPlayerRootRotation(runtime).x);
+  return Math.max(height, 0.55 * Math.sin(tilt));
 }
 
 function getPredictedPlayerHeight(runtime: Runtime, seconds: number) {
@@ -1219,8 +1494,12 @@ function isPlayerGrounded(positionY: number, velocityY: number) {
 }
 
 function launchBall(runtime: Runtime, speed: number) {
-  const start = config.ball.launcher.spawn;
-  const target = config.ball.launcher.target;
+  const start = runtime.mode === "robot"
+    ? { x: 0, y: 2.1, z: -halfCourt.halfLength + 0.45 }
+    : config.ball.launcher.spawn;
+  const target = runtime.mode === "robot"
+    ? { x: 0.5, y: 0.45, z: halfCourt.halfLength - 2.8 }
+    : config.ball.launcher.target;
   const velocity = calculateBallisticVelocity(
     start,
     target,
@@ -1241,11 +1520,212 @@ function launchBall(runtime: Runtime, speed: number) {
   runtime.ballAge = 0;
   runtime.ballTrailSamples.length = 0;
   runtime.rallyHits = 0;
+  runtime.lastHitBy = "launcher";
   runtime.nextLaunchAt = runtime.elapsed + config.ball.launcher.intervalSeconds;
   useTrainingStore.getState().ballLaunched();
 }
 
-function handleSwingContact(runtime: Runtime) {
+function beginServe(runtime: Runtime, chargeRatio: number) {
+  runtime.serveAction = { elapsed: 0, chargeRatio, contacted: false };
+  runtime.ballActive = true;
+  runtime.ballAttempted = false;
+  runtime.ballAge = 0;
+  runtime.ballTrailSamples.length = 0;
+  runtime.physics.ballBody.setTranslation(getServeHandPosition(runtime), true);
+  runtime.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
+}
+
+function updateServeAction(runtime: Runtime, deltaSeconds: number) {
+  const serve = runtime.serveAction;
+  if (!serve) return;
+  serve.elapsed += deltaSeconds;
+
+  if (!serve.contacted && serve.elapsed < SERVE_CONTACT_SECONDS) {
+    runtime.physics.ballBody.setTranslation(getServeTossPosition(runtime, serve.elapsed), true);
+    runtime.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    return;
+  }
+
+  if (!serve.contacted) {
+    const start = getServeTossPosition(runtime, SERVE_CONTACT_SECONDS);
+    const box = getServeTargetBox(runtime);
+    const requestedAim = {
+      x: clampToRange(runtime.aim.x, box.minX, box.maxX),
+      z: clampToRange(runtime.aim.z, box.minZ, box.maxZ),
+    };
+    const speed = config.ball.initialSpeed * (0.9 + serve.chargeRatio * 0.5);
+    const shot = findAssistedServiceShot(
+      start,
+      requestedAim,
+      speed,
+      config.physics.gravity.y,
+      config.court.netHeight,
+      config.ball.radius,
+      config.shot.elevationLimitDegrees,
+      config.shot.netSafetyMarginMeters,
+      box,
+      18,
+    );
+    if (!shot) {
+      runtime.serveAction = null;
+      runtime.ballActive = false;
+      runtime.physics.ballBody.setTranslation({ x: 0, y: -10, z: 0 }, true);
+      useTrainingStore.getState().registerMiss();
+      return;
+    }
+
+    runtime.physics.ballBody.setTranslation(start, true);
+    runtime.physics.ballBody.setLinvel(shot.velocity, true);
+    runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    runtime.ballAge = 0;
+    runtime.rallyHits = 0;
+    runtime.lastHitBy = "player";
+    runtime.ballAttempted = false;
+    runtime.lastServeTarget = shot.target;
+    serve.contacted = true;
+    useTrainingStore.getState().ballLaunched();
+  } else if (serve.elapsed >= SERVE_ACTION_DURATION_SECONDS) {
+    runtime.serveAction = null;
+  }
+}
+
+function getServeHandPosition(runtime: Runtime, elapsed = 0) {
+  const pose = getCharacterPose(runtime, elapsed);
+  const { bodyPosition: offset, bodyRotation: turn } = pose;
+  return new THREE.Vector3(0, -0.38, -0.04)
+    .applyAxisAngle(new THREE.Vector3(1, 0, 0), pose.leftElbowRotationX)
+    .add(new THREE.Vector3(0, -0.31, -0.035))
+    .applyEuler(new THREE.Euler(pose.leftArmRotationX, 0, LEFT_ARM_READY_ROTATION_Z + pose.leftArmRotationZ))
+    .add(new THREE.Vector3(-0.49, -0.05, -0.04))
+    .applyEuler(new THREE.Euler(turn.x, turn.y, turn.z))
+    .add(new THREE.Vector3(offset.x, 0.88 + offset.y, offset.z))
+    .applyEuler(getPlayerRootRotation(runtime))
+    .add(new THREE.Vector3(runtime.player.x, getPlayerHeight(runtime), runtime.player.z));
+}
+
+function getServeTossPosition(runtime: Runtime, elapsed: number) {
+  const hand = getServeHandPosition(runtime, Math.min(elapsed, SERVE_RELEASE_SECONDS));
+  if (elapsed <= SERVE_RELEASE_SECONDS) return hand;
+  const flightTime = SERVE_CONTACT_SECONDS - SERVE_RELEASE_SECONDS;
+  const tossElapsed = Math.min(flightTime, elapsed - SERVE_RELEASE_SECONDS);
+  const contact = getRacketPose(runtime, SERVE_CONTACT_SECONDS / SERVE_ACTION_DURATION_SECONDS).worldPosition;
+  const verticalSpeed = (
+    contact.y - hand.y - 0.5 * config.physics.gravity.y * flightTime ** 2
+  ) / flightTime;
+  const travel = tossElapsed / flightTime;
+  return {
+    x: THREE.MathUtils.lerp(hand.x, contact.x, travel),
+    y: hand.y + verticalSpeed * tossElapsed + 0.5 * config.physics.gravity.y * tossElapsed ** 2,
+    z: THREE.MathUtils.lerp(hand.z, contact.z, travel),
+  };
+}
+
+function getServeTargetBox(runtime: Runtime) {
+  const targetSide = runtime.serveSide === "deuce" ? "ad" : "deuce";
+  return targetSide === "ad"
+    ? { minX: -halfCourt.halfWidth, maxX: -0.8, minZ: -config.court.serviceLineDistance, maxZ: -0.45 }
+    : { minX: 0.8, maxX: halfCourt.halfWidth, minZ: -config.court.serviceLineDistance, maxZ: -0.45 };
+}
+
+function getServingPlayerXBounds(runtime: Runtime): [number, number] {
+  return runtime.serveSide === "deuce"
+    ? [0.55, halfCourt.halfWidth / 2]
+    : [-halfCourt.halfWidth / 2, -0.55];
+}
+
+function updateRobotMovement(runtime: Runtime, deltaSeconds: number) {
+  if (runtime.mode !== "robot") return;
+  const home = { x: 0, z: -halfCourt.halfLength + 0.75 };
+  let target = home;
+  if (runtime.ballActive && runtime.lastHitBy === "player") {
+    const ball = runtime.physics.ballBody.translation();
+    const velocity = runtime.physics.ballBody.linvel();
+    if (ball.z < -config.court.netClearance && velocity.y < 0) {
+      const landing = predictBallLanding(
+        ball,
+        velocity,
+        config.physics.gravity.y,
+        config.ball.radius,
+      );
+      if (
+        landing &&
+        Math.abs(landing.x) <= halfCourt.halfWidth &&
+        landing.z < -config.court.netClearance &&
+        landing.z >= -halfCourt.halfLength
+      ) {
+        runtime.robotTarget = landing;
+      }
+    }
+    if (runtime.robotHasValidBounce && ball.y <= 2.6) {
+      runtime.robotTarget = { x: ball.x, z: ball.z };
+    }
+    if (runtime.robotTarget) target = runtime.robotTarget;
+  } else {
+    runtime.robotTarget = null;
+  }
+
+  runtime.robotPosition = moveRobotTowardTarget(runtime.robotPosition, target, 11.5, deltaSeconds);
+}
+
+function updateRobotReturn(runtime: Runtime) {
+  if (runtime.mode !== "robot" || !runtime.ballActive || runtime.lastHitBy !== "player") return;
+  const ball = runtime.physics.ballBody.translation();
+  const chaseBounds = runtime.robotHasValidBounce
+    ? halfCourt.sideRunoff + 0.35
+    : 0;
+  const insideRobotCourt =
+    Math.abs(ball.x) <= halfCourt.halfWidth + chaseBounds &&
+    ball.z < -config.court.netClearance &&
+    ball.z >= -halfCourt.halfLength - (runtime.robotHasValidBounce ? halfCourt.baselineRunoff : 0);
+  if (
+    !runtime.robotHasValidBounce || !insideRobotCourt ||
+    (ball.y < 0.48 && runtime.physics.ballBody.linvel().y > 0.1) ||
+    ball.y > 2.6 ||
+    Math.hypot(runtime.robotPosition.x - ball.x, runtime.robotPosition.z - ball.z) > 1.2
+  ) return;
+
+  const returnSpeed = Math.max(12, Math.min(18, config.ball.initialSpeed + runtime.rallyHits * 0.5));
+  const target = getRobotRallyTarget(runtime.robotReturns, halfCourt.halfWidth, halfCourt.halfLength);
+  const shotSettings = {
+    halfWidth: halfCourt.halfWidth,
+    halfLength: halfCourt.halfLength,
+    netClearance: config.court.netClearance,
+    netHeight: config.court.netHeight,
+    ballRadius: config.ball.radius,
+    landingMarginMeters: config.shot.aimAssistOffsetMeters,
+    elevationLimitDegrees: config.shot.elevationLimitDegrees,
+    netSafetyMarginMeters: config.shot.netSafetyMarginMeters,
+    searchSteps: config.shot.aimSearchSteps,
+  };
+  const returnShot = [returnSpeed, 20, 24, 28, config.ball.initialSpeed * config.ball.maxSpeedMultiplier]
+    .filter((speed, index, speeds) => speeds.indexOf(speed) === index)
+    .map((speed) => findAssistedFarSideShot(
+      { x: ball.x, y: Math.max(ball.y, config.ball.radius + 0.02), z: ball.z },
+      target,
+      speed,
+      config.physics.gravity.y,
+      0.75,
+      shotSettings,
+    ))
+    .find((shot) => shot !== null);
+  if (!returnShot) return;
+  runtime.physics.ballBody.setLinvel(returnShot.velocity, true);
+  runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  runtime.lastHitBy = "robot";
+  runtime.ballAge = 0;
+  runtime.robotReturns += 1;
+  runtime.lastRobotReturnTarget = target;
+  runtime.ballAttempted = false;
+  runtime.robotTarget = null;
+  runtime.robotHasValidBounce = false;
+}
+
+function handleSwingContact(
+  runtime: Runtime,
+  previousBallPosition: { x: number; y: number; z: number },
+  previousRacketPose: ContactTransform,
+) {
   const swing = runtime.swing;
   if (!swing) return;
 
@@ -1253,11 +1733,32 @@ function handleSwingContact(runtime: Runtime) {
     const touchesRacket = runtime.physics.world.intersectionPair(
       runtime.physics.ballCollider,
       runtime.physics.racketCollider,
+    ) || sweptBallTouchesRacket(
+      previousBallPosition,
+      runtime.physics.ballBody.translation(),
+      previousRacketPose,
+      {
+        position: { ...runtime.physics.racketBody.translation() },
+        rotation: { ...runtime.physics.racketBody.rotation() },
+      },
+      config.racket.sensorHalfExtents,
+      config.ball.radius,
     );
-    const ballHeight = runtime.physics.ballBody.translation().y;
+    const incoming = runtime.physics.ballBody.translation();
+    const ballHeight = incoming.y;
+    const x = incoming.x - runtime.player.x;
+    const y = ballHeight - getPlayerHeight(runtime);
+    const z = incoming.z - runtime.player.z;
+    const nearby = swing.kind === "regular" && runtime.lastHitBy !== "player" &&
+      incoming.z > 0 && x >= assistedReach.minX && x <= assistedReach.maxX &&
+      y >= assistedReach.minY && y <= assistedReach.maxY &&
+      z >= assistedReach.minZ && z <= assistedReach.maxZ &&
+      (swing.elapsed >= config.racket.idealContactSeconds || z >= -0.78);
     const diveCanReachBall =
       swing.kind !== "dive" || ballHeight <= config.player.dive.maxContactHeightMeters;
-    if (touchesRacket && diveCanReachBall) {
+    const diveAssist = swing.kind === "dive" && swing.contactTargetWorld !== null &&
+      runtime.lastHitBy !== "player" && incoming.z > 0;
+    if ((touchesRacket || nearby || diveAssist) && diveCanReachBall) {
       const quality = classifyHitTiming(swing.elapsed, {
         idealContactSeconds: config.racket.idealContactSeconds,
         perfectWindowSeconds: config.racket.perfectWindowSeconds,
@@ -1337,7 +1838,9 @@ function applyHit(
 
   runtime.physics.ballBody.setLinvel(shot.velocity, true);
   runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  runtime.ballAge = 0;
   runtime.rallyHits += 1;
+  runtime.lastHitBy = "player";
   runtime.ballAttempted = true;
   if (!store.infiniteStamina) {
     runtime.stamina = Math.max(
@@ -1361,7 +1864,7 @@ function findReachableAim(
   ballPosition: { x: number; y: number; z: number },
   speed: number,
   quality: Exclude<HitQuality, "Miss">,
-  chargeRatio: number,
+  charge: number,
 ) {
   const retention = quality === "Perfect" ? 1 : config.shot.goodAimRetention;
   const clampedAim = clampAimToOpponentHalf(
@@ -1369,46 +1872,94 @@ function findReachableAim(
     halfCourt,
     config.shot.aimAssistOffsetMeters,
   );
-  const requestedAim = clampAimToOpponentHalf(
-    applyChargeToAim(
-      clampedAim,
-      chargeRatio,
-      halfCourt.netClearance,
-      config.shot.minimumChargeMultiplier,
-      config.shot.maximumChargeMultiplier,
-    ),
-    halfCourt,
-    config.shot.aimAssistOffsetMeters,
-  );
+  const shotSettings = {
+    halfWidth: halfCourt.halfWidth,
+    halfLength: halfCourt.halfLength,
+    netClearance: config.court.netClearance,
+    netHeight: config.court.netHeight,
+    ballRadius: config.ball.radius,
+    landingMarginMeters: config.shot.aimAssistOffsetMeters,
+    elevationLimitDegrees: config.shot.elevationLimitDegrees,
+    netSafetyMarginMeters: config.shot.netSafetyMarginMeters,
+    searchSteps: config.shot.aimSearchSteps,
+  };
   return findAssistedOpponentShot(
-    ballPosition,
-    requestedAim,
-    speed,
-    config.physics.gravity.y,
-    retention,
-    {
-      halfWidth: halfCourt.halfWidth,
-      halfLength: halfCourt.halfLength,
-      netClearance: config.court.netClearance,
-      netHeight: config.court.netHeight,
-      ballRadius: config.ball.radius,
-      landingMarginMeters: config.shot.aimAssistOffsetMeters,
-      elevationLimitDegrees: config.shot.elevationLimitDegrees,
-      netSafetyMarginMeters: config.shot.netSafetyMarginMeters,
-      searchSteps: config.shot.aimSearchSteps,
-    },
+    ballPosition, clampedAim, speed, config.physics.gravity.y, retention, shotSettings, charge,
   );
 }
 
 function updateBallLifecycle(runtime: Runtime) {
-  if (!runtime.ballActive) return;
+  if (!runtime.ballActive || (runtime.serveAction && !runtime.serveAction.contacted)) return;
   runtime.ballAge += config.physics.fixedStepSeconds;
   const position = runtime.physics.ballBody.translation();
+  if (
+    runtime.mode === "serve" &&
+    runtime.lastHitBy === "player" &&
+    runtime.ballAge > 0.35 &&
+    position.y <= config.ball.radius + 0.012
+  ) {
+    const inServiceBox = Boolean(
+      runtime.lastServeTarget &&
+      Math.abs(position.x) <= halfCourt.halfWidth + 0.05 &&
+      position.x * runtime.lastServeTarget.x > 0 &&
+      position.z < -0.35 &&
+      position.z > -config.court.serviceLineDistance - 0.05
+    );
+    if (inServiceBox) {
+      runtime.serveSide = runtime.serveSide === "deuce" ? "ad" : "deuce";
+      runtime.player.x = runtime.serveSide === "deuce" ? 1.5 : -1.5;
+      const playerBodyPosition = runtime.physics.playerBody.translation();
+      runtime.physics.playerBody.setTranslation({ x: runtime.player.x, y: playerBodyPosition.y, z: runtime.player.z }, true);
+    } else {
+      useTrainingStore.getState().registerMiss();
+    }
+    runtime.ballActive = false;
+    runtime.ballAttempted = true;
+    runtime.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    runtime.physics.ballBody.setTranslation({ x: 0, y: -10, z: 0 }, true);
+    runtime.nextLaunchAt = runtime.elapsed + 0.7;
+    return;
+  }
   const outOfBounds =
     Math.abs(position.x) > halfCourt.halfWidth + halfCourt.sideRunoff + 1 ||
     position.z > halfCourt.halfLength + halfCourt.baselineRunoff ||
     position.z < -halfCourt.halfLength - halfCourt.baselineRunoff ||
     position.y < -1;
+    if (
+      runtime.mode === "robot" &&
+      runtime.lastHitBy === "player" && !runtime.robotHasValidBounce &&
+      position.y <= config.ball.radius + 0.012
+    ) {
+      const landedInRobotCourt =
+        Math.abs(position.x) <= halfCourt.halfWidth &&
+        position.z < -config.court.netClearance &&
+        position.z >= -halfCourt.halfLength;
+      if (!landedInRobotCourt) {
+        useTrainingStore.getState().registerMiss();
+        runtime.ballAttempted = true;
+        runtime.ballActive = false;
+        runtime.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        runtime.physics.ballBody.setTranslation({ x: 0, y: -10, z: 0 }, true);
+        runtime.nextLaunchAt = runtime.elapsed + 0.7;
+        return;
+      }
+      runtime.robotHasValidBounce = true;
+      runtime.robotTarget = { x: position.x, z: position.z };
+    }
+    if (
+      runtime.mode === "robot" &&
+      runtime.lastHitBy === "player" &&
+      runtime.robotHasValidBounce &&
+      outOfBounds
+    ) {
+      runtime.physics.ballBody.setTranslation({
+        x: clampToRange(position.x, -halfCourt.halfWidth - halfCourt.sideRunoff + 0.15, halfCourt.halfWidth + halfCourt.sideRunoff - 0.15),
+        y: config.ball.radius + 0.01,
+        z: clampToRange(position.z, -halfCourt.halfLength - halfCourt.baselineRunoff + 0.15, -config.court.netClearance - 0.15),
+      }, true);
+      runtime.physics.ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      return;
+    }
   if (!outOfBounds && runtime.ballAge < config.ball.maxFlightSeconds) return;
 
   if (!runtime.ballAttempted) {
@@ -1444,12 +1995,13 @@ function updateVisuals(
   rightForearm: THREE.Mesh | null,
   rightElbow: THREE.Mesh | null,
   rightHand: THREE.Group | null,
+  rightWristband: THREE.Mesh | null,
 ) {
   const characterPose = getCharacterPose(runtime);
   if (player) {
     player.position.set(
       runtime.player.x,
-      getPlayerHeight(runtime) + getPlayerBob(runtime),
+      getPlayerHeight(runtime),
       runtime.player.z,
     );
     player.rotation.copy(getPlayerRootRotation(runtime));
@@ -1502,7 +2054,11 @@ function updateVisuals(
   );
   const racketLocalQuaternion = new THREE.Quaternion().setFromEuler(racketLocalRotation);
   armHand.copy(gripAnchor).applyQuaternion(racketLocalQuaternion).add(
-    new THREE.Vector3(racketPose.position.x, racketPose.position.y, racketPose.position.z),
+    new THREE.Vector3(
+      racketPose.position.x,
+      racketPose.position.y,
+      racketPose.position.z,
+    ),
   );
   if (rightHand) {
     rightHand.position.copy(armHand);
@@ -1523,13 +2079,18 @@ function updateVisuals(
       .set(0.49, -0.05, -0.04)
       .applyEuler(torsoRotation)
       .add(torsoPosition);
-    rightElbowPosition.copy(armShoulder).add(armHand).multiplyScalar(0.5).add(elbowOutward);
+    placeRacketElbow(rightElbowPosition, armShoulder, armHand);
     if (rightElbow) rightElbow.position.copy(rightElbowPosition);
     if (rightUpperArm) {
       updateLimbSegment(rightUpperArm, armShoulder, rightElbowPosition, 0.36);
     }
     if (rightForearm) {
       updateLimbSegment(rightForearm, rightElbowPosition, armHand, 0.34);
+    }
+    if (rightWristband) {
+      rightWristband.position.copy(armHand).lerp(rightElbowPosition, 0.2);
+      armDirection.subVectors(armHand, rightElbowPosition).normalize();
+      rightWristband.quaternion.setFromUnitVectors(armUp, armDirection);
     }
   }
   if (ball) {
@@ -1538,6 +2099,7 @@ function updateVisuals(
       const position = runtime.physics.ballBody.translation();
       const rotation = runtime.physics.ballBody.rotation();
       ball.position.set(position.x, position.y, position.z);
+      ball.scale.setScalar(THREE.MathUtils.clamp((cameraPosition.z - position.z) / 23, 1, 1.55));
       ball.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w);
     }
   }
@@ -1564,12 +2126,17 @@ function updateVisuals(
   } else {
     runtime.ballTrailSamples.length = 0;
   }
+  const ballVelocity = runtime.physics.ballBody.linvel();
   updateBallTrailGeometry(
     ballTrailGeometry,
     runtime.ballTrailSamples,
     cameraPosition,
     config.ball.trailWidthMeters,
     config.ball.trailLifetimeSeconds,
+    getBallTrailStrength(
+      Math.hypot(ballVelocity.x, ballVelocity.y, ballVelocity.z),
+      config.ball.initialSpeed,
+    ),
   );
   if (shadow) {
     shadow.visible = runtime.ballActive;
@@ -1606,6 +2173,77 @@ function updateVisuals(
   }
 }
 
+/** Lower-detail opponent for the far baseline. */
+function PracticePartner({ runtimeRef }: { runtimeRef: RefObject<Runtime | null> }) {
+  const body = useMemo(createBeanBodyGeometry, []);
+  const band = useMemo(createBeanHeadbandGeometry, []);
+  const shoes = useMemo(createBeanShoeGeometry, []);
+  const torso = useRef<THREE.Group>(null);
+  const arm = useRef<THREE.Group>(null);
+  const feet = useRef<THREE.Group>(null);
+  const motion = useRef({ x: 0, z: -halfCourt.halfLength + 0.75, stride: 0, returns: 0, hitAt: -1 });
+  useEffect(() => () => { body.dispose(); band.dispose(); shoes.dispose(); }, [body, band, shoes]);
+  useFrame(() => {
+    const runtime = runtimeRef.current;
+    if (!runtime || !torso.current || !arm.current || !feet.current) return;
+    const m = motion.current;
+    const { x, z } = runtime.robotPosition;
+    const distance = Math.hypot(x - m.x, z - m.z);
+    m.stride += distance * 3.6;
+    m.x = x;
+    m.z = z;
+    if (m.returns !== runtime.robotReturns) {
+      m.returns = runtime.robotReturns;
+      m.hitAt = runtime.elapsed;
+    }
+    const step = Math.sin(m.stride) * Math.min(1, distance * 18);
+    const finish = 1 - THREE.MathUtils.smoothstep(runtime.elapsed - m.hitAt, 0, 0.38);
+    const ball = runtime.physics.ballBody.translation();
+    const load = runtime.lastHitBy === "player" && runtime.ballActive
+      ? 1 - THREE.MathUtils.smoothstep(Math.hypot(ball.x - x, ball.z - z), 0.8, 5) : 0;
+    torso.current.position.y = 0.9 + Math.abs(step) * 0.065 - load * 0.08;
+    torso.current.rotation.y = -0.42 * load + 0.55 * finish;
+    arm.current.rotation.y = -0.62 * load + 1.32 * finish;
+    arm.current.rotation.x = 0.25 * load - 0.44 * finish;
+    feet.current.children.forEach((foot, i) => {
+      const wave = step * (i === 0 ? -1 : 1);
+      foot.position.y = 0.12 + Math.max(0, wave) * 0.16;
+      foot.position.z = wave * 0.2;
+    });
+  });
+  return (
+    <group rotation={[0, Math.PI, 0]}>
+      <group ref={torso} position={[0, 0.9, 0]}>
+        <mesh geometry={body} castShadow><meshStandardMaterial color="#f34038" /></mesh>
+        <mesh geometry={band} position={[0, 0.68, 0]}><meshStandardMaterial color="#fffaf1" /></mesh>
+        <mesh position={[0, 0.36, -0.446]} scale={[0.31, 0.26, 0.066]}>
+          <sphereGeometry args={[1, 16, 10]} /><meshStandardMaterial color="#fff8e8" />
+        </mesh>
+        {[-1, 1].map(side => <mesh key={side} position={[side * 0.11, 0.37, -0.51]} scale={[0.046, 0.1, 0.035]}>
+          <sphereGeometry args={[1, 10, 8]} /><meshBasicMaterial color="#11181e" />
+        </mesh>)}
+        <mesh position={[-0.51, -0.12, -0.1]} rotation={[0.5, 0, -0.68]}>
+          <capsuleGeometry args={[0.122, 0.38, 4, 8]} /><meshStandardMaterial color="#ed4439" />
+        </mesh>
+        <group ref={arm} position={[0.39, 0, -0.1]}>
+          <mesh position={[0.12, -0.06, -0.22]} rotation={[1.3, -0.5, 0]}>
+            <capsuleGeometry args={[0.12, 0.37, 4, 8]} /><meshStandardMaterial color="#f34038" />
+          </mesh>
+          <group position={[0.6, 0.45, -0.53]} rotation={[-0.2, 0, -0.56]}>
+            <mesh><torusGeometry args={[0.31, 0.033, 6, 24]} /><meshStandardMaterial color="#102e26" /></mesh>
+            <mesh position={[0, -0.51, 0]}><cylinderGeometry args={[0.035, 0.045, 0.44, 8]} /><meshStandardMaterial color="#fff3db" /></mesh>
+          </group>
+        </group>
+      </group>
+      <group ref={feet}>
+        {[-1, 1].map(side => <mesh key={side} geometry={shoes} position={[side * 0.24, 0.12, 0]} scale={1.24} castShadow>
+          <meshStandardMaterial color="#fff6e7" />
+        </mesh>)}
+      </group>
+    </group>
+  );
+}
+
 function Mascot({
   torsoRef,
   leftArmRef,
@@ -1614,6 +2252,7 @@ function Mascot({
   rightForearmRef,
   rightElbowRef,
   rightHandRef,
+  rightWristbandRef,
   leftLegRef,
   rightLegRef,
   leftKneeRef,
@@ -1626,17 +2265,22 @@ function Mascot({
   rightForearmRef: RefObject<THREE.Mesh | null>;
   rightElbowRef: RefObject<THREE.Mesh | null>;
   rightHandRef: RefObject<THREE.Group | null>;
+  rightWristbandRef: RefObject<THREE.Mesh | null>;
   leftLegRef: RefObject<THREE.Group | null>;
   rightLegRef: RefObject<THREE.Group | null>;
   leftKneeRef: RefObject<THREE.Group | null>;
   rightKneeRef: RefObject<THREE.Group | null>;
 }) {
-  const blue = "#3b83bd";
-  const cream = "#f4eee0";
+  const blue = "#1265f1";
+  const cream = "#fff9ed";
   const bodyGeometry = useMemo(createBeanBodyGeometry, []);
   const faceGeometry = useMemo(createBeanFaceGeometry, []);
   const faceRimGeometry = useMemo(createBeanFaceRimGeometry, []);
   const eyeGeometry = useMemo(createBeanEyeGeometry, []);
+  const headbandGeometry = useMemo(createBeanHeadbandGeometry, []);
+  const headbandTexture = useMemo(createTerryclothTexture, []);
+  const shoeGeometry = useMemo(createBeanShoeGeometry, []);
+  const shoeSoleGeometry = useMemo(createBeanShoeSoleGeometry, []);
   const palmGeometry = useMemo(createMascotPalmGeometry, []);
   const fingerGeometry = useMemo(createMascotFingerGeometry, []);
 
@@ -1645,9 +2289,13 @@ function Mascot({
     faceGeometry.dispose();
     faceRimGeometry.dispose();
     eyeGeometry.dispose();
+    headbandGeometry.dispose();
+    headbandTexture.dispose();
+    shoeGeometry.dispose();
+    shoeSoleGeometry.dispose();
     palmGeometry.dispose();
     fingerGeometry.dispose();
-  }, [bodyGeometry, faceGeometry, faceRimGeometry, eyeGeometry, palmGeometry, fingerGeometry]);
+  }, [bodyGeometry, faceGeometry, faceRimGeometry, eyeGeometry, headbandGeometry, headbandTexture, shoeGeometry, shoeSoleGeometry, palmGeometry, fingerGeometry]);
 
   return (
     <group>
@@ -1655,17 +2303,20 @@ function Mascot({
         <mesh name="mascot-bean-body" geometry={bodyGeometry} castShadow receiveShadow>
           <meshStandardMaterial color={blue} roughness={0.72} />
         </mesh>
+        <mesh name="mascot-headband" geometry={headbandGeometry} position={[0, 0.68, 0]} castShadow receiveShadow>
+          <meshStandardMaterial color="#fffaf0" map={headbandTexture} roughness={0.96} side={THREE.DoubleSide} />
+        </mesh>
         <mesh name="mascot-face-rim" geometry={faceRimGeometry} position={[-0.045, 0.39, -0.455]} castShadow>
           <meshStandardMaterial color="#326d9a" roughness={0.78} />
         </mesh>
         <mesh name="mascot-face-panel" geometry={faceGeometry} position={[-0.045, 0.39, -0.495]} castShadow>
           <meshStandardMaterial color="#fffaf0" roughness={0.58} />
         </mesh>
-        <mesh name="mascot-eye" geometry={eyeGeometry} position={[-0.15, 0.4, -0.543]} castShadow>
-          <meshStandardMaterial color="#18211f" roughness={0.36} />
+        <mesh name="mascot-eye" geometry={eyeGeometry} position={[-0.145, 0.4, -0.543]} castShadow>
+          <meshStandardMaterial color="#10171c" roughness={0.2} />
         </mesh>
-        <mesh name="mascot-eye" geometry={eyeGeometry} position={[-0.015, 0.4, -0.543]} castShadow>
-          <meshStandardMaterial color="#18211f" roughness={0.36} />
+        <mesh name="mascot-eye" geometry={eyeGeometry} position={[0.055, 0.4, -0.543]} castShadow>
+          <meshStandardMaterial color="#10171c" roughness={0.2} />
         </mesh>
         <group
           ref={leftArmRef}
@@ -1673,32 +2324,44 @@ function Mascot({
           rotation={[0, 0, LEFT_ARM_READY_ROTATION_Z]}
         >
           <mesh position={[0, -0.12, 0]} castShadow>
-            <capsuleGeometry args={[0.105, 0.18, 4, 8]} />
+            <capsuleGeometry args={[0.105, 0.24, 6, 12]} />
             <meshStandardMaterial color={blue} roughness={0.72} />
           </mesh>
-          <group ref={leftElbowRef} position={[0, -0.27, 0]}>
-            <mesh position={[0, -0.025, 0]} castShadow>
-              <sphereGeometry args={[0.105, 12, 10]} />
+          <group ref={leftElbowRef} position={[0, -0.31, -0.035]}>
+            <mesh position={[0, -0.3, -0.04]} castShadow>
+              <sphereGeometry args={[0.092, 14, 10]} />
               <meshStandardMaterial color={blue} roughness={0.72} />
             </mesh>
-            <mesh position={[0, -0.13, 0]} castShadow>
-              <capsuleGeometry args={[0.09, 0.17, 4, 8]} />
+            <mesh position={[0, -0.025, 0]} castShadow>
+              <sphereGeometry args={[0.075, 16, 12]} />
               <meshStandardMaterial color={blue} roughness={0.72} />
+            </mesh>
+            <mesh position={[0, -0.13, -0.025]} castShadow>
+              <capsuleGeometry args={[0.082, 0.21, 6, 12]} />
+              <meshStandardMaterial color={blue} roughness={0.72} />
+            </mesh>
+            <mesh position={[0, -0.205, -0.025]} castShadow>
+              <cylinderGeometry args={[0.094, 0.094, 0.07, 20, 1, true]} />
+              <meshStandardMaterial color="#fffaf0" roughness={0.92} side={THREE.DoubleSide} />
             </mesh>
           </group>
         </group>
       </group>
       <mesh ref={rightUpperArmRef} castShadow>
-        <capsuleGeometry args={[0.095, 0.17, 4, 8]} />
+        <capsuleGeometry args={[0.1, 0.17, 6, 12]} />
         <meshStandardMaterial color={blue} roughness={0.72} />
       </mesh>
       <mesh ref={rightForearmRef} castShadow>
-        <capsuleGeometry args={[0.082, 0.176, 4, 8]} />
+        <capsuleGeometry args={[0.075, 0.176, 6, 12]} />
         <meshStandardMaterial color={blue} roughness={0.72} />
       </mesh>
       <mesh ref={rightElbowRef} castShadow>
-        <sphereGeometry args={[0.095, 12, 10]} />
+        <sphereGeometry args={[0.071, 16, 12]} />
         <meshStandardMaterial color={blue} roughness={0.72} />
+      </mesh>
+      <mesh ref={rightWristbandRef} castShadow>
+        <cylinderGeometry args={[0.093, 0.093, 0.075, 20, 1, true]} />
+        <meshStandardMaterial color="#fffaf0" roughness={0.92} side={THREE.DoubleSide} />
       </mesh>
       <group ref={rightHandRef}>
         <mesh name="mascot-grip-palm" geometry={palmGeometry} position={[0.018, 0.015, 0.075]} castShadow>
@@ -1709,8 +2372,8 @@ function Mascot({
             name="mascot-grip-finger"
             key={`gripping-finger-${index}`}
             geometry={fingerGeometry}
-            position={[x, 0.045 - index * 0.031, -0.035]}
-            rotation={[0, 0, Math.PI / 2]}
+            position={[x, 0.045 - index * 0.031, 0.052]}
+            rotation={[0, 0, 0]}
             castShadow
           >
             <meshStandardMaterial color={blue} roughness={0.72} />
@@ -1719,7 +2382,7 @@ function Mascot({
         <mesh
           name="mascot-grip-finger"
           geometry={fingerGeometry}
-          position={[0.09, -0.012, 0.005]}
+          position={[0.09, -0.012, 0.06]}
           rotation={[0, 0, -0.86]}
           castShadow
         >
@@ -1736,10 +2399,7 @@ function Mascot({
             <capsuleGeometry args={[0.095, 0.14, 4, 8]} />
             <meshStandardMaterial color={cream} roughness={0.85} />
           </mesh>
-          <mesh position={[0, -0.205, -0.065]} scale={[1, 0.44, 1.45]} castShadow>
-            <sphereGeometry args={[0.11, 12, 10]} />
-            <meshStandardMaterial color="#28362f" roughness={0.68} />
-          </mesh>
+          <TennisShoe geometry={shoeGeometry} soleGeometry={shoeSoleGeometry} side="left" shoeName="mascot-tennis-shoe" />
         </group>
       </group>
       <group ref={rightLegRef} position={[0.22, 0.35, 0.06]} rotation={[0, 0, RIGHT_LEG_READY_ROTATION_Z]}>
@@ -1752,10 +2412,7 @@ function Mascot({
             <capsuleGeometry args={[0.095, 0.14, 4, 8]} />
             <meshStandardMaterial color={cream} roughness={0.85} />
           </mesh>
-          <mesh position={[0, -0.205, -0.065]} scale={[1, 0.44, 1.45]} castShadow>
-            <sphereGeometry args={[0.11, 12, 10]} />
-            <meshStandardMaterial color="#28362f" roughness={0.68} />
-          </mesh>
+          <TennisShoe geometry={shoeGeometry} soleGeometry={shoeSoleGeometry} side="right" shoeName="mascot-tennis-shoe" />
         </group>
       </group>
     </group>
@@ -1797,12 +2454,12 @@ function Racket() {
       <mesh geometry={frameGeometry} castShadow receiveShadow>
         <meshStandardMaterial color="#263b32" roughness={0.34} metalness={0.28} />
       </mesh>
-      <mesh geometry={accentGeometry} position={[0, 0, 0.056]} castShadow>
-        <meshStandardMaterial color="#a8b951" roughness={0.38} metalness={0.2} />
+      <mesh geometry={accentGeometry} position={[0, 0, 0.066]} castShadow>
+        <meshStandardMaterial color="#cafa12" roughness={0.38} metalness={0.12} />
       </mesh>
-      <lineSegments geometry={stringGeometry} frustumCulled={false}>
-        <lineBasicMaterial color="#e7e4d8" transparent opacity={0.92} />
-      </lineSegments>
+      <mesh name="mascot-racket-strings" geometry={stringGeometry} position={[0, 0, 0.076]} frustumCulled={false}>
+        <meshBasicMaterial color="#fff4d7" side={THREE.DoubleSide} toneMapped={false} />
+      </mesh>
       <mesh geometry={leftThroatGeometry} castShadow>
         <meshStandardMaterial color="#263b32" roughness={0.32} metalness={0.25} />
       </mesh>

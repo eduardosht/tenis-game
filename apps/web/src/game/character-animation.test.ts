@@ -19,6 +19,23 @@ const idleInput = {
 };
 
 describe("provisional character animation", () => {
+  it("loads the knees before driving upward and withdrawing the toss arm", () => {
+    const sample = (serveProgress: number) => calculateCharacterPose(settings, { ...idleInput, serveProgress });
+    expect(sample(0.44).leftKneeRotationX).toBeGreaterThan(sample(0.65).leftKneeRotationX);
+    expect(sample(0.44).leftArmRotationX).toBeGreaterThan(sample(0.65).leftArmRotationX);
+    expect(sample(0.65).bodyPosition.y).toBeGreaterThan(sample(0.44).bodyPosition.y);
+    expect(sample(1)).toEqual(sample(0));
+  });
+
+  it("leans forward on both sides and bends deeper for low backhands", () => {
+    const stroke = { ...idleInput, swingKind: "regular" as const, swingProgress: 0.5 };
+    const low = calculateCharacterPose(settings, { ...stroke, swingSide: "backhand", contactHeight: 0.5 });
+    const high = calculateCharacterPose(settings, { ...stroke, swingSide: "forehand", contactHeight: 1.6 });
+    expect(low.bodyPosition.x).toBeLessThan(0);
+    expect(high.bodyPosition.x).toBeGreaterThan(0);
+    expect(low.bodyRotation.x).toBeLessThan(0);
+    expect(low.rightKneeRotationX).toBeGreaterThan(high.rightKneeRotationX);
+  });
   it("keeps the character still when idle", () => {
     const pose = calculateCharacterPose(settings, idleInput);
 

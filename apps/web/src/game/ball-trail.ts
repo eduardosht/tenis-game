@@ -7,6 +7,12 @@ export type BallTrailSample = Readonly<{
 
 export const MAX_BALL_TRAIL_POINTS = 18;
 
+/** Visual-only emphasis from the speed already present in the simulation. */
+export function getBallTrailStrength(speed: number, nominalSpeed: number): number {
+  if (!Number.isFinite(speed) || !Number.isFinite(nominalSpeed) || nominalSpeed <= 0) return 1;
+  return THREE.MathUtils.clamp(speed / nominalSpeed, 0.82, 1.55);
+}
+
 /** Keeps visual trail history bounded and rejects invalid or out-of-order samples. */
 export function appendBallTrailSample(
   samples: BallTrailSample[],
@@ -114,6 +120,7 @@ export function updateBallTrailGeometry(
   cameraPosition: THREE.Vector3,
   widthMeters: number,
   lifetimeSeconds: number,
+  strength = 1,
 ): number {
   const maxPoints = Number(geometry.userData.maxPoints ?? 0);
   const count = Math.min(samples.length, maxPoints);
@@ -121,6 +128,7 @@ export function updateBallTrailGeometry(
   const alphaAttribute = geometry.getAttribute("alpha") as THREE.BufferAttribute;
   const positions = positionAttribute.array as Float32Array;
   const alphas = alphaAttribute.array as Float32Array;
+  const visualStrength = THREE.MathUtils.clamp(Number.isFinite(strength) ? strength : 1, 0.82, 1.55);
 
   if (count < 2 || maxPoints < 2) {
     geometry.setDrawRange(0, 0);
@@ -159,8 +167,8 @@ export function updateBallTrailGeometry(
     const age = Math.max(0, newestTime - sample.timeSeconds);
     const remainingLife = Math.max(0, 1 - age / Math.max(0.001, lifetimeSeconds));
     const progress = index / Math.max(1, count - 1);
-    const halfWidth = Math.max(0, widthMeters) * (0.12 + progress * 0.88) * 0.5;
-    const opacity = remainingLife * (0.22 + progress * 0.78);
+    const halfWidth = Math.max(0, widthMeters) * visualStrength * (0.12 + progress * 0.88) * 0.5;
+    const opacity = remainingLife * (0.22 + progress * 0.78) * (0.86 + (visualStrength - 1) * 0.22);
     const vertex = index * 2;
     const offset = vertex * 3;
     const alpha = opacity;

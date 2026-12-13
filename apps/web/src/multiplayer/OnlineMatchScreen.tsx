@@ -2,6 +2,9 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { trainingDefaults } from "@tennis-duel/game-config";
+import { CourtStands, createCourtSurfaceTexture } from "../game/Court";
+import { CourtNet } from "../game/CourtNet";
+import { applyGameplayCamera, GAMEPLAY_CAMERA } from "../game/gameplay-camera";
 import { getMovementCommand } from "./movement-input";
 import { MovementPredictor } from "./movement-predictor";
 import { BallInterpolator } from "./ball-interpolation";
@@ -15,11 +18,13 @@ import {
   getOnlineBallSoundCue,
   playGameSound,
   unlockGameAudio,
+  setGameAudioTimeScale,
 } from "../game/game-audio";
 import {
   appendBallTrailSample,
   createBallTrailGeometry,
   createBallTrailMaterial,
+  getBallTrailStrength,
   MAX_BALL_TRAIL_POINTS,
   updateBallTrailGeometry,
   type BallTrailSample,
@@ -33,16 +38,22 @@ import {
   createRacketStringGeometry,
   createRacketThroatGeometry,
   getRacketGripOffset,
+  placeRacketElbow,
 } from "../game/racket-model";
-import { calculateRacketPose } from "../game/racket-animation";
+import { calculateGuardedPose } from "../game/racket-animation";
 import {
   createBeanBodyGeometry,
   createBeanEyeGeometry,
   createBeanFaceGeometry,
   createBeanFaceRimGeometry,
+  createBeanHeadbandGeometry,
+  createBeanShoeGeometry,
+  createBeanShoeSoleGeometry,
+  createTerryclothTexture,
   createMascotFingerGeometry,
   createMascotPalmGeometry,
 } from "../game/mascot-model";
+import { TennisShoe } from "../game/TennisShoe";
 
 type MatchPlayer = Readonly<{
   id: "player1" | "player2";
@@ -51,7 +62,7 @@ type MatchPlayer = Readonly<{
   x: number;
   z: number;
   sprinting: boolean;
-  swingType: "" | "regular" | "smash";
+  swingType: "" | "regular" | "backhand" | "smash";
   swingStartTick: number;
   swingChargeRatio: number;
 }>;
@@ -61,6 +72,7 @@ type Props = Readonly<{
   localPlayerId: "player1" | "player2";
   phase: "in_progress" | "interrupted" | "completed";
   players: readonly MatchPlayer[];
+  selectedTimeSlowSlot: 0 | 1 | 2;
   ball: Readonly<{
     active: boolean;
     x: number;
@@ -82,15 +94,18 @@ type Props = Readonly<{
     servingPlayer: string;
     serveSide: string;
   }>;
+  isLeaving?: boolean;
   onLeave: () => void;
 }>;
 
 const court = trainingDefaults.court;
 
-export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, score, onLeave }: Props) {
+export function OnlineMatchScreen({ room, localPlayerId, phase, players, selectedTimeSlowSlot, ball, score, isLeaving = false, onLeave }: Props) {
   const [stamina, setStamina] = useState(trainingDefaults.player.staminaMax);
+  const [abilityCooldownMs, setAbilityCooldownMs] = useState(0);
   const [ackSeq, setAckSeq] = useState(0);
   const [chargeRatio, setChargeRatio] = useState(0);
+  const [chargeKind, setChargeKind] = useState<"regular" | "backhand" | "smash" | null>(null);
   const [hitQuality, setHitQuality] = useState<"Perfect" | "Good" | "Miss" | null>(null);
   const sequence = useRef(0);
   const pressedKeys = useRef(new Set<string>());
@@ -98,6 +113,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, s
   const chargePointerButton = useRef<number | null>(null);
   const hitQualityTimeout = useRef<number | undefined>(undefined);
   const lastSoundBallEvent = useRef(ball.event);
+  const lastTimeSlowOwner = useRef("");
   const chargeReadout = useRef<HTMLDivElement>(null);
   const movementPredictor = useRef(new MovementPredictor());
   const aim = useRef({ x: 0, z: -court.length * 0.35 });
@@ -107,6 +123,10 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, s
     [players],
   );
 
+  useEffect(() => {
+    document.querySelector<HTMLElement>(".online-match-screen")?.focus({ preventScroll: true });
+  }, []);
+
   const sendInput = useCallback((input: Record<string, unknown>): number => {
     sequence.current += 1;
     room.send("input", { ...input, seq: sequence.current, tick: room.state.serverTick });
@@ -114,10 +134,10 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, s
   }, [room]);
 
   const updateAim = useCallback((point: THREE.Vector3) => {
-    const localX = point.x * localViewSign;
-    const localZ = point.z * localViewSign;
+    const localX = point.x;
+    const localZ = point.z;
     if (localZ < -court.netClearance) aim.current = { x: localX, z: localZ };
-  }, [localViewSign]);
+  }, []);
 
   useEffect(() => {
     const keyDown = (event: KeyboardEvent) => {
@@ -127,6 +147,11 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, s
         event.preventDefault();
         pressedKeys.current.add(key);
       }
+      if (key === String(selectedTimeSlowSlot + 1) && !event.repeat && room.state.phase === "in_progress" && room.state.scorePhase === "playing") {
+        unlockGameAudio();
+        event.preventDefault();
+        sendInput({ action: "ability", slot: selectedTimeSlowSlot });
+      }
     };
     const keyUp = (event: KeyboardEvent) => pressedKeys.current.delete(event.key.toLowerCase());
     const cancelCharge = () => {
@@ -134,6 +159,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, s
       chargeStartedAt.current = null;
       chargePointerButton.current = null;
       setChargeRatio(0);
+      setChargeKind(null);
       if (room.state.phase === "in_progress") sendInput({ action: "chargeCancel" });
     };
     const handleBlur = () => {
@@ -147,23 +173,25 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, s
       if (room.state.phase !== "in_progress") return;
       if (room.state.scorePhase !== "playing") return;
       unlockGameAudio();
-      if (event.button !== 0 && event.button !== 2) return;
+      if (event.button < 0 || event.button > 2) return;
       if (event.target instanceof Element && event.target.closest(".online-match-header, .online-match-hint")) return;
       if (chargeStartedAt.current !== null) return;
       event.preventDefault();
-      const shotType = event.button === 2 ? "smash" : "regular";
+      const shotType = event.button === 1 ? "smash" : event.button === 0 ? "backhand" : "regular";
       chargeStartedAt.current = performance.now();
       chargePointerButton.current = event.button;
+      setChargeKind(shotType);
       sendInput({ action: "chargeStart", shotType });
     };
     const pointerUp = (event: PointerEvent) => {
-      if (event.button !== 0 && event.button !== 2) return;
+      if (event.button < 0 || event.button > 2) return;
       if (chargeStartedAt.current === null) return;
       if (chargePointerButton.current !== event.button) return;
       event.preventDefault();
       chargeStartedAt.current = null;
       chargePointerButton.current = null;
       setChargeRatio(0);
+      setChargeKind(null);
       sendInput({ action: "chargeRelease" });
     };
     const pointerCancel = () => cancelCharge();
@@ -209,6 +237,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, s
         z: message.position.z * localViewSign,
       }, message.stamina, message.ackSeq, message.serverTick);
       setStamina(prediction.stamina);
+      setAbilityCooldownMs(message.cooldownMs[selectedTimeSlowSlot] ?? 0);
     });
     const removeHitQualityListener = room.onMessage("hitQuality", (message: unknown) => {
       if (!isHitQualityMessage(message)) return;
@@ -247,80 +276,118 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, s
   }, [ball.event]);
 
   useEffect(() => {
+    const owner = room.state.timeSlowOwner ?? "";
+    setGameAudioTimeScale(owner ? 0.2 : 1);
+    if (owner && owner !== lastTimeSlowOwner.current) playGameSound("time-slow");
+    lastTimeSlowOwner.current = owner;
+    return () => setGameAudioTimeScale(1);
+  }, [room.state.timeSlowOwner]);
+
+  useEffect(() => {
     if (phase === "in_progress") return;
     pressedKeys.current.clear();
     chargeStartedAt.current = null;
     chargePointerButton.current = null;
     setChargeRatio(0);
+    setChargeKind(null);
   }, [phase]);
 
   const self = playersById.get(localPlayerId);
   const opponent = playersById.get(localPlayerId === "player1" ? "player2" : "player1");
+  const isLowStamina = stamina <= trainingDefaults.player.staminaMax * 0.25;
   const ownScoreIndex = localPlayerId === "player1" ? 0 : 1;
   const opponentScoreIndex = 1 - ownScoreIndex;
   const chargeColor = new THREE.Color("#2582ff")
     .lerp(new THREE.Color("#ff303e"), chargeRatio)
     .getStyle();
+  const chargeStartColor = chargeKind === "smash" ? "#ff8a3d" : "#2582ff";
 
   return (
-    <main className="online-match-screen">
+    <main className={`${isLeaving ? "online-match-screen is-leaving" : "online-match-screen"}${room.state.timeSlowOwner ? " is-time-slow" : ""}`} tabIndex={-1}>
       <Canvas
         shadows
         dpr={[1, 1.5]}
-        camera={{ position: [0, 19, 25], fov: 43, near: 0.1, far: 100 }}
+        camera={{ position: [0, GAMEPLAY_CAMERA.position[1], GAMEPLAY_CAMERA.position[2]], fov: GAMEPLAY_CAMERA.fov, near: 0.1, far: 100 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
       >
+        <GameplayCameraRig viewSign={1} />
         <color attach="background" args={["#bfd5d7"]} />
-        <fog attach="fog" args={["#bfd5d7", 32, 72]} />
+        <fog attach="fog" args={["#bed9d2", 37, 108]} />
         <ambientLight intensity={0.78} />
-        <directionalLight position={[-7, 14, 7]} intensity={2} castShadow />
-        <MatchCourt onAimChange={updateAim} />
+        <directionalLight position={[-7, 14, 7]} intensity={2} castShadow shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-mapSize={[1024, 1024]} shadow-normalBias={0.025} />
+        <MatchCourt canRotateAds={() => !ball.active} onAimChange={updateAim} />
         <MatchBallModel ball={ball} viewSign={localViewSign} />
         <ChargeIndicatorFollower
           player={self}
           predictor={movementPredictor.current}
-          viewSign={localViewSign}
+          viewSign={1}
           target={chargeReadout}
         />
         {self && (
-          <MatchPlayerModel player={self} viewSign={localViewSign} local predictor={movementPredictor.current} serverTick={ball.serverTick} color="#1677ff" />
+          <MatchPlayerModel ball={ball} player={self} viewSign={localViewSign} local predictor={movementPredictor.current} serverTick={ball.serverTick} color="#1677ff" />
         )}
         {opponent && (
-          <MatchPlayerModel player={opponent} viewSign={localViewSign} local={false} serverTick={ball.serverTick} color="#f04444" />
+          <MatchPlayerModel ball={ball} player={opponent} viewSign={localViewSign} local={false} serverTick={ball.serverTick} color="#f04444" />
         )}
       </Canvas>
 
       <header className="online-match-header">
         <button className="quiet-button" onClick={onLeave} type="button">Sair da partida</button>
         <div className="online-match-title">
-          <strong>{self?.displayName ?? "Você"} × {opponent?.displayName ?? "Aguardando adversário"}</strong>
-          <div className="online-score">
-            <span>Sets {score.sets[ownScoreIndex]}-{score.sets[opponentScoreIndex]} · Games {score.games[ownScoreIndex]}-{score.games[opponentScoreIndex]}</span>
-            <strong>{score.points[ownScoreIndex]} - {score.points[opponentScoreIndex]}</strong>
+          <strong>{self?.displayName ?? "Você"} · {opponent?.displayName ?? "Aguardando adversário"}</strong>
+          <div className="online-score" aria-label="Placar da partida">
+            <div className="online-score-row" data-testid="online-score-self">
+              <span className="online-score-serve" aria-label={score.servingPlayer === localPlayerId ? "Seu saque" : undefined} />
+              <span className="online-score-name" title={self?.displayName ?? "Você"}>{(self?.displayName ?? "Você").slice(0, 3)}</span>
+              <strong>{score.sets[ownScoreIndex]} {score.games[ownScoreIndex]}</strong>
+              <strong className="score-points">{score.points[ownScoreIndex]}</strong>
+            </div>
+            <div className="online-score-row" data-testid="online-score-opponent">
+              <span className="online-score-serve" aria-label={score.servingPlayer !== localPlayerId ? "Saque do adversário" : undefined} />
+              <span className="online-score-name" title={opponent?.displayName ?? "Adversário"}>{(opponent?.displayName ?? "Adv").slice(0, 3)}</span>
+              <strong>{score.sets[opponentScoreIndex]} {score.games[opponentScoreIndex]}</strong>
+              <strong className="score-points">{score.points[opponentScoreIndex]}</strong>
+            </div>
           </div>
           {score.phase === "playing"
             ? <span>Saque {score.serveSide === "deuce" ? "Deuce" : "Ad"}: {score.servingPlayer === localPlayerId ? "você" : opponent?.displayName}</span>
             : <span>{score.winner
               ? `Vencedor: ${score.winner === localPlayerId ? self?.displayName : opponent?.displayName}`
-              : score.phase === "playing"
-                ? `Saque: ${score.serveSide === "deuce" ? "Deuce" : "Ad"} · ${score.servingPlayer === localPlayerId ? "você" : opponent?.displayName}`
-                : `Próximo ponto em ${Math.ceil(score.intervalRemainingMs / 1_000)} s`}</span>}
-        </div>
-        <div className="online-stamina" aria-label={`Stamina ${Math.round(stamina)} por cento`}>
+              : `Próximo ponto em ${Math.ceil(score.intervalRemainingMs / 1_000)} s`}</span>}
+        </div>        <div className={isLowStamina ? "online-stamina is-low" : "online-stamina"} aria-label={`Stamina ${Math.round(stamina)} por cento${isLowStamina ? ", baixa" : ""}`}>
           <span>Stamina</span><strong>{Math.round(stamina)}%</strong>
-          <div><i style={{ width: `${Math.max(0, Math.min(100, stamina))}%` }} /></div>
+          <div role="progressbar" aria-label="Stamina" aria-valuemin={0} aria-valuemax={trainingDefaults.player.staminaMax} aria-valuenow={stamina} aria-valuetext={`${Math.round(stamina)}%${isLowStamina ? ", baixa" : ""}`}>
+            <i style={{ width: `${Math.max(0, Math.min(100, stamina))}%` }} />
+          </div>
         </div>
       </header>
       <div className="online-match-hint" role="status">
         <span>WASD mover</span><span>Shift correr</span><span>Mouse mirar</span>
-        <span>Segurar clique rebater</span><span>Direito smash</span><span>Confirmação {ackSeq}</span>
+        <span>Esquerdo · backhand</span><span>Direito · forehand</span><span>Meio · smash</span><span>{selectedTimeSlowSlot + 1} Time Slow</span><span>Confirmação {ackSeq}</span>
       </div>
+      <div
+        className={abilityCooldownMs > 0 ? "online-ability-status is-cooling" : "online-ability-status"}
+        role="status"
+        aria-label={abilityCooldownMs > 0
+          ? `Recarga Time Slow ${Math.ceil(abilityCooldownMs / 1_000)} segundos`
+          : stamina < trainingDefaults.player.staminaMax * 0.8 ? "Time Slow: stamina insuficiente" : "Time Slow pronto"}
+      >
+        <strong>Time Slow</strong>
+        <span>{abilityCooldownMs > 0
+          ? `Recarga ${Math.ceil(abilityCooldownMs / 1_000)} s`
+          : stamina < trainingDefaults.player.staminaMax * 0.8 ? "Stamina insuficiente" : "Pronto"}</span>
+        <i style={{ width: `${abilityCooldownMs > 0 ? Math.min(100, abilityCooldownMs / 200) : 100}%` }} />
+      </div>
+      {room.state.timeSlowOwner && <div className="time-slow-announcement" role="status">TIME SLOW · {room.state.timeSlowOwner === localPlayerId ? "VOCÊ ATIVOU" : `${opponent?.displayName ?? "ADVERSÁRIO"} ATIVOU`}</div>}
+      <output className="sr-only" data-testid="online-player-positions" aria-label="Posições sincronizadas dos jogadores">
+        {players.map((player) => `${player.id}:${player.x.toFixed(2)},${player.z.toFixed(2)}`).join("|")}
+      </output>
       {phase === "interrupted" && (
         <div className="online-match-winner" role="status">
           Partida interrompida: o adversário saiu da sala. O resultado não será contabilizado.
         </div>
       )}
-      {hitQuality && (
+      {hitQuality && !["serve_fault", "net", "out", "double_bounce"].includes(ball.event) && (
         <div className={`online-hit-quality is-${hitQuality.toLowerCase()}`} role="status">
           {hitQuality === "Perfect" ? "PERFEITO" : hitQuality === "Good" ? "BOM" : "ERRO"}
         </div>
@@ -328,7 +395,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, s
       {chargeRatio > 0 && (
         <div
           ref={chargeReadout}
-          className="online-charge-readout"
+          className={chargeKind === "smash" ? "online-charge-readout is-smash" : "online-charge-readout"}
           role="progressbar"
           aria-label="Força do golpe"
           aria-valuemin={0}
@@ -340,23 +407,23 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, s
             className="online-charge-ring"
             aria-hidden="true"
             style={{
-              background: `conic-gradient(from -90deg, #2582ff 0deg, ${chargeColor} ${chargeRatio * 360}deg, #ffffff3d ${chargeRatio * 360}deg 360deg)`,
+              background: `conic-gradient(from -90deg, ${chargeStartColor} 0deg, ${chargeColor} ${chargeRatio * 360}deg, #ffffff3d ${chargeRatio * 360}deg 360deg)`,
               filter: `drop-shadow(0 0 ${5 + chargeRatio * 12}px ${chargeColor})`,
             }}
           />
         </div>
       )}
-      {ball.event !== "waiting" && ball.event !== "flying" && (
-        <div className="online-ball-event" role="status">
+      {["serve_fault", "net", "out", "double_bounce"].includes(ball.event) && (
+        <div key={ball.event} className={`online-ball-event is-${ball.event}`} role="status">
           {ball.event === "serve_fault"
-            ? "Falta no saque"
+            ? "FALTA"
             : ball.event === "net"
-              ? "Na rede"
+              ? "NA REDE"
               : ball.event === "out"
-                ? "Fora"
+                ? "FORA"
                 : ball.event === "double_bounce"
-                  ? "Dois quiques"
-                  : "Quicou"}
+                  ? "DOIS QUIQUES"
+                  : "QUIQUE"}
         </div>
       )}
       {score.winner && <div className="online-match-winner" role="status">Partida encerrada · {score.winner === localPlayerId ? self?.displayName : opponent?.displayName} venceu</div>}
@@ -364,10 +431,29 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, ball, s
   );
 }
 
-function MatchCourt({ onAimChange }: { onAimChange: (point: THREE.Vector3) => void }) {
+function GameplayCameraRig({ viewSign }: { viewSign: 1 | -1 }) {
+  const { camera } = useThree();
+
+  useLayoutEffect(() => {
+    applyGameplayCamera(camera, viewSign);
+  }, [camera, viewSign]);
+
+  return null;
+}
+
+function MatchCourt({ onAimChange, canRotateAds }: { canRotateAds: () => boolean; onAimChange: (point: THREE.Vector3) => void }) {
   const halfWidth = court.singlesWidth / 2;
   const halfLength = court.length / 2;
   const service = court.serviceLineDistance;
+  const clayTexture = useMemo(() => createCourtSurfaceTexture("clay"), []);
+  const runoffTexture = useMemo(() => createCourtSurfaceTexture("runoff"), []);
+  useEffect(() => () => {
+    clayTexture.dispose();
+    runoffTexture.dispose();
+  }, [clayTexture, runoffTexture]);
+
+
+
   const line = (x: number, z: number, width: number, depth: number, key: string) => (
     <mesh key={key} position={[x, 0.012, z]}>
       <boxGeometry args={[width, 0.018, depth]} />
@@ -378,12 +464,15 @@ function MatchCourt({ onAimChange }: { onAimChange: (point: THREE.Vector3) => vo
   return (
     <group>
       <mesh position={[0, -0.07, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[court.singlesWidth + 13, court.length + 14]} />
-        <meshStandardMaterial color="#647c4c" roughness={1} />
+        <planeGeometry args={[
+          court.singlesWidth + court.sideRunoff * 2 + 9,
+          court.length + court.baselineRunoff * 2 + 9,
+        ]} />
+        <meshStandardMaterial color="#ffffff" map={runoffTexture} roughness={1} />
       </mesh>
       <mesh position={[0, -0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[court.singlesWidth, court.length]} />
-        <meshStandardMaterial color="#b96f51" roughness={0.96} />
+        <meshStandardMaterial color="#ffffff" map={clayTexture} roughness={0.98} />
       </mesh>
       <mesh
         position={[0, -0.012, 0]}
@@ -400,14 +489,8 @@ function MatchCourt({ onAimChange }: { onAimChange: (point: THREE.Vector3) => vo
       {line(0, -service, court.singlesWidth, 0.04, "service-far")}
       {line(0, service, court.singlesWidth, 0.04, "service-near")}
       {line(0, 0, 0.04, service * 2, "center")}
-      <mesh position={[0, court.netHeight / 2, 0]} castShadow>
-        <boxGeometry args={[court.singlesWidth + 0.6, court.netHeight, 0.06]} />
-        <meshStandardMaterial color="#263c32" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, court.netHeight, 0]}>
-        <boxGeometry args={[court.singlesWidth + 0.7, 0.055, 0.08]} />
-        <meshStandardMaterial color="#f3ebdd" />
-      </mesh>
+      <CourtNet width={court.singlesWidth + 0.6} height={court.netHeight} />
+      <CourtStands canRotateAds={canRotateAds} halfWidth={halfWidth} halfLength={halfLength} />
     </group>
   );
 }
@@ -492,6 +575,10 @@ function MatchBallModel({ ball, viewSign }: { ball: Props["ball"]; viewSign: num
       camera.position,
       trainingDefaults.ball.trailWidthMeters,
       trainingDefaults.ball.trailLifetimeSeconds,
+      getBallTrailStrength(
+        Math.hypot(latest.velocity.x, latest.velocity.y, latest.velocity.z),
+        trainingDefaults.ball.initialSpeed,
+      ),
     );
   });
 
@@ -532,6 +619,7 @@ function MatchBallModel({ ball, viewSign }: { ball: Props["ball"]; viewSign: num
 }
 
 function MatchPlayerModel({
+  ball,
   player,
   viewSign,
   local,
@@ -539,6 +627,7 @@ function MatchPlayerModel({
   serverTick,
   color,
 }: {
+  ball: Props["ball"];
   player: MatchPlayer;
   viewSign: number;
   local: boolean;
@@ -552,20 +641,33 @@ function MatchPlayerModel({
   const leftLeg = useRef<THREE.Group>(null);
   const rightLeg = useRef<THREE.Group>(null);
   const racket = useRef<THREE.Group>(null);
+  const upper = useRef<THREE.Mesh>(null);
+  const lower = useRef<THREE.Mesh>(null);
+  const stroke = useRef({ tick: -1, target: new THREE.Vector3() });
+  const arm = useMemo(() => ({
+    shoulder: new THREE.Vector3(), hand: new THREE.Vector3(), elbow: new THREE.Vector3(),
+    axis: new THREE.Vector3(0, 1, 0), direction: new THREE.Vector3(),
+    grip: getRacketGripOffset(trainingDefaults.racket.modelScale),
+  }), []);
   const elapsedSeconds = useRef(0);
   const serverTickSample = useRef({ tick: serverTick, receivedAt: performance.now() });
   const mascotBodyGeometry = useMemo(createBeanBodyGeometry, []);
   const mascotFaceGeometry = useMemo(createBeanFaceGeometry, []);
   const mascotFaceRimGeometry = useMemo(createBeanFaceRimGeometry, []);
   const mascotEyeGeometry = useMemo(createBeanEyeGeometry, []);
+  const mascotHeadbandGeometry = useMemo(createBeanHeadbandGeometry, []);
+  const mascotHeadbandTexture = useMemo(createTerryclothTexture, []);
+  const mascotShoeGeometry = useMemo(createBeanShoeGeometry, []);
+  const mascotShoeSoleGeometry = useMemo(createBeanShoeSoleGeometry, []);
   const mascotPalmGeometry = useMemo(createMascotPalmGeometry, []);
   const mascotFingerGeometry = useMemo(createMascotFingerGeometry, []);
+  const nameTagTexture = useMemo(() => createPlayerNameTagTexture(player.displayName, color), [player.displayName, color]);
   const faceRimColor = useMemo(() => new THREE.Color(color).multiplyScalar(0.68), [color]);
   const targetX = player.x * viewSign;
   const targetZ = player.z * viewSign;
   const initialPrediction = local ? predictor?.getSnapshot().position : undefined;
-  const initialX = (initialPrediction?.x ?? player.x) * viewSign;
-  const initialZ = (initialPrediction?.z ?? player.z) * viewSign;
+  const initialX = initialPrediction?.x ?? player.x * viewSign;
+  const initialZ = initialPrediction?.z ?? player.z * viewSign;
 
   useEffect(() => {
     if (serverTick >= serverTickSample.current.tick) {
@@ -574,17 +676,27 @@ function MatchPlayerModel({
   }, [serverTick]);
 
   useEffect(() => () => {
+    nameTagTexture.dispose();
     mascotBodyGeometry.dispose();
     mascotFaceGeometry.dispose();
     mascotFaceRimGeometry.dispose();
     mascotEyeGeometry.dispose();
+    mascotHeadbandGeometry.dispose();
+    mascotHeadbandTexture.dispose();
+    mascotShoeGeometry.dispose();
+    mascotShoeSoleGeometry.dispose();
     mascotPalmGeometry.dispose();
     mascotFingerGeometry.dispose();
   }, [
+    nameTagTexture,
     mascotBodyGeometry,
     mascotFaceGeometry,
     mascotFaceRimGeometry,
     mascotEyeGeometry,
+    mascotHeadbandGeometry,
+    mascotHeadbandTexture,
+    mascotShoeGeometry,
+    mascotShoeSoleGeometry,
     mascotPalmGeometry,
     mascotFingerGeometry,
   ]);
@@ -596,8 +708,8 @@ function MatchPlayerModel({
     const previousZ = object.position.z;
     const smooth = 1 - Math.exp(-14 * delta);
     const prediction = local ? predictor?.getSnapshot().position : undefined;
-    const nextX = (prediction?.x ?? player.x) * viewSign;
-    const nextZ = (prediction?.z ?? player.z) * viewSign;
+    const nextX = prediction?.x ?? player.x * viewSign;
+    const nextZ = prediction?.z ?? player.z * viewSign;
     object.position.x = THREE.MathUtils.lerp(object.position.x, local ? nextX : targetX, smooth);
     object.position.z = THREE.MathUtils.lerp(object.position.z, local ? nextZ : targetZ, smooth);
 
@@ -617,15 +729,29 @@ function MatchPlayerModel({
       delta,
       trainingDefaults.player.sprintSpeed,
     );
+    const facing = local ? 1 : -1;
+    const kind = player.swingType === "backhand" ? "regular" : player.swingType;
+    if (kind === "regular" && stroke.current.tick !== player.swingStartTick) {
+      stroke.current.tick = player.swingStartTick;
+      const reach = trainingDefaults.racket.contactReach;
+      stroke.current.target.set(
+        THREE.MathUtils.clamp((ball.x - player.x) * viewSign * facing, reach.minX, reach.maxX),
+        THREE.MathUtils.clamp(ball.y, reach.minY, reach.maxY),
+        THREE.MathUtils.clamp((ball.z - player.z) * viewSign * facing, reach.minZ, reach.maxZ),
+      );
+    }
+    const target = stroke.current.target;
+    const side = player.swingType === "backhand" ? "backhand" : "forehand";
     const pose = calculateCharacterPose(trainingDefaults.player.animation, {
       elapsedSeconds: elapsedSeconds.current,
-      movement,
+      movement: { x: facing * movement.x, z: facing * movement.z },
+      ...(kind === "regular" ? { swingSide: side, contactHeight: target.y } : {}),
       sprinting: player.sprinting,
       actionPhase: "grounded",
       jumpHeight: 0,
       diveProgress: 0,
-      chargeRatio: player.swingChargeRatio,
-      ...(player.swingType ? { swingProgress: progress, swingKind: player.swingType } : {}),
+      chargeRatio: player.swingChargeRatio * THREE.MathUtils.smoothstep(progress, 0, 0.25),
+      ...(kind ? { swingProgress: progress, swingKind: kind } : {}),
     });
     if (torso.current) {
       torso.current.position.set(pose.bodyPosition.x, 0.88 + pose.bodyPosition.y, pose.bodyPosition.z);
@@ -647,19 +773,39 @@ function MatchPlayerModel({
 
     const racketObject = racket.current;
     if (!racketObject) return;
-    const racketPose = calculateRacketPose(trainingDefaults.racket.animation, {
-      chargeRatio: player.swingChargeRatio,
-      ...(player.swingType ? { swingProgress: progress, kind: player.swingType } : {}),
+    const racketPose = calculateGuardedPose(trainingDefaults.racket.animation, {
+      chargeRatio: player.swingChargeRatio * THREE.MathUtils.smoothstep(progress, 0, 0.25),
+      ...(kind === "regular" ? { strokeSide: side, contactTarget: target } : {}),
+      ...(kind ? { swingProgress: progress, kind } : {}),
     });
-    racketObject.position.set(racketPose.position.x, racketPose.position.y, racketPose.position.z);
+    racketObject.position.copy(racketPose.position);
     racketObject.rotation.set(racketPose.rotation.x, racketPose.rotation.y, racketPose.rotation.z);
+    if (torso.current && upper.current && lower.current) {
+      const { shoulder, elbow, hand, grip, axis, direction } = arm;
+      shoulder.set(0.49, -0.05, -0.04).applyQuaternion(torso.current.quaternion).add(torso.current.position);
+      hand.copy(grip).applyQuaternion(racketObject.quaternion).add(racketObject.position);
+      placeRacketElbow(elbow, shoulder, hand);
+      const align = (mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3) => {
+        mesh.position.lerpVectors(a, b, 0.5);
+        mesh.scale.y = direction.subVectors(b, a).length() / 0.36;
+        mesh.quaternion.setFromUnitVectors(axis, direction.normalize());
+      };
+      align(upper.current, shoulder, elbow);
+      align(lower.current, elbow, hand);
+    }
   });
 
   return (
     <group ref={group} position={[initialX, 0, initialZ]} rotation={[0, getOnlineFacingYaw(local), 0]}>
+      <sprite name="online-player-name" position={[0, 2.2, 0]} scale={[2.3, 0.44, 1]}>
+        <spriteMaterial map={nameTagTexture} transparent depthWrite={false} />
+      </sprite>
       <group ref={torso} position={[0, 0.88, 0]}>
         <mesh name="online-mascot-bean-body" geometry={mascotBodyGeometry} castShadow receiveShadow>
           <meshStandardMaterial color={color} roughness={0.72} emissive={color} emissiveIntensity={local ? 0.08 : 0.035} />
+        </mesh>
+        <mesh name="online-mascot-headband" geometry={mascotHeadbandGeometry} position={[0, 0.68, 0]} castShadow receiveShadow>
+          <meshStandardMaterial color="#fffaf0" map={mascotHeadbandTexture} roughness={0.96} side={THREE.DoubleSide} />
         </mesh>
         <mesh name="online-mascot-face-rim" geometry={mascotFaceRimGeometry} position={[-0.045, 0.39, -0.455]} castShadow>
           <meshStandardMaterial color={faceRimColor} roughness={0.78} />
@@ -667,11 +813,11 @@ function MatchPlayerModel({
         <mesh name="online-mascot-face-panel" geometry={mascotFaceGeometry} position={[-0.045, 0.39, -0.495]} castShadow>
           <meshStandardMaterial color="#fffaf0" roughness={0.58} />
         </mesh>
-        <mesh name="online-mascot-eye" geometry={mascotEyeGeometry} position={[-0.15, 0.4, -0.543]} castShadow>
-          <meshStandardMaterial color="#18211f" roughness={0.36} />
+        <mesh name="online-mascot-eye" geometry={mascotEyeGeometry} position={[-0.145, 0.4, -0.543]} castShadow>
+          <meshStandardMaterial color="#10171c" roughness={0.2} />
         </mesh>
-        <mesh name="online-mascot-eye" geometry={mascotEyeGeometry} position={[-0.015, 0.4, -0.543]} castShadow>
-          <meshStandardMaterial color="#18211f" roughness={0.36} />
+        <mesh name="online-mascot-eye" geometry={mascotEyeGeometry} position={[0.055, 0.4, -0.543]} castShadow>
+          <meshStandardMaterial color="#10171c" roughness={0.2} />
         </mesh>
       </group>
       <group ref={leftArm} position={[-0.49, 0.83, 0.02]} rotation={[0, 0, -0.45]}>
@@ -680,13 +826,16 @@ function MatchPlayerModel({
           <meshStandardMaterial color={color} roughness={0.72} />
         </mesh>
       </group>
-      <group position={[0.49, 0.83, 0.02]} rotation={[0, 0, -0.16]}>
-        <mesh position={[0, -0.16, 0]} castShadow>
-          <capsuleGeometry args={[0.105, 0.23, 4, 8]} />
-          <meshStandardMaterial color={color} roughness={0.72} />
-        </mesh>
-      </group>
-      {[-0.22, 0.22].map((x, index) => (
+      <mesh ref={upper} castShadow>
+        <capsuleGeometry args={[0.1, 0.18, 5, 10]} />
+        <meshStandardMaterial color={color} roughness={0.72} />
+      </mesh>
+      <mesh ref={lower} castShadow>
+        <capsuleGeometry args={[0.085, 0.2, 5, 10]} />
+        <meshStandardMaterial color={color} roughness={0.72} />
+      </mesh>
+      {[-0.22, 0.22].map((x, index) => {
+        return (
         <group
           key={`online-mascot-leg-${index}`}
           ref={index === 0 ? leftLeg : rightLeg}
@@ -697,12 +846,15 @@ function MatchPlayerModel({
             <capsuleGeometry args={[0.115, 0.18, 4, 8]} />
             <meshStandardMaterial color="#f4eee0" roughness={0.85} />
           </mesh>
-          <mesh position={[0, -0.215, -0.055]} scale={[1, 0.44, 1.45]} castShadow>
-            <sphereGeometry args={[0.11, 12, 10]} />
-            <meshStandardMaterial color="#28362f" roughness={0.68} />
-          </mesh>
+          <TennisShoe
+            geometry={mascotShoeGeometry}
+            soleGeometry={mascotShoeSoleGeometry}
+            side={index === 0 ? "left" : "right"}
+            shoeName="online-mascot-tennis-shoe"
+            position={[0, -0.15, -0.055]}
+          />
         </group>
-      ))}
+      ); })}
       <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.46, 24]} />
         <meshBasicMaterial color={color} transparent opacity={0.24} depthWrite={false} />
@@ -732,6 +884,31 @@ function MatchPlayerModel({
       </group>
     </group>
   );
+}
+
+function createPlayerNameTagTexture(displayName: string, color: string): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 96;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas 2D context is unavailable");
+  context.fillStyle = "rgba(12, 36, 32, 0.86)";
+  context.beginPath();
+  context.roundRect(3, 3, 506, 90, 44);
+  context.fill();
+  context.strokeStyle = color;
+  context.lineWidth = 7;
+  context.stroke();
+  context.fillStyle = "#fffdf4";
+  context.font = "700 46px 'Segoe UI', sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const fittedName = displayName.length > 18 ? `${displayName.slice(0, 17)}…` : displayName;
+  context.fillText(fittedName, 256, 49, 450);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function OnlineRacketModel({
@@ -772,7 +949,7 @@ function OnlineRacketModel({
       <mesh
         name="online-mascot-grip-palm"
         geometry={palmGeometry}
-        position={[gripOffset.x, gripOffset.y + 0.04, gripOffset.z - 0.045]}
+        position={[gripOffset.x, gripOffset.y + 0.04, gripOffset.z + 0.05]}
         castShadow
       >
         <meshStandardMaterial color={playerColor} roughness={0.72} />
@@ -782,8 +959,8 @@ function OnlineRacketModel({
           name="online-mascot-grip-finger"
           key={`online-grip-finger-${index}`}
           geometry={fingerGeometry}
-          position={[gripOffset.x + x, gripOffset.y + 0.065 - index * 0.031, gripOffset.z - 0.09]}
-          rotation={[0, 0, Math.PI / 2]}
+                position={[gripOffset.x + x, gripOffset.y + 0.065 - index * 0.031, gripOffset.z + 0.052]}
+                rotation={[0, 0, 0]}
           castShadow
         >
           <meshStandardMaterial color={playerColor} roughness={0.72} />
@@ -792,7 +969,7 @@ function OnlineRacketModel({
       <mesh
         name="online-mascot-grip-thumb"
         geometry={fingerGeometry}
-        position={[gripOffset.x + 0.09, gripOffset.y + 0.02, gripOffset.z - 0.035]}
+        position={[gripOffset.x + 0.09, gripOffset.y + 0.02, gripOffset.z + 0.06]}
         rotation={[0, 0, -0.86]}
         castShadow
       >
@@ -808,12 +985,12 @@ function OnlineRacketModel({
             metalness={0.28}
           />
         </mesh>
-        <mesh geometry={accent} position={[0, 0, 0.056]} castShadow>
-          <meshStandardMaterial color={playerColor} roughness={0.38} metalness={0.2} />
+        <mesh geometry={accent} position={[0, 0, 0.066]} castShadow>
+        <meshStandardMaterial color="#cafa12" roughness={0.38} metalness={0.12} />
         </mesh>
-        <lineSegments geometry={strings} frustumCulled={false}>
-          <lineBasicMaterial color="#e7e4d8" transparent opacity={0.92} />
-        </lineSegments>
+        <mesh geometry={strings} position={[0, 0, 0.076]} frustumCulled={false}>
+          <meshBasicMaterial color="#fff4d7" side={THREE.DoubleSide} toneMapped={false} />
+        </mesh>
         <mesh geometry={leftThroat} castShadow>
           <meshStandardMaterial color="#263b32" roughness={0.32} metalness={0.25} />
         </mesh>
@@ -880,12 +1057,17 @@ function isPrivateState(value: unknown): value is {
   stamina: number;
   position: { x: number; z: number };
   serverTick: number;
+  energy: number;
+  cooldownMs: number[];
 } {
   if (typeof value !== "object" || value === null) return false;
   return "ackSeq" in value && typeof value.ackSeq === "number" &&
     "stamina" in value && typeof value.stamina === "number" &&
     "position" in value && isPosition(value.position) &&
-    "serverTick" in value && typeof value.serverTick === "number";
+    "serverTick" in value && typeof value.serverTick === "number" &&
+    "energy" in value && typeof value.energy === "number" &&
+    "cooldownMs" in value && Array.isArray(value.cooldownMs) &&
+    value.cooldownMs.every((cooldown) => typeof cooldown === "number" && Number.isFinite(cooldown) && cooldown >= 0);
 }
 
 function isPosition(value: unknown): value is { x: number; z: number } {
