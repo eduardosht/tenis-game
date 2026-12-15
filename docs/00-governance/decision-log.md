@@ -6,6 +6,26 @@ Em 2026-12-13, o usuário definiu o ganho antes pendente em RES-006. Cada saque 
 
 A entrevista de dez etapas é a fonte de aprovação. Cada entrada da [matriz](requirements-matrix.md) constitui uma decisão aprovada. Alterações exigem registro do ID, decisão anterior, nova decisão, justificativa, impactos e aprovação do responsável. Recomendações não substituem requisitos.
 
+## DEC-REL-001 — Encerramento da versão atual
+
+Em 2026-12-14, o responsável declarou concluída a versão atual do jogo e o rebrand. Melhorias futuras serão planejadas em outra etapa. Os itens ainda abertos em roteiros e no backlog passam a ser referências futuras, sem trabalho ativo nesta versão.
+
+A primeira versão foi implantada na VPS HostGator e ainda não recebeu o código mais recente do repositório. A revisão implantada não está registrada. O estado operacional está descrito em [current-release.md](current-release.md). Esta decisão registra a implantação existente e não solicita uma nova publicação.
+
+## DEC-ABL-015 — Cooldowns da versão atual
+
+Em 2026-12-14, o responsável definiu como finais para a versão atual os cooldowns já usados no código em `packages/game-config/src/training.ts`. Essa configuração compartilhada é lida pelo servidor e pela interface.
+
+| Poder | Cooldown |
+|---|---:|
+| Time Slow | 20 segundos |
+| Curve Shot | 10 segundos |
+| Recovery | 10 segundos |
+| Flash Dash | 10 segundos |
+| Poison Shot | 10 segundos |
+
+Esta decisão substitui para a versão atual a referência de 20 segundos de Poison Shot em DEC-ABL-004. Mudanças futuras exigem planejamento próprio.
+
 ## DEC-MP-001 - Baseline do protocolo de gameplay autoritativo
 
 - **Data/aprovação:** 2026-12-10; o usuário aprovou a proposta de decisões do protocolo.
@@ -43,7 +63,7 @@ A entrevista de dez etapas é a fonte de aprovação. Cada entrada da [matriz](r
 - Custo: 50% da energia especial.
 - Velocidades de referência: envenenado 1/3 da escala de corrida; caminhada normal 2/3; corrida normal com Shift 3/3. Durante veneno, Shift fica limitado à caminhada normal (2/3).
 - A bola fica verde até o adversário rebatê-la. Após o contato, uma caveira discreta aparece acima do personagem e o tom esverdeado permanece até a próxima rebatida.
-- Recarga segue o mínimo geral aprovado de 20 segundos, iniciada na ativação. A duração do efeito termina na próxima rebatida do adversário.
+- Registro histórico: esta entrada adotava 20 segundos para Poison Shot. O valor vigente da versão atual é 10 segundos, conforme DEC-ABL-015 e `packages/game-config/src/training.ts`. A duração do efeito termina na próxima rebatida do adversário.
 
 ## DEC-ABL-005 - Saque e devolução com poderes
 

@@ -1,8 +1,12 @@
 # Backlog rastreável
 
-## Repriorização do produto - 2026-12-11
+## Estado do backlog - 2026-12-14
 
-Roadmap prioritário aprovado pelo usuário. As notas de execução anteriores neste arquivo são históricas; esta seção e `roadmap.md` representam a ordem atual. Infraestrutura publicada em HostGator, DNS, TLS e primeira versão estão concluídos conforme [guia de produção](../07-infrastructure/production-and-migration-guide.md); checklists anteriores que ainda os mostram como pendentes devem ser lidos como fotografia da época.
+O responsável declarou concluída a versão atual do jogo e do rebrand. Não há tarefas ativas neste backlog. Itens sem marcação de conclusão são possibilidades de melhoria futura, adiadas até novo planejamento. Os registros anteriores mantêm seu contexto histórico. O estado central está em [current-release.md](../00-governance/current-release.md).
+
+## Repriorização registrada em 2026-12-11 — referência histórica
+
+Esta ordem foi usada antes do encerramento da versão atual. A tabela não define a prioridade de melhorias futuras.
 
 ### P0 - Rebrand e interface dos poderes
 
@@ -15,18 +19,18 @@ Brief detalhado em [Art Bible](../03-art-direction/art-bible.md) e estado em [pr
 - [x] **ART-REBRAND-005** — Lobby ilustrado, convite, seleção dos poderes e início com dois jogadores.
 - [x] **ART-REBRAND-006** - Transições implementadas. Conferidos foco por Tab e opção de movimento reduzido no desktop.
 - [x] **ART-REBRAND-007** — Tipografia desktop revisada. Conferir outras plataformas na matriz de compatibilidade.
-- [ ] **ART-REBRAND-008** — Cinco poderes integrados. Ver cenários restantes no [resumo](visual-rebranding-progress.md).
+- [x] **ART-REBRAND-008** — Rebrand e interface dos cinco poderes aceitos como concluídos para a versão atual. Ver [resumo](visual-rebranding-progress.md).
 
-### Concluído com validação restante - Menu de jogo e jornadas distintas
+### Menu e jornadas distintas incluídos na versão atual
 
-**Implementacao:** menu principal de jogo, fluxo de anfitriao separado, tela de convidado por link e fundos ilustrados do lobby implementados. E2E Chromium cobre home, criar sala, convidado por link, prontidão e início entre dois clientes; fluxos de erro/loading e breakpoints menores continuam pendentes.
+Menu principal, fluxo separado de anfitrião, tela de convidado por link e fundos ilustrados do lobby estão implementados. Os fluxos de erro/loading e breakpoints menores ficam como possibilidades de melhoria futura.
 
 - [x] **UX-MENU-001:** transformar a tela inicial em menu de jogo, com wallpaper/arte temática no fundo e menu de ações no centro inferior. Garantir contraste, responsividade e foco de teclado.
 - [x] **UX-MENU-002:** separar criação de sala e entrada por convite em telas/rotas distintas.
 - [x] **UX-MENU-003:** ao abrir link compartilhado (`roomId`), mostrar somente entrada de nick e ação de confirmar prontidão; sem formulário de criação ou configuração de sala.
 - [ ] **UX-MENU-004** - Fluxo de convite e início coberto em Chromium. Convite encerrado conferido manualmente. Falta automatizar erro e carregamento.
 
-### P1 — Estabilidade da partida online
+### P1 — Possibilidades de melhoria da partida online
 
 - [x] **NET-E2E-001:** E2E Chromium com duas páginas na mesma sala, nicknames distintos e lados/posições opostos antes e depois do início. IDs de sessão não são expostos ao cliente e não são assertados diretamente.
 - [ ] **NET-E2E-002:** enviar movimento contínuo de ambos os jogadores, confirmar que ambos se movem no lado correto, que soltar as teclas para o deslocamento e que não há saltos/teleportes visíveis.
@@ -36,7 +40,7 @@ Brief detalhado em [Art Bible](../03-art-direction/art-bible.md) e estado em [pr
 - [x] **NET-BUG-003:** saída voluntária não deve exibir encerramento inesperado (`4000`) como erro; distinguir encerramento normal de falha/reconexão.
 - [x] **NET-E2E-004:** salvar rastros/screenshot em falhas e repetir a suíte depois das correções; registrar resultados em [validação E2E online](e2e-validation.md). A execução Chromium de 2026-12-12 passou em 9/9.
 
-Em 13/12/2026, NET-BUG-001 não foi reproduzido. A perda de foco envia movimento zero. Teste de parada por perda de foco do convidado adicionado. Falta medir descontinuidades quadro a quadro. Ver [registro](e2e-validation.md).
+Em 13/12/2026, NET-BUG-001 não foi reproduzido. A perda de foco envia movimento zero. O teste de parada por perda de foco do convidado foi adicionado. Medições adicionais de continuidade quadro a quadro ficam para planejamento futuro. Ver [registro](e2e-validation.md).
 
 - [x] REC-001 a REC-004 e REC-006 — Pausa, prazo, vitória por expiração, retomada do ponto com placar e recarga da página em Chrome local.
 - [ ] REC-005 — Restauração implementada. Stamina conferida após Time Slow. Validar também energia e recargas não nulas em ponto posterior.
@@ -44,14 +48,14 @@ Em 13/12/2026, NET-BUG-001 não foi reproduzido. A perda de foco envia movimento
 - [x] Validar saque e duas devoluções no mesmo rally. Em cenário separado, validar a alternância do sacador e uma melhor de três sets de um game até 2–1.
 - [x] RUL-020 — Troca de lados, direção do saque e formatos de 3 e 6 games validados com dois clientes locais.
 
-### P3 — Validação local
+### P3 — Possibilidades de melhoria de qualidade
 
 - [x] Medir /health e verificar dez partidas simultâneas, isolamento e interrupção por saída. Ver [resultados](e2e-validation.md).
 - [x] Exercitar carga local por mais de dois minutos e medir avanço do contador de simulação com passo fixo.
 - [x] Separar Rapier da cena de treino e validar o carregamento do build no Chrome.
 - [ ] Validar Nginx, cache HTTP e compressão em ambiente controlado. Repetir matriz em Chrome, Edge e Firefox, testar alertas, restauração e rollback.
 
-### Continuidade do gameplay e operação
+### Possibilidades futuras de gameplay e operação
 
 - [x] **GAME-BUG-001:** o E2E anterior carregava o smash depois da janela de aproximação e combinava carga máxima com alvo curto, para o qual a trajetória segura não estava disponível. O cenário agora sincroniza a bola na janela de contato, mira fundo e usa carga parcial; o smash retorna a bola e a suite cobre velocidade e stamina.
 - [ ] Completar o ciclo de regras (saque, rally, faltas, pontuação, games/sets e troca de lados) com duas sessões online.
@@ -59,9 +63,11 @@ Em 13/12/2026, NET-BUG-001 não foi reproduzido. A perda de foco envia movimento
 - [x] Integrar poderes e regras autoritativas. Aceite em ART-REBRAND-008.
 - [ ] Exercitar carga, compatibilidade, reconexão e recuperação operacional da VPS; documentar evidência.
 
-Itens sem atualização de estado permanecem planejados. Os estados abaixo registram implementação e evidência automatizada; isso não substitui aceite manual nem altera requisitos aprovados.
+Itens sem atualização de estado são referências históricas. Os estados abaixo registram implementação e evidência daquela etapa; eles não reabrem a versão atual.
 
-## Diagnóstico pós-merge e implantação HostGator - 2026-12-11
+## Diagnóstico pós-merge e primeira implantação HostGator - 2026-12-11
+
+O registro abaixo foi atualizado com a informação de que a primeira versão chegou à HostGator. A implantação ainda não recebeu o código mais recente do repositório. Consulte [current-release.md](../00-governance/current-release.md).
 
 - [x] Corrigida regressão no merge `8b6b34c`: `packages/game-physics/src/index.ts` retornava `PhysicsWorld`, mas a declaração do tipo tinha sido removida. A declaração agora é derivada do retorno de `loadRapier()`.
 - [x] Verificações locais após a correção: `pnpm build` (6 tarefas), `pnpm typecheck` (10 tarefas) e `pnpm test` (164 testes em 35 arquivos) passaram. O build ainda reporta chunks 3D acima de 500 kB.
@@ -69,16 +75,16 @@ Itens sem atualização de estado permanecem planejados. Os estados abaixo regis
 - [x] Inspecionada a conta de deploy: está no grupo `sudo`, mas a senha é exigida para operações administrativas. Docker 29 existe, porém o usuário não tem acesso ao socket; Node.js e pnpm não estão disponíveis no PATH dessa conta.
 - [x] Confirmado no painel que `wezoa.com.br` está registrado e usa DNS HostGator. O registro A do domínio raiz aponta para `162.240.81.81` e existem registros de e-mail; o domínio raiz não será alterado para evitar impacto nesses serviços.
 - [x] Preparada configuração versionável em `deploy/`: instalador verificado de Node.js 24, serviço systemd, virtual hosts Nginx com proxy WebSocket e script de publicação por releases.
-- [ ] Confirmar no painel e adicionar os registros A `tennis.wezoa.com.br` e `matches.wezoa.com.br` → `143.95.217.57`. Esses subdomínios são a proposta de implantação; após resolver e propagar, emitir TLS para HTTPS/WSS.
-- [ ] Instalar dependências e habilitar o serviço Nginx/systemd na VPS. `sudo` exige senha digitada diretamente no terminal remoto; não compartilhar senha no chat.
-- [ ] Emitir certificados com Certbot e o e-mail do responsável; o responsável deverá aceitar os termos exibidos no terminal.
-- [ ] Publicar o primeiro deploy e validar `/health`, criação/entrada em sala e partida entre dois clientes em redes externas. Build local não comprova conectividade pública.
+- [x] Configurar os registros A `tennis.wezoa.com.br` e `matches.wezoa.com.br` para a VPS HostGator.
+- [x] Instalar e habilitar Nginx e o serviço systemd para a primeira versão.
+- [x] Emitir certificados TLS com Certbot.
+- [x] Publicar a primeira versão e validar `/health`, criação/entrada em sala e início da partida com dois clientes. Essa validação se refere à primeira versão implantada.
 
 ## Registro de execução e baixas parciais - 2026-12-10
 
 Este backlog é a lista oficial de tarefas do projeto; não foi encontrado um arquivo `TODO.md` separado. As baixas abaixo se limitam ao escopo comprovado e não encerram requisitos amplos nem substituem aceitação manual.
 
-**Próxima fatia recomendada:** concluir e endurecer a partida autoritativa online. Movimento, lançamentos, bola Rapier e pontuação já têm uma primeira integração; falta testar o ciclo de dois clientes e fechar as regras de contato/retorno.
+**Recomendação registrada naquela data:** concluir e endurecer a partida autoritativa online. Essa recomendação foi superada pelo encerramento da versão atual em 2026-12-14 e não é uma tarefa ativa.
 
 ### Concluído nesta etapa
 
@@ -105,17 +111,23 @@ Este backlog é a lista oficial de tarefas do projeto; não foi encontrado um ar
 - [x] Feedback visual de trajetória online: sombra acompanha a altura da bola e um anel mostra a previsão de queda quando o cálculo indica aterrissagem dentro da quadra. Previsão usa velocidade/gravidade compartilhadas; não concede ponto nem altera a simulação do servidor. Testes cobrem trajetória válida, fora dos limites e entrada inválida.
 - [x] Ciclo de carga protegido: cliente cancela carga em perda de foco, aba oculta ou `pointercancel`, associa liberação ao mesmo botão que iniciou a carga, e servidor aceita cancelamento idempotente e expira cargas esquecidas após carga máxima + 5 s.
 
-### Ainda planejado ou pendente
+### Pendências registradas em 2026-12-10, adiadas para planejamento futuro
+
+Os itens abaixo descreviam o estado conhecido naquela data. Permanecem como histórico e ideias para uma etapa futura, sem reabrir a versão atual.
 
 - [ ] Fechar a fatia jogável: substituir a zona AABB provisória por colisão ligada à animação da raquete, validar saque e troca de lados em playtest, e validar/tunar a predição e reconciliação em dois clientes.
 - [ ] Validar manualmente o lobby em dois navegadores e testar acesso de dois dispositivos pela internet.
-- [ ] Resolver e registrar a decisão do provedor da VPS antes de automatizar a produção: Hostinger consta hoje como aprovado; HostGator foi solicitado para planejamento e está em aberto.
+- [ ] Histórico de 10/12: Hostinger constava como provedor aprovado e HostGator estava em planejamento. A primeira versão foi posteriormente implantada na HostGator. A diferença entre o requisito original e a implantação atual está documentada em [current-release.md](../00-governance/current-release.md).
 - [ ] Automatizar provisionamento/configuração e publicação da VPS, health check, TLS, logs, reversão e validação de conexão externa.
 - [ ] Validar a instalação limpa de dependências em CI/ambiente Linux e executar health check/integração após o deploy; esta rodada comprovou build/typecheck, sem iniciar o processo de servidor.
 - [ ] Adicionar integração de sala com dois clientes, E2E e teste de rede; os testes atuais cobrem componentes isolados, não conexão real.
 - [ ] Validar o limite bruto de 4 KiB com handshake/patch Colyseus e medir comportamento de input sob atraso/perda; janela de `tick`, teto decodificado e rate limits já estão conectados.
 - [ ] Medir custo do Rapier por sala e frequência efetiva dos ticks; a prova Node confirmou somente criação, um passo e descarte de um mundo.
 - [ ] Completar fases 5-10 do roadmap; regras completas, cinco poderes, arte final, balanceamento, compatibilidade/carga e publicação continuam abertas.
+
+## Catálogo de requisitos e histórias
+
+As histórias e critérios abaixo foram preservados para rastreabilidade do escopo. Os campos `TASK` e `Aceite` pertencem ao formato original do catálogo e não representam tarefas ativas nesta versão. Para o estado aceito, consulte [current-release.md](../00-governance/current-release.md). Melhorias futuras exigem planejamento próprio.
 
 ## EP-01 — product-vision
 ### FE-01 — product-vision
@@ -2347,7 +2359,7 @@ Como participante ou responsável pelo sistema, quero que contratos, critérios 
 
 - A tela multiplayer amostra a posição renderizada da bola, alimenta a fita visual reutilizável do treino e limita seu histórico por duração e capacidade. A fita é removida quando a bola está inativa.
 - Não participa de física nem de pontuação. Testes automatizados passaram; revisar visualmente brilho e largura em uma partida conectada.
-## Proximas tarefas da partida online
+## Possíveis melhorias futuras da partida online
 
 - [ ] Playtest conectado em dois clientes: sincronizacao de swing, interpolacao de bola/rastro e feedback sonoro.
 - [ ] Validar desbloqueio e nivel dos efeitos Web Audio em navegadores alvo.
@@ -2403,7 +2415,7 @@ Como participante ou responsável pelo sistema, quero que contratos, critérios 
 
 ## EP-18 - Publicidade da arena
 
-Implementação inicial concluída. Revisão visual e medição de desempenho pendentes. [Plano, dimensões e critérios de aceite](arena-marketing.md).
+A versão atual inclui publicidade na arena. Os itens abaixo são possibilidades de melhoria para planejamento futuro. [Plano, dimensões e critérios de referência](arena-marketing.md).
 
 - [ ] US-MKT-001 — Agrupar as placas existentes em esquerda, direita e fundo adversário no treino e online.
 - [ ] US-MKT-002 — Preparar três artes Tennis Duel e validar o formato de entrega.
@@ -2412,9 +2424,9 @@ Implementação inicial concluída. Revisão visual e medição de desempenho pe
 - [ ] US-MKT-005 — Validar leitura, enquadramento, desempenho e continuidade da partida.
 
 
-## EP-19 - Audio e ambientacao sonora
+## EP-19 - Áudio e ambientação sonora
 
-P2 em andamento. Efeitos e torcida têm volumes separados e silêncio global persistente. No treino, saque, smash e backhand usam alturas distintas. A resposta privada de golpe também diferencia o áudio online. Aplausos graduais por ponto longo, game, set e fim de partida. Ambiente filtrado em treino e partida, com volume próprio. Falta avaliação auditiva. Passos locais, impactos, quiques e aplausos por set usam amostras licenciadas. Ver [fontes](e2e-validation.md).
+A versão atual inclui efeitos e torcida com volumes separados, silêncio global persistente, variação por golpe e sons de partida documentados em [e2e-validation.md](e2e-validation.md). Avaliações e alterações de áudio ficam para planejamento futuro.
 
 - [ ] US-AUD-001 - Ouvir passos sincronizados com deslocamento, corrida e mergulho do personagem.
 - [ ] US-AUD-002 - Ouvir impactos distintos para saque, forehand, backhand, smash, rede e erros de timing.

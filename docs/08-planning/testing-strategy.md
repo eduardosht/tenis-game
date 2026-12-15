@@ -1,6 +1,8 @@
 # Estratégia de testes
 
-Status: estratégia para a fatia de treino local; não aprova balanceamento nem comportamento de fases posteriores.
+Este documento descreve a estratégia e preserva evidências de execuções anteriores. A versão atual foi declarada concluída em 2026-12-14. Verificações que os registros chamam de pendentes ficam para planejamento futuro.
+
+Status original: estratégia para a fatia de treino local; não aprova balanceamento nem comportamento de fases posteriores.
 
 ## Requisitos cobertos
 

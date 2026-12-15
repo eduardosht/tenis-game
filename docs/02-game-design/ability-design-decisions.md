@@ -1,6 +1,16 @@
-# Decisões de design dos poderes
+# Comportamento dos poderes na versão atual
 
-Catálogo vigente em dezembro de 2026. Valores recomendados são provisórios e dependem de validação em jogo. Consulte também as [regras comuns](abilities.md) e o [Time Slow](time-slow.md).
+Esta especificação descreve a versão concluída do jogo. Para a versão atual, os valores implementados em `packages/game-config/src/training.ts` são finais. Mudanças posteriores serão planejadas separadamente. Consulte também as [regras comuns](abilities.md) e o [Time Slow](time-slow.md).
+
+## Cooldowns finais da versão atual
+
+| Poder | Cooldown no código |
+|---|---:|
+| Time Slow | 20 segundos |
+| Curve Shot | 10 segundos |
+| Recovery | 10 segundos |
+| Flash Dash | 10 segundos |
+| Poison Shot | 10 segundos |
 
 ## Curve Shot
 
@@ -21,7 +31,7 @@ Catálogo vigente em dezembro de 2026. Valores recomendados são provisórios e 
 - Restaurar imediatamente 30% da stamina máxima, limitado ao máximo configurado.
 - Custo aprovado: 25% da energia especial por ativação. A stamina não é consumida para ativar.
 - Recarga de 10 segundos, conforme ABL-006. Começa ao ativar.
-- Valor inicial aceito: 30%, sujeito a validação em playtest.
+- A versão atual restaura 30% da stamina máxima.
 
 ## Flash Dash
 
@@ -47,9 +57,9 @@ Catálogo vigente em dezembro de 2026. Valores recomendados são provisórios e 
 
 Cada saque válido e cada rebatida bem-sucedida rendem 5% da barra. Saques em falta não geram energia. Sem gastos, são 20 ações válidas para encher a barra a partir de zero. A energia persiste entre pontos e não aumenta durante o Time Slow. Ver [RES-004 a RES-008](resource-system.md#res-004).
 
-## Validação pendente
+## Melhorias futuras
 
-- Playtest para calibrar a intensidade moderada fixa do Curve Shot, o retorno padrão do Flash Dash, os custos e as recargas. As regras acima definem o comportamento inicial.
+A intensidade do Curve Shot, o retorno do Flash Dash, custos e recargas permanecem como estão na versão atual. Uma eventual revisão será planejada em uma etapa futura.
 
 ## Interface de poderes
 

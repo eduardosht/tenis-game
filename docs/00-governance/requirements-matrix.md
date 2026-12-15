@@ -1,5 +1,7 @@
 # Matriz de requisitos
 
+Esta matriz registra requisitos aprovados do planejamento original. Para o estado aceito da versão atual e a diferença entre o código em `main` e a primeira implantação HostGator, consulte [Estado da versão atual](current-release.md).
+
 | ID | Requisito aprovado | Fonte consolidada | História |
 |---|---|---|---|
 | SHT-012 | Medidor de força legível com brilho progressivo | [shot-system](../02-game-design/shot-system.md) | US-SHT-012 |

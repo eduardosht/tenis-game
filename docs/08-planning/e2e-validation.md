@@ -1,8 +1,8 @@
 # Validacao E2E online
 
-Este documento acompanha testes ponta a ponta (E2E, *end-to-end*) do multiplayer usando duas sessoes independentes. Teste unitario ou do lobby isolado nao fecha o aceite da partida online.
+Este documento preserva o histórico de testes ponta a ponta (E2E, *end-to-end*) do multiplayer. O responsável declarou concluída a versão atual em 2026-12-14. Cenários ainda não exercitados e melhorias de automação ficam para planejamento futuro.
 
-## Cenarios prioritarios
+## Cenarios de regressão para futuras alterações
 
 | ID | Cenario | Resultado esperado |
 |---|---|---|
@@ -16,15 +16,14 @@ Este documento acompanha testes ponta a ponta (E2E, *end-to-end*) do multiplayer
 
 - **2026-12-11, smoke em producao anterior a este patch:** em duas sessoes foi possivel criar sala, entrar por convite, ambos ficarem prontos e iniciar. Isso comprovou conectividade do lobby, sem medir posicao 3D ou fluidez.
 - **E2E local, 2026-12-11:** menu principal e rota direta do convite passaram (2 testes Chromium). Cobrem wallpaper/acoes principais e tela de convidado sem formulario de criacao.
-- **E2E conectado de duas sessoes:** escrito em `apps/web/e2e/multiplayer.spec.ts`, mas nao executado com sucesso nesta rodada. O teste local falha ao criar sala porque o servidor local nao inicia: faltam links de pacotes workspace e `pnpm install --offline` foi bloqueado por `EPERM` ao criar symlink. Apontar a interface local ao endpoint publico tambem falha no navegador por origem cruzada. Uma tentativa de abrir a pagina publica pelo Chromium foi negada pelo ambiente (`ERR_NETWORK_ACCESS_DENIED`).
-- O codigo do teste verifica pronto automatico do convidado, posicoes opostas no lobby e na partida, movimento, parada e saida normal. Esses resultados permanecem pendentes de execucao apos preparar o ambiente local.
-- **E2E de treino, 2026-12-11:** smash carregado reproduziu uma falha: nao houve devolucao (`hits=0`) e a bola foi contabilizada como erro (`errors=1`). A causa ainda nao esta confirmada (mira, timing ou trajetoria); ver `GAME-BUG-001` no backlog.
+- **Tentativa inicial de duas sessoes, 2026-12-11:** a execução local foi bloqueada por links ausentes de pacotes workspace e por `EPERM` ao criar symlink. O acesso à página pública também foi bloqueado pelo ambiente. Execuções locais posteriores estão registradas abaixo.
+- Os cenários cobrem entrada automática do convidado, posições opostas no lobby e na partida, movimento, parada e saída normal. Há execuções bem-sucedidas posteriores em Chrome registradas neste documento.
+- **E2E de treino, 2026-12-11:** smash carregado reproduziu inicialmente uma falha com zero acertos e um erro. As execuções posteriores de 13/12 registram o estado mais recente dos cenários.
 
-## Alteracoes em validacao
+## Contexto das primeiras alterações
 
-- O servidor publica posicoes iniciais opostas desde a entrada do segundo jogador. O motor ja espelhava a posicao no inicio da partida; o teste confere ambos os momentos.
-- O cliente suprime o erro de transporte quando a propria interface solicitou a saida. A regressao conectada ainda precisa provar o evento real de `4000`.
-- A fluidez de movimento continua em aberto. Nao aumentar frequencia ou esconder correcoes visuais sem reproduzir e medir o problema.
+- As posições iniciais opostas e a saída voluntária foram cobertas em execuções posteriores descritas no registro cronológico.
+- A fluidez quadro a quadro e outros cenários de rede permanecem candidatos a melhoria futura. Os registros disponíveis não medem todas as condições de conexão.
 
 ## Registro de execucao
 
@@ -50,9 +49,9 @@ Este documento acompanha testes ponta a ponta (E2E, *end-to-end*) do multiplayer
 | 2026-12-12 | `pnpm build` | 6 tarefas passaram | Vite produziu o bundle; avisos de chunk acima de 500 kB em `mascot-model` (930 kB) e `TrainingScene` (4.373 kB) permanecem como pendencia de performance. |
 | 2026-12-12 | `pnpm test:e2e` com `webServer` gerenciado pelo Playwright | Nao revalidado | A suite 9/9 foi executada com Vite e game-server iniciados externamente; o encerramento do comando padrao continua pendente. |
 
-## 13/12/2026 — Chrome local
+## Execução local em Chrome — 13/12/2026
 
-Com PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH apontando para o Chrome instalado, multiplayer.spec.ts passou em duas repetições com dois workers (12/12). Conferidos lobby, lados, placar inicial espelhado, sacador, deslocamento, Time Slow, saída e decodificação de cinco OGG. Vitest passou em 184/184. Faltam partida completa, interrupção de rede e avaliação auditiva.
+Com PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH apontando para o Chrome instalado, multiplayer.spec.ts passou em duas repetições com dois workers (12/12). Conferidos lobby, lados, placar inicial espelhado, sacador, deslocamento, Time Slow, saída e decodificação de cinco OGG. Vitest passou em 184/184. Naquela execução ainda faltavam partida completa, interrupção de rede e avaliação auditiva. As execuções posteriores estão registradas abaixo.
 
 ### Fontes de áudio
 

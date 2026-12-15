@@ -1,8 +1,8 @@
-# Próxima fatia recomendada: partida autoritativa online
+# Registro histórico: partida autoritativa online
 
-**Estado:** em andamento; movimento, física inicial da bola, carga, pontuação e tela remota já foram conectados parcialmente.
-**Fase do roadmap:** 4, depois da sala/lobby e antes da publicação pública.  
-**Restrição operacional:** não iniciar o jogo nem o servidor local; builds e testes automatizados sem processo persistente são permitidos.
+**Estado em 14/12/2026:** a versão atual do jogo foi declarada concluída pelo responsável. Este documento registra o plano e a execução da fatia multiplayer. Os pontos ainda descritos como incompletos são referências para melhorias futuras, sem trabalho ativo.
+
+O primeiro deploy HostGator contém uma revisão anterior à versão atual do repositório. Consulte [current-release.md](../00-governance/current-release.md).
 
 ### Atualização de implementação - 2026-12-10
 

@@ -2,6 +2,8 @@
 
 Status: APPROVED — requisitos da entrevista v1.0.
 
+Esta especificação registra o plano original. A primeira versão foi implantada na VPS HostGator e ainda não recebeu o código atual de `main`. O estado operacional está descrito em [current-release.md](../00-governance/current-release.md) e no [guia de produção](production-and-migration-guide.md).
+
 ## INF-001
 Frontend Hostinger
 
@@ -88,4 +90,4 @@ O Tennis Duel foi publicado no VPS HostGator `143.95.217.57`. A documentação d
 
 Em 11/12/2026, foram validados os dois subdomínios HTTPS, o endpoint público de health, a criação e entrada por convite e o início de uma partida com dois clientes externos. A chave SSH dedicada do usuário `tennis-game-vps-deploy` está instalada no servidor e a publicação é feita pelo script versionado `deploy/deploy-vps.sh`.
 
-O deploy atual é iniciado manualmente por SSH; ainda não há pipeline de CI/CD (integração e entrega contínuas) conectado ao GitHub. O processo Node/Colyseus e o proxy Nginx estão ativos na HostGator, embora INF-002 mencione Hostinger. Essa diferença deve ser registrada na governança do projeto. Sessões de jogo são mantidas em memória e se encerram quando o serviço reinicia.
+O deploy da primeira versão foi iniciado manualmente por SSH; ainda não há pipeline de CI/CD (integração e entrega contínuas) conectado ao GitHub. O processo Node/Colyseus e o proxy Nginx estão ativos na HostGator, embora INF-002 mantenha Hostinger como requisito do planejamento original. A diferença está registrada em [DEC-REL-001](../00-governance/decision-log.md#dec-rel-001) e no [estado da versão atual](../00-governance/current-release.md). Sessões de jogo são mantidas em memória e se encerram quando o serviço reinicia.

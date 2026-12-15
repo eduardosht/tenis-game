@@ -1,6 +1,6 @@
-# Tennis Duel — Guia de retomada
+# Tennis Duel — Guia de referência
 
-Ponto de entrada para continuar o desenvolvimento em outra máquina. O backlog indica o que fazer. Requisitos, decisões e documentos de domínio definem o comportamento. O histórico do rebrand fica resumido, sem repetir tarefas concluídas.
+Ponto de entrada para preparar o projeto em outra máquina e consultar a versão atual. O jogo e o rebrand estão concluídos para esta versão. Uma nova etapa de desenvolvimento começa quando as melhorias futuras forem planejadas.
 
 ## Ordem de leitura
 
@@ -12,14 +12,11 @@ Ponto de entrada para continuar o desenvolvimento em outra máquina. O backlog i
 
 ## Estado atual
 
-- Jogo web 3D desktop com React/TypeScript/Vite, React Three Fiber, Rapier e Colyseus.
-- Treino local jogável com saque, rebatida, treino contra robô, carga, stamina, pulo e mergulho. Movimentos e física continuam em refinamento.
-- Home, fluxos de sala e lobby receberam rebrand. A arena tem arquibancada, público procedural e placas Tennis Duel / Anuncie Aqui.
-- Multiplayer tem lobby privado e simulação autoritativa em implementação. Validar ponta a ponta com dois clientes.
-- Revisar visual e desempenho da publicidade da arena.
-- Planejar biblioteca/acervo de áudio para passos, bola, quadra e plateia. Ver EP-19.
-- Cinco poderes integrados no treino. No multiplayer, três por jogador ou sala sem poderes. Ver [estado do P0](08-planning/visual-rebranding-progress.md).
-- Deploy e domínios existem, porém validar segurança, operação e rollback no ambiente de destino.
+- O código atual usa React/TypeScript/Vite, React Three Fiber, Rapier e Colyseus. A arquitetura aprovada mantém o servidor autoritativo e as sessões em memória.
+- O treino local, as partidas privadas, o lobby, as animações, os cinco poderes e o áudio fazem parte da versão atual.
+- O rebrand está concluído para esta versão.
+- A primeira versão publicada está na VPS HostGator. Ela não contém o código mais recente em `main`. A revisão publicada não foi identificada nos registros disponíveis.
+- Consulte o [estado da versão atual](00-governance/current-release.md) para o registro consolidado. Itens abertos em roteiros e no backlog são possibilidades de melhoria futura.
 
 ## Preparar outro desktop
 
@@ -27,7 +24,7 @@ Ponto de entrada para continuar o desenvolvimento em outra máquina. O backlog i
 2. Instale Node.js 24 e pnpm 10.32.1.
 3. Execute `pnpm install` e `pnpm dev`.
 4. Rode `pnpm typecheck`, `pnpm test` e `pnpm build`. Para E2E, instale o Chromium do Playwright. Registre resultados reais.
-5. Continue pelo próximo item aberto do backlog.
+5. Para uma nova mudança, consulte as decisões aprovadas e planeje o escopo futuro antes de reabrir o backlog.
 
 ## Mapa da documentação
 

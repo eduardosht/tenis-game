@@ -1,4 +1,6 @@
-# Tennis Duel — P0 desktop
+# Tennis Duel — Rebrand da versão atual
+
+**Estado:** concluído. Em 2026-12-14, o responsável aceitou o rebrand como concluído para a versão atual. As observações deste resumo documentam o estado existente e podem orientar melhorias futuras.
 
 ## Conferência manual local em 13/12/2026
 
@@ -24,7 +26,7 @@ O parâmetro `?stats` em desenvolvimento mostra os dados do quadro anterior. Sã
 - Ao reutilizar o convite após fechar as duas sessões, a interface exibiu o aviso em português e orientou a pedir outro convite.
 - Checagem de tipos e build passaram. O Vite sinalizou pacotes acima de 500 kB, incluindo a cena de treino.
 
-## Aceite aberto
+## Possíveis melhorias futuras
 
-- Conferir devoluções nos dois lados, a trajetória de curva com veneno, a transferência e remoção da lentidão e a pausa de recarga entre games e sets em partida completa.
-- A suíte automatizada anterior não comprova os ajustes atuais.
+- Revisitar devoluções nos dois lados, trajetória de curva com veneno, transferência e remoção da lentidão e pausa de recarga entre games e sets se uma nova etapa for planejada.
+- Os resultados automatizados e manuais estão registrados por data em [e2e-validation.md](e2e-validation.md) e [manual-playtest.md](manual-playtest.md). A aceitação desta versão é a decisão registrada acima.

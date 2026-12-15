@@ -1,6 +1,6 @@
 # Tennis Duel | Publicidade na arena
 
-EP-18 · Primeira versão implementada. Validação visual e de desempenho pendente. As três zonas e o lançamento com a marca Tennis Duel fazem parte do escopo solicitado. As medidas de entrega, tempos e limites abaixo são propostas para validar na quadra antes da primeira parceria.
+EP-18 · A primeira versão de publicidade da arena está incluída no jogo concluído. Este documento preserva as especificações e ideias de revisão para um planejamento futuro. As três zonas e a marca Tennis Duel fazem parte do estado atual. As medidas de entrega, tempos e limites abaixo são referências para eventual parceria.
 
 ## Guia para o parceiro
 

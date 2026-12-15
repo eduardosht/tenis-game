@@ -1,46 +1,49 @@
-# Pendências — TBD (a definir)
+# Questões e melhorias para planejamento futuro
 
-## Hospedagem de produção - decisão pendente
+O responsável declarou concluída a versão atual em 2026-12-14. Os registros abaixo preservam decisões e questões técnicas que podem orientar futuras versões. Não representam bloqueios nem tarefas ativas para o estado aceito atual. Os valores de poderes da versão atual estão consolidados em [current-release.md](current-release.md).
+
+## Hospedagem atual e futuras publicações
 
 - A matriz de requisitos e `US-INF-002` registram Hostinger VPS como escolha aprovada. Em 2026-12-10, foi solicitado planejar a publicação automatizada em uma VPS HostGator, com referência ao painel [HostGator - Servidores](https://cliente.hostgator.com.br/servidores) e IP `143.95.217.57`.
-- **TBD:** confirmar se HostGator substitui Hostinger para produção, se o IP informado é público/estático e pertence ao servidor correto, além do sistema operacional, domínio e região contratados. Até essa decisão, HostGator é uma tarefa de planejamento e não altera INF-002.
-- A automação deve usar chave SSH e secrets armazenados fora do repositório; nunca incluir senha, chave privada ou token em arquivos versionados.
+- A primeira versão foi implantada e validada na HostGator. Conforme [current-release.md](current-release.md), ela ainda não recebeu o código mais recente do repositório.
+- A implantação atual usa o IP, os domínios, o sistema operacional e os serviços registrados no [guia de produção](../07-infrastructure/production-and-migration-guide.md). A revisão exata publicada não foi identificada.
+- A matriz preserva Hostinger como requisito do planejamento original. Uma decisão sobre hospedagem de versões futuras fica para o próximo planejamento.
+- Para qualquer publicação futura, manter chave SSH e segredos fora do repositório.
 
 ## Fase 1 - contratos e execução
 
 - O protocolo é descrito como versionado, mas o formato ainda não define campo/envelope de versão, política de compatibilidade nem comportamento de negociação. Os tipos iniciais não adicionam versão.
-- Baseline aprovado: `seq` inteiro seguro positivo, crescente por sessão; duplicatas/valores menores rejeitados e saltos permitidos. `InputSessionGuard` aplica ordem por instância e está conectado ao movimento da sala. O servidor rejeita tick observado mais de 120 ticks atrás ou 6 à frente; reinício em reconexão e política de recuperação seguem TBD.
+- Baseline aprovado: `seq` inteiro seguro positivo, crescente por sessão; duplicatas/valores menores rejeitados e saltos permitidos. `InputSessionGuard` aplica ordem por instância e está conectado ao movimento da sala. O servidor rejeita tick observado mais de 120 ticks atrás ou 6 à frente. Questões sobre reconexão simultânea e políticas de abuso ficam para futuras mudanças.
 - Payloads e validações de `createRoom`, `joinRoom`, `selectLoadout`, `ready`, `start`, `snapshot`, `patch`, `privateState`, `reconnect`, `rematch` e `abandon` ainda não têm esquema detalhado.
 - Baseline aprovado para transporte: direção por eixo `[-1, 1]` com normalização; movimento limitado a 60 mensagens/s (burst 60) e aplicado até 30 vezes/s com coalescência; comandos pontuais limitados a 8/s (burst 10); payload já decodificado limitado a 1.024 caracteres JSON; payload bruto WebSocket limitado a 4 KiB; campos extras rejeitados. **TBD:** confirmar compatibilidade do teto com o handshake/patch do Colyseus e validar sob rede/carga.
-- `DEC-MP-001` resolveu a ambiguidade do tipo do golpe: `chargeStart` deve conter `shotType` (`regular` ou `smash`), e `smash` independente foi removido do tipo. A sala rejeita liberação sem carga e segunda carga antes da liberação; desconexão limpa cargas e swings pendentes. Ainda falta validar timeout e cancelamento do swing por regra explícita.
+- O protocolo atual aceita `regular`, `backhand` e `smash` em `shotType`. A sala valida carga, expiração e cancelamento segundo o comportamento implementado. Detalhes e mensagens atuais estão em [game-protocol.md](../06-multiplayer/game-protocol.md).
 - A documentação de arquitetura descreve fronteiras entre Game Core, física, habilidades e regras, mas ainda não define as APIs TypeScript completas desses módulos.
 - A porta 2567 é um padrão operacional adotado para a inicialização Colyseus; validar sua adequação ao ambiente de hospedagem antes da publicação.
 - O `pnpm-lock.yaml` está gerado e os seis pacotes passam build/typecheck no workspace usando dependências já disponíveis. Instalação limpa a partir do lockfile ainda precisa ser validada em CI/ambiente Linux; a auditoria de licenças transitivas também permanece pendente.
 
-Estas pendências não alteram requisitos aprovados. Permanecem abertas para investigação ou decisão antes de fases que dependam delas.
+Estas questões preservam o contexto para uma futura fase. Não alteram o comportamento da versão encerrada.
 
-## Lobby online - valores provisórios da primeira fatia
+## Lobby online - valores usados na versão atual
 
 - A sala privada `match` implementa criação por convite/ID, limite de dois clientes, nome de exibição, configuração do anfitrião, prontidão bilateral e início pelo anfitrião. Esses fluxos são derivados de SES-001, SES-002, SES-006, SES-007, SES-008, SES-010 e SES-012.
-- Versão de protocolo `1`, máximo de 24 caracteres para nome e expiração técnica de sala vazia em 5 minutos são valores provisórios desta implementação. Validar o limite do nome e negociação de versão antes de estabilizar clientes.
-- O identificador nativo da sala é o convite nesta primeira etapa; validar se deve ser acrescentado um token aleatório separado antes da publicação.
-- O cliente web cria, compartilha e entra em salas; movimento predito, bola e placar já trafegam pela partida autoritativa. Falta validar duas sessões ao vivo. Reconexão e abandono seguem fora do corte inicial.
+- A versão de protocolo `1`, o limite de 24 caracteres para nome e a expiração de sala vazia após 5 minutos são os valores usados nesta versão.
+- O identificador nativo da sala é o convite. Uma eventual alteração dessa política fica para planejamento futuro.
+- O cliente web cria, compartilha e entra em salas. Movimento predito, bola, placar e reconexão estão implementados no código atual. A primeira versão publicada na HostGator permanece em uma revisão anterior.
 - A regra de inatividade durante uma sala ocupada não está definida. A implementação só expira quando a sala fica vazia; não inferir inatividade pelo tempo sem input.
 
-- Velocidade inicial, incremento por rebatida, janela fixa de timing, duração das animações e tolerância de contato.
-- Calibrar custos e recargas individuais (10 s ou 20 s para Time Slow), consumo e regeneração de stamina, potência mínima e máxima.
-
-- Time Slow: custo de 80% da stamina máxima aprovado em 2026-12-12; recarga de 20 s. Validar ambos em playtest. A seleção no lobby já permite equipar Time Slow em qualquer um dos três espaços.
+- Velocidade inicial, incremento por rebatida, janela fixa de timing, duração das animações, tolerância de contato, stamina e potência são os valores da versão atual. Não há tarefa de balanceamento ativa.
+- Os cooldowns finais da versão atual são 20 s para Time Slow e 10 s para Curve Shot, Recovery, Flash Dash e Poison Shot. Os custos e efeitos implementados estão descritos em [ability-design-decisions.md](../02-game-design/ability-design-decisions.md).
+- Time Slow custa 80% da stamina máxima. A seleção no lobby permite equipá-lo em qualquer um dos três espaços.
 - Regras de saque let, faltas de pé, escolha de lado inicial e precedência dos intervalos; nenhum poder inicial possui exceção de pontuação explicitamente definida.
 - Reconexão simultânea de ambos, identidade entre abas, definição de inatividade, política de abuso de reconexão.
 - Limite de compensação de latência, limiares do ícone de conexão, tolerâncias de performance, hardware de referência.
 - Quantidade de raquetes, modelos definitivos, cores exatas e licenças de assets.
-- Custos Hostinger, região disponível, capacidade real e estratégia de deploy sem interromper salas.
+- Custos de hospedagem, capacidade, estratégia de deploy sem interromper salas e provedores para futuras versões.
 - Regras de tutorial, nome máximo, comportamento de energia em saque válido e contabilização de acertos no treino.
 
-## Defaults provisórios para a primeira validação manual
+## Valores de gameplay registrados durante a validação inicial
 
-Em 2026-12-04, o usuário autorizou usar defaults provisórios e editáveis para quadra, movimento, bola, timing e stamina, sem tratá-los como balanceamento aprovado. O código marca esse conjunto como `prototypeOnly` e o concentra em `packages/game-config/src/training.ts`. A autorização permite testar a fatia local; não altera os requisitos aprovados nem encerra os TBDs abaixo.
+Em 2026-12-04, o usuário autorizou usar valores provisórios e editáveis para quadra, movimento, bola, timing e stamina durante a validação inicial. Esses valores evoluíram no código. Conforme o aceite de 2026-12-14, o comportamento que está no código atual é a versão final do jogo. Os registros desta seção preservam perguntas e observações da validação inicial para eventual planejamento futuro. Não são tarefas ativas nem alteram requisitos aprovados.
 
 - Validar manualmente velocidades, janela de timing, tolerância de contato, consumo/regeneração de stamina, potência conforme stamina e intervalo do lançador.
 - Validar se a velocidade mínima e máxima do lançador permanecem jogáveis para diferentes posições do jogador.

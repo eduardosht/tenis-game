@@ -1,8 +1,10 @@
-# Build jogável para validação manual
+# Roteiro manual e histórico de validação
 
-## Escopo desta entrega
+O responsável declarou a versão atual concluída em 2026-12-14. Este roteiro preserva cenários usados e pode apoiar uma futura etapa de melhorias. Itens formulados como verificações não constituem pendências da versão atual.
 
-Esta build serve para experimentar uma sessão individual na quadra 3D. Ela reutiliza o Game Core e a física Rapier para movimento, colisões e golpes. Os defaults ficam centralizados em `packages/game-config/src/training.ts` e foram autorizados para teste como provisórios e editáveis; nenhum deles aprova o balanceamento final.
+## Escopo original do roteiro
+
+O roteiro foi criado para experimentar uma sessão individual na quadra 3D. Ele reutiliza o Game Core e a física Rapier para movimento, colisões e golpes. Os defaults ficam centralizados em `packages/game-config/src/training.ts`. Embora tenham sido provisórios durante os primeiros testes, são os valores finais da versão atual.
 
 Requisitos diretamente exercitados nesta etapa: PRD-004, PRD-005, PRD-010; MOV-001 a MOV-005, MOV-007 a MOV-010, MOV-012 e MOV-014 a MOV-016; SHT-001, SHT-003 a SHT-010; PHY-002, PHY-004 e PHY-005; TRN-001 a TRN-004, TRN-006 e TRN-008; CHR-011; ART-004, ART-007, ART-009, ART-012, ART-015, ART-017 e ART-018; UX-005 e UX-016.
 

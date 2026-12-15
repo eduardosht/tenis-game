@@ -2,11 +2,11 @@
 
 Jogo web arcade de tênis 3D para desktop, com treino local e partidas privadas para dois jogadores.
 
-## Estado atual
+## Estado da versão atual
 
-A árvore contém o rebrand da home, criação e entrada de salas, lobby e quadra, treino com saque e partida contra robô, animações do mascote, placar de jogo e publicidade rotativa Tennis Duel / Anuncie Aqui. O treino é jogável. O multiplayer tem uma primeira implementação autoritativa e ainda precisa de validação integrada com duas sessões.
+A versão atual do jogo está concluída e o rebrand está aceito. O código contém home, criação e entrada de salas, lobby, treino, partida multiplayer autoritativa, cinco poderes, áudio e publicidade da arena. Melhorias adicionais serão planejadas depois.
 
-Continuam em desenvolvimento a validação de gameplay e animações, o balanceamento dos cinco poderes, seleção de sons com licenças adequadas, revisão de desempenho e operação do servidor. Veja [o guia de retomada](docs/START-HERE.md) para estado e próximos passos.
+A primeira versão foi implantada na HostGator. Ela ainda não recebeu o código mais recente do repositório. Consulte o [estado da versão atual](docs/00-governance/current-release.md) para distinguir o código em `main` da implantação publicada.
 
 ## Ambiente
 
@@ -21,13 +21,14 @@ pnpm install
 pnpm dev
 ```
 
-Abra `http://localhost:5173`. Os comandos de verificação e a ordem para continuar estão em [START-HERE](docs/START-HERE.md).
+Abra `http://localhost:5173`. O [guia de retomada](docs/START-HERE.md) explica o ambiente local e aponta os documentos de referência.
 
 ## Documentos
 
 - [Índice da documentação](docs/README.md)
-- [Backlog ativo](docs/08-planning/backlog.md)
-- [Roadmap](docs/08-planning/roadmap.md)
+- [Backlog de melhorias futuras](docs/08-planning/backlog.md)
+- [Estado da versão atual](docs/00-governance/current-release.md)
+- [Roadmap de referência](docs/08-planning/roadmap.md)
 - [Requisitos](docs/00-governance/requirements-matrix.md)
 - [Arquitetura](docs/05-architecture/system-architecture.md)
 - [Direção visual](docs/03-art-direction/art-bible.md)

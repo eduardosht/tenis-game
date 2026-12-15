@@ -2,6 +2,8 @@
 
 Para iniciar em outra máquina, consulte [START-HERE](START-HERE.md).
 
+O estado aceito do código atual e da implantação está em [Estado da versão atual](00-governance/current-release.md).
+
 - Governança e requisitos: `00-governance/`
 - Visão e especificações do jogo: `01-product/`, `02-game-design/`
 - Arte e referências atuais: `03-art-direction/`

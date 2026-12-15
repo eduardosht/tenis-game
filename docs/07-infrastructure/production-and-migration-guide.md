@@ -1,10 +1,12 @@
 # Infraestrutura de produção e guia de migração
 
-**Última atualização:** 11/12/2026  
-**Estado:** implantado e validado no VPS HostGator.  
+**Última atualização:** 14/12/2026
+**Estado:** primeira versão implantada e validada na VPS HostGator. O código mais recente do repositório ainda não foi publicado.
 **Escopo:** hospedagem do frontend e do servidor de partidas do Tennis Duel.
 
 Este documento registra a infraestrutura atualmente em uso, os caminhos e comandos operacionais e o procedimento para reconstruí-la ou migrá-la. Ele descreve o que foi efetivamente configurado e separa os itens ainda não implantados.
+
+Em 14/12/2026, o responsável confirmou que a HostGator recebeu a primeira versão e não recebeu o código atual de `main`. A revisão publicada não consta nos registros disponíveis. Consulte [Estado da versão atual](../00-governance/current-release.md) para distinguir a implantação do código-fonte.
 
 ## 1. Estado atual
 
@@ -28,7 +30,7 @@ O apex `wezoa.com.br` e os demais serviços/domínios existentes foram mantidos 
 
 ### Evidência funcional
 
-Em 11/12/2026, os endereços HTTPS responderam, o endpoint `/health` do servidor ficou acessível através do domínio `matches`, e o smoke test público foi concluído com duas sessões de navegador: criação da sala, entrada pelo convite, confirmação de prontidão dos dois jogadores e início da partida em ambos os clientes.
+Em 11/12/2026, os endereços HTTPS responderam, o endpoint `/health` do servidor ficou acessível através do domínio `matches`, e o smoke test público da primeira versão foi concluído com duas sessões de navegador: criação da sala, entrada pelo convite, confirmação de prontidão dos dois jogadores e início da partida em ambos os clientes. Esse registro não representa um deploy do código atual de `main`.
 
 ## 2. Arquitetura e fluxo de tráfego
 
@@ -282,15 +284,16 @@ Escolha um destino que suporte processo Node.js persistente, conexões WebSocket
 - **Configuração Nginx/systemd:** arquivos do VPS atual são referências; nomes de usuários, caminhos, endereços e políticas da nova hospedagem precisam ser ajustados.
 - **Recursos do provedor:** snapshots, firewall de painel, métricas, backups e endereços IP devem ser refeitos e validados no novo provedor.
 
-## 12. Segurança, continuidade e pendências conhecidas
+## 12. Segurança, continuidade e limites conhecidos da implantação
 
+Os itens desta seção descrevem a operação existente e possíveis melhorias futuras. Eles não alteram o estado aceito do jogo.
 - O repositório do projeto é público; não coloque segredos ou dados de acesso em arquivos do projeto.
 - A chave privada SSH, a senha de `sudo` e o token MFA do painel não pertencem ao repositório. O código de MFA usado durante o provisionamento não foi armazenado.
 - O Certbot e o health check do deploy foram configurados; `systemd` mantém o serviço ativo após falhas e no boot.
 - Logs locais do jogo ficam no journal e logs Nginx em `/var/log/nginx`. Retenção, rotação externa, alertas e Sentry não foram configurados.
 - Não há snapshot/backup automatizado documentado para o disco da VPS. O código está no GitHub, mas isso não protege configurações do servidor, certificados ou artefatos de outros serviços.
 - Não há banco de dados, Redis, balanceador, autoscaling ou múltiplos processos Colyseus. A escalabilidade horizontal requer uma estratégia compartilhada de presence/driver e coordenação de salas; não basta aumentar a quantidade de processos.
-- O requisito `INF-002` do plano original menciona Hostinger VPS, enquanto a infraestrutura efetivamente implantada está na HostGator. Registrar a alteração de hospedagem na decisão/planejamento do projeto antes de tratar a matriz como totalmente atualizada.
+- O requisito `INF-002` mantém Hostinger VPS como escolha do planejamento original. A implantação efetiva da primeira versão foi feita na HostGator. O código mais recente do repositório ainda não foi publicado e a revisão em produção não está registrada. Consulte [current-release.md](../00-governance/current-release.md).
 - O pipeline continua manual via SSH. Configurar deploy automático exige uma identidade de CI com acesso limitado, armazenamento protegido da chave e aprovação explícita no ambiente de produção.
 - O firewall e o estado de `ufw` não foram alterados nesta publicação; audite as regras atuais do painel e do Ubuntu antes de uma migração ou endurecimento.
 
