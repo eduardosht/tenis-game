@@ -219,3 +219,11 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - O teste já rastreava o primeiro alvo lateral do robô. Para a segunda devolução, a janela de carga foi aproximada do contato para `z >= 7,5`, preservando a direção de voo e o movimento do jogador. O cenário direcionado passou, e a suíte integrada atual passou health e 28/28 E2E em 6,5 minutos no Chrome local.
 - Health: 40 requisições, concorrência 4, p50 2,05 ms, p95 6,65 ms, máximo 17,18 ms. A prova de carga iniciou dez salas em 362 ms; 20 clientes enviaram 2.000 comandos em 5.187 ms, avançaram pelo menos 311 ticks, moveram-se e não reportaram erros.
 - A alteração é somente no instante em que o E2E emite a segunda tentativa de golpe. Nenhuma regra, física ou balanceamento foi alterado. O CI #17 continua sendo o último resultado remoto e está vermelho; o próximo SHA precisa passar no Linux antes da publicação. Nenhum deploy foi feito.
+
+### 16/12/2026 — Preparação antecipada do jogador após CI #18
+
+- A [execução remota #18](https://github.com/eduardosht/tenis-game/actions/runs/49855605581), no commit `dfb36d6`, passou instalação, Vitest (190/190), typecheck, build e Chromium. O E2E terminou em 27/28; o único erro continuou no segundo golpe do cenário do robô.
+- A revisão local move o jogador para o lado positivo após a primeira devolução do jogador, enquanto o robô está preparando o retorno, e mantém a carga da segunda batida perto do contato (`z >= 7,5`). O teste isolado do robô passou em 1/1.
+- Uma repetição integrada local desta revisão terminou em 23/28. Além do robô ter passado, houve timeouts no multiplayer após recarga, na parada de movimento, em dois encerramentos de áudio, no painel desktop e no mergulho. Os testes com áudio, HUD e mergulho tinham passado no CI #18; este resultado local não foi aprovado como suíte completa.
+- Health: 40 requisições, concorrência 4, p50 1,96 ms, p95 6,72 ms, máximo 18,26 ms. Dez salas iniciaram em 350 ms; 20 clientes enviaram 2.000 comandos em 5.123 ms, avançaram pelo menos 312 ticks, moveram-se, permaneceram isolados e não reportaram erros.
+- O SHA com a preparação antecipada ainda não foi enviado ao CI. Nenhuma regra, física ou balanceamento foi alterado. A próxima revisão Linux deve passar integralmente antes da publicação; nenhum deploy foi feito.

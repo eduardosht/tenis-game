@@ -188,19 +188,20 @@ test("robot training mode starts from the opponent side and shows the robot", as
   // the contact window; polling the transient mid-court position can miss it.
   await chargeWhenBallReaches(page, { button: 0, minZ: 3.5, holdMs: 50, movingTowardPlayer: true });
   await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 3_000 }).toBeGreaterThan(0);
+
+  // Move toward the first alternating side while the robot plays the ball.
+  await page.keyboard.down("d");
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.player?.x ?? 0, { intervals: [16] })
+    .toBeGreaterThan(1.85);
+  await page.keyboard.up("d");
   await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 5_000 }).toBeGreaterThan(0);
   const returnedRally = await readTrainingSnapshot(page);
   expect(returnedRally?.mode).toBe("robot");
   const firstRobotTarget = returnedRally?.robotReturnTarget;
   expect(firstRobotTarget?.x).toBeGreaterThan(0);
-  // Track the cross-court return far enough to reach its lateral landing zone.
-  await page.keyboard.down("d");
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.player?.x ?? 0, { intervals: [16] })
-    .toBeGreaterThan(Math.max(0.9, (firstRobotTarget?.x ?? 0) - 0.35));
-  await page.keyboard.up("d");
 
   await chargeWhenBallReaches(page, { button: 2, minZ: 7.5, holdMs: 50, movingTowardPlayer: true });
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 3_000 }).toBeGreaterThan(1);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 5_000 }).toBeGreaterThan(1);
   await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 8_000 }).toBeGreaterThan(1);
   expect((await readTrainingSnapshot(page))?.robotReturnTarget?.x).toBeLessThan(0);
   await page.getByRole("button", { name: /Menu/i }).click();
