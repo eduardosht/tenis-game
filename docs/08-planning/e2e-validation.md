@@ -262,3 +262,10 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - O primeiro golpe agora aceita qualquer bola ativa do robô e deixa o helper aguardar a próxima bola se um lançamento anterior terminou. A segunda batida continua limitada ao mesmo contador de lançamento da devolução do robô. A previsão de contato pela velocidade observada permanece, sem mudança de gameplay.
 - O cenário do robô passou em 3/3 repetições locais. O health check fez 40 requisições, concorrência 4, p50 2,02 ms, p95 6,56 ms e máximo 17,10 ms. `pnpm typecheck` passou em 10/10 e `git diff --check` passou. A suíte E2E completa não foi repetida.
 - O SHA `fb4a988` segue vermelho no CI Linux e a revisão local atual aguarda nova execução remota. A chave de deploy dedicada continua ausente nesta máquina; nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — Espera do segundo retorno dentro da página após CI #24
+
+- A [execução remota #24](https://github.com/eduardosht/tenis-game/actions/runs/49926140911), no commit `f824900`, passou instalação, Vitest (190/190), typecheck, build e Chromium. O E2E terminou em 27/28; a primeira rebatida passou, mas a bola do primeiro retorno do robô terminou antes que o Playwright começasse a segui-la. O snapshot final tinha `hits=1`, `ballsLaunched=6` e `ball=null`.
+- A segunda rebatida agora espera o primeiro retorno do robô e o ponto previsto de contato dentro do mesmo loop no navegador. Isso elimina a espera entre o contador de retorno e o acompanhamento da bola. A segunda tentativa continua restrita à mesma bola do rally e ao contato previsto; nenhuma regra de jogo mudou.
+- O cenário do robô passou em 3/3 repetições locais. O health check fez 40 requisições, concorrência 4, p50 2,02 ms, p95 7,04 ms e máximo 18,26 ms. `pnpm typecheck` passou em 10/10 tarefas e `git diff --check` passou. A suíte integrada completa não foi repetida.
+- O CI #24 permanece vermelho; a revisão atual precisa passar no runner Linux com Node 24. Chrome local, Node 26.4.0 e pnpm 10.32.1 foram usados nos testes direcionados. Nenhum deploy HostGator foi feito.

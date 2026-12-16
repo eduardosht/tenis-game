@@ -99,6 +99,7 @@ async function chargeWhenBallReaches(page: Page, options: {
   button: 0 | 1 | 2;
   holdMs: number;
   expectedBallsLaunched?: number;
+  minimumRobotReturns?: number;
   contactLeadSeconds: number;
   contactReachMinZ: number;
   contactReachMaxZ: number;
@@ -108,7 +109,7 @@ async function chargeWhenBallReaches(page: Page, options: {
   const x = bounds.x + bounds.width / 2;
   const y = bounds.y + bounds.height * 0.72;
   await page.mouse.move(x, y);
-  return page.evaluate(async ({ button, holdMs, expectedBallsLaunched, contactLeadSeconds, contactReachMinZ, contactReachMaxZ, x, y }) => {
+  return page.evaluate(async ({ button, holdMs, expectedBallsLaunched, minimumRobotReturns, contactLeadSeconds, contactReachMinZ, contactReachMaxZ, x, y }) => {
     const target = document.querySelector<HTMLCanvasElement>("canvas");
     const testWindow = window as typeof window & {
       __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
@@ -129,6 +130,7 @@ async function chargeWhenBallReaches(page: Page, options: {
       while (performance.now() < deadline) {
         const snapshot = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
         const hasExpectedLaunch = expectedBallsLaunched === undefined || snapshot.ballsLaunched === expectedBallsLaunched;
+        const robotHasReturned = minimumRobotReturns === undefined || snapshot.robotReturns >= minimumRobotReturns;
         const velocity = snapshot.ballVelocity ?? { x: 0, y: 0, z: 0 };
         const contactX = snapshot.ball ? snapshot.ball.x + velocity.x * contactLeadSeconds : null;
         const contactZ = snapshot.ball ? snapshot.ball.z + velocity.z * contactLeadSeconds : null;
@@ -145,7 +147,7 @@ async function chargeWhenBallReaches(page: Page, options: {
         const insideContactDepth = contactZ !== null && snapshot.player !== null &&
           contactZ - snapshot.player.z >= contactReachMinZ &&
           contactZ - snapshot.player.z <= contactReachMaxZ;
-        if (hasExpectedLaunch && snapshot.ball && insideContactDepth && aligned && velocity.z > 0) {
+        if (hasExpectedLaunch && robotHasReturned && snapshot.ball && insideContactDepth && aligned && velocity.z > 0) {
           if (movementKey) {
             dispatchKey("keyup", movementKey);
             movementKey = null;
@@ -258,20 +260,18 @@ test("robot training mode starts from the opponent side and shows the robot", as
   await expect.poll(async () => (await readTrainingSnapshot(page))?.player?.x ?? 0, { intervals: [16] })
     .toBeGreaterThan(1.85);
   await page.keyboard.up("d");
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 5_000 }).toBeGreaterThan(0);
-  const returnedRally = await readTrainingSnapshot(page);
-  expect(returnedRally?.mode).toBe("robot");
-  const firstRobotTarget = returnedRally?.robotReturnTarget;
-  expect(firstRobotTarget?.x).toBeGreaterThan(0);
-
-  await chargeWhenBallReaches(page, {
+  const firstHit = await readTrainingSnapshot(page);
+  const returnedRally = await chargeWhenBallReaches(page, {
     button: 2,
     holdMs: 50,
-    expectedBallsLaunched: returnedRally?.ballsLaunched,
+    expectedBallsLaunched: firstHit?.ballsLaunched,
+    minimumRobotReturns: 1,
     contactLeadSeconds: trainingDefaults.racket.idealContactSeconds + 0.05,
     contactReachMinZ: trainingDefaults.racket.contactReach.minZ - trainingDefaults.racket.sensorHalfExtents.z,
     contactReachMaxZ: trainingDefaults.racket.contactReach.maxZ + trainingDefaults.racket.sensorHalfExtents.z,
   });
+  expect(returnedRally?.mode).toBe("robot");
+  expect(returnedRally?.robotReturnTarget?.x).toBeGreaterThan(0);
   await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 5_000 }).toBeGreaterThan(1);
   await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 8_000 }).toBeGreaterThan(1);
   expect((await readTrainingSnapshot(page))?.robotReturnTarget?.x).toBeLessThan(0);
