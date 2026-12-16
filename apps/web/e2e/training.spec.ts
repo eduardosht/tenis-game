@@ -84,13 +84,15 @@ async function chargeWhenBallReaches(page: Page, options: {
   minZ: number;
   holdMs: number;
   movingTowardPlayer?: boolean;
+  trackPlayer?: boolean;
+  expectedBallsLaunched?: number;
 }) {
   const bounds = await page.locator("canvas").boundingBox();
   if (!bounds) throw new Error("Training canvas is missing.");
   const x = bounds.x + bounds.width / 2;
   const y = bounds.y + bounds.height * 0.72;
   await page.mouse.move(x, y);
-  return page.evaluate(async ({ button, minZ, holdMs, movingTowardPlayer, x, y }) => {
+  return page.evaluate(async ({ button, minZ, holdMs, movingTowardPlayer, trackPlayer, expectedBallsLaunched, x, y }) => {
     const target = document.querySelector<HTMLCanvasElement>("canvas");
     const testWindow = window as typeof window & {
       __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
@@ -98,10 +100,36 @@ async function chargeWhenBallReaches(page: Page, options: {
     if (!target || !testWindow.__TENNIS_TRAINING_TEST__) throw new Error("Training E2E hooks are unavailable.");
     const deadline = performance.now() + 20_000;
     const buttons = button === 1 ? 4 : button === 2 ? 2 : 1;
-    while (performance.now() < deadline) {
-      const snapshot = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
-      if (snapshot.ball && snapshot.ball.z >= minZ &&
-        (!movingTowardPlayer || (snapshot.ballVelocity?.z ?? 0) > 0)) {
+    let movementKey: "KeyA" | "KeyD" | null = null;
+    const dispatchKey = (type: "keydown" | "keyup", code: "KeyA" | "KeyD") => {
+      window.dispatchEvent(new KeyboardEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        code,
+        key: code === "KeyA" ? "a" : "d",
+      }));
+    };
+    try {
+      while (performance.now() < deadline) {
+        const snapshot = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
+        const hasExpectedLaunch = expectedBallsLaunched === undefined || snapshot.ballsLaunched === expectedBallsLaunched;
+        if (trackPlayer && snapshot.ball && snapshot.player) {
+          const horizontalOffset = snapshot.ball.x - snapshot.player.x;
+          const nextKey = Math.abs(horizontalOffset) <= 0.45 ? null : horizontalOffset > 0 ? "KeyD" : "KeyA";
+          if (nextKey !== movementKey) {
+            if (movementKey) dispatchKey("keyup", movementKey);
+            if (nextKey) dispatchKey("keydown", nextKey);
+            movementKey = nextKey;
+          }
+        }
+        const aligned = !trackPlayer || !snapshot.ball || !snapshot.player ||
+          Math.abs(snapshot.ball.x - snapshot.player.x) <= 0.9;
+        if (hasExpectedLaunch && snapshot.ball && snapshot.ball.z >= minZ && aligned &&
+          (!movingTowardPlayer || (snapshot.ballVelocity?.z ?? 0) > 0)) {
+          if (movementKey) {
+            dispatchKey("keyup", movementKey);
+            movementKey = null;
+          }
         const pointer = (type: "pointerdown" | "pointerup") => target.dispatchEvent(new PointerEvent(type, {
           button,
           buttons: type === "pointerdown" ? buttons : 0,
@@ -120,7 +148,10 @@ async function chargeWhenBallReaches(page: Page, options: {
       }
       await new Promise((resolve) => window.setTimeout(resolve, 8));
     }
-    throw new Error(`Ball did not reach z=${minZ} in time.`);
+      throw new Error(`Ball did not reach the contact window at z=${minZ} in time.`);
+    } finally {
+      if (movementKey) dispatchKey("keyup", movementKey);
+    }
   }, { ...options, x, y });
 }
 
@@ -200,7 +231,14 @@ test("robot training mode starts from the opponent side and shows the robot", as
   const firstRobotTarget = returnedRally?.robotReturnTarget;
   expect(firstRobotTarget?.x).toBeGreaterThan(0);
 
-  await chargeWhenBallReaches(page, { button: 2, minZ: 7.5, holdMs: 50, movingTowardPlayer: true });
+  await chargeWhenBallReaches(page, {
+    button: 2,
+    minZ: 7.5,
+    holdMs: 50,
+    movingTowardPlayer: true,
+    trackPlayer: true,
+    expectedBallsLaunched: returnedRally?.ballsLaunched,
+  });
   await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 5_000 }).toBeGreaterThan(1);
   await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 8_000 }).toBeGreaterThan(1);
   expect((await readTrainingSnapshot(page))?.robotReturnTarget?.x).toBeLessThan(0);

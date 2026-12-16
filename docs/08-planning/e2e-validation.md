@@ -227,3 +227,10 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - Uma repetição integrada local desta revisão terminou em 23/28. Além do robô ter passado, houve timeouts no multiplayer após recarga, na parada de movimento, em dois encerramentos de áudio, no painel desktop e no mergulho. Os testes com áudio, HUD e mergulho tinham passado no CI #18; este resultado local não foi aprovado como suíte completa.
 - Health: 40 requisições, concorrência 4, p50 1,96 ms, p95 6,72 ms, máximo 18,26 ms. Dez salas iniciaram em 350 ms; 20 clientes enviaram 2.000 comandos em 5.123 ms, avançaram pelo menos 312 ticks, moveram-se, permaneceram isolados e não reportaram erros.
 - O SHA com a preparação antecipada ainda não foi enviado ao CI. Nenhuma regra, física ou balanceamento foi alterado. A próxima revisão Linux deve passar integralmente antes da publicação; nenhum deploy foi feito.
+
+### 16/12/2026 — Captura da segunda devolução após CI #19
+
+- A [execução remota #19](https://github.com/eduardosht/tenis-game/actions/runs/49911836344), no commit `fb3a847`, passou instalação, Vitest (190/190), typecheck, build e Chromium. O E2E terminou em 27/28; a segunda batida do robô ainda não havia sido registrada cinco segundos após a carga.
+- O helper E2E da segunda batida agora acompanha a posição horizontal da bola dentro da página e move o jogador conforme ela se aproxima. Também limita a tentativa ao mesmo `ballsLaunched` do primeiro retorno, para não usar uma nova bola do lançador como evidência do rally do robô. O código de gameplay continua sem interface de escrita de teste.
+- O cenário direcionado passou em 1/1 no Chrome local, `pnpm typecheck` passou em 10/10 e `git diff --check` passou. A suíte integrada completa não foi repetida após esta alteração; o último resultado integrado local permanece 23/28 antes dela, sem ser marcado como aprovado.
+- Nenhuma regra, física, poder, cooldown ou lógica de servidor foi alterada. O CI #19 continua vermelho; o próximo SHA precisa passar no Linux antes de qualquer publicação. Nenhum deploy HostGator foi feito.

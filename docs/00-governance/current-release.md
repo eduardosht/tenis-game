@@ -12,7 +12,7 @@ O código de jogo registrado como versão final está no commit `6621d86` (`feat
 
 O README e as especificações de domínio descrevem a versão atual do código. O histórico de testes e playtests mantém suas datas e limitações originais.
 
-Em 16/12/2026, a [execução remota #18](https://github.com/eduardosht/tenis-game/actions/runs/49855605581), no commit `dfb36d6`, passou instalação, Vitest (190/190), typecheck, build e Chromium, mas terminou em 27/28 E2E; falhou somente a segunda batida do cenário do robô. A revisão local move o jogador para o primeiro alvo enquanto o robô prepara o retorno; o cenário direcionado passou em 1/1. Uma rodada integrada subsequente terminou em 23/28, com quatro timeouts/encerramentos em outros cenários, então não foi registrada como aprovação. O novo SHA ainda precisa passar no CI Linux. A execução local usou Node.js 26.4.0; o projeto e o CI usam Node.js 24. Nenhum deploy desta candidata foi feito.
+Em 16/12/2026, a [execução remota #19](https://github.com/eduardosht/tenis-game/actions/runs/49911836344), no commit `fb3a847`, passou instalação, Vitest (190/190), typecheck, build e Chromium, mas terminou em 27/28 E2E; a segunda batida do robô ainda não foi registrada. O helper de teste atual acompanha a bola horizontalmente e filtra pelo número do lançamento; passou em 1/1 local, e typecheck em 10/10. A suíte local completa não foi repetida depois dessa revisão; a última execução integrada anterior terminou em 23/28 e não foi aprovada. O novo SHA ainda precisa passar no CI Linux. A execução local usou Node.js 26.4.0; o projeto e o CI usam Node.js 24. Nenhum deploy desta candidata foi feito.
 
 ## Implantação
 
