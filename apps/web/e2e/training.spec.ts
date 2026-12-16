@@ -22,6 +22,7 @@ async function chargeTrainingPointer(
     yRatio?: number;
     targetSelector?: string;
     waitForBackhandFrame?: boolean;
+    waitForServeFlight?: boolean;
   },
 ) {
   const targetSelector = options.targetSelector ?? "canvas";
@@ -30,9 +31,12 @@ async function chargeTrainingPointer(
   const x = bounds.x + bounds.width * (options.xRatio ?? 0.5);
   const y = bounds.y + bounds.height * (options.yRatio ?? 0.72);
   await page.mouse.move(x, y);
-  return page.evaluate(async ({ button, holdMs, targetSelector, x, y, waitForBackhandFrame }) => {
+  return page.evaluate(async ({ button, holdMs, targetSelector, x, y, waitForBackhandFrame, waitForServeFlight }) => {
     const target = document.querySelector<HTMLElement>(targetSelector);
     if (!target) throw new Error(`Pointer target is missing: ${targetSelector}`);
+    const testWindow = window as typeof window & {
+      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+    };
     const buttons = button === 1 ? 4 : button === 2 ? 2 : 1;
     const pointer = (type: "pointerdown" | "pointerup") => target.dispatchEvent(new PointerEvent(type, {
       button,
@@ -44,11 +48,9 @@ async function chargeTrainingPointer(
       bubbles: true,
       cancelable: true,
     }));
+    const initialSnapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
     pointer("pointerdown");
     await new Promise((resolve) => window.setTimeout(resolve, holdMs));
-    const testWindow = window as typeof window & {
-      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
-    };
     const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
     const meter = document.querySelector<HTMLElement>('[role="progressbar"][aria-label="Força do golpe"]');
     const meterState = meter ? {
@@ -61,6 +63,20 @@ async function chargeTrainingPointer(
     pointer("pointerup");
     let releasedSnapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
     let blockedChargeSnapshot: TrainingSnapshot | null = null;
+    let flightSnapshot: TrainingSnapshot | null = null;
+    if (waitForServeFlight) {
+      const deadline = performance.now() + 8_000;
+      const launched = (candidate: TrainingSnapshot | null) =>
+        candidate !== null && initialSnapshot !== null &&
+        candidate.ballsLaunched > initialSnapshot.ballsLaunched &&
+        candidate.ball !== null && candidate.ballVelocity !== null;
+      while (!launched(releasedSnapshot) && performance.now() < deadline) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        releasedSnapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+      }
+      if (!launched(releasedSnapshot)) throw new Error("Serve flight was not observed in the browser frame loop.");
+      flightSnapshot = releasedSnapshot;
+    }
     if (waitForBackhandFrame) {
       const deadline = performance.now() + 8_000;
       const isBackhandFrame = (candidate: TrainingSnapshot | null) => candidate?.swing?.strokeSide === "backhand" &&
@@ -75,7 +91,7 @@ async function chargeTrainingPointer(
       blockedChargeSnapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
       pointer("pointerup");
     }
-    return { snapshot, meter: meterState, releasedSnapshot, blockedChargeSnapshot };
+    return { snapshot, meter: meterState, releasedSnapshot, blockedChargeSnapshot, flightSnapshot };
   }, { ...options, x, y, targetSelector });
 }
 
@@ -130,21 +146,21 @@ async function chargeWhenBallReaches(page: Page, options: {
             dispatchKey("keyup", movementKey);
             movementKey = null;
           }
-        const pointer = (type: "pointerdown" | "pointerup") => target.dispatchEvent(new PointerEvent(type, {
-          button,
-          buttons: type === "pointerdown" ? buttons : 0,
-          clientX: x,
-          clientY: y,
-          pointerId: 1,
-          pointerType: "mouse",
-          bubbles: true,
-          cancelable: true,
-        }));
-        pointer("pointerdown");
-        await new Promise((resolve) => window.setTimeout(resolve, holdMs));
-        const charged = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
-        pointer("pointerup");
-        return charged;
+          const pointer = (type: "pointerdown" | "pointerup") => target.dispatchEvent(new PointerEvent(type, {
+            button,
+            buttons: type === "pointerdown" ? buttons : 0,
+            clientX: x,
+            clientY: y,
+            pointerId: 1,
+            pointerType: "mouse",
+            bubbles: true,
+            cancelable: true,
+          }));
+          pointer("pointerdown");
+          await new Promise((resolve) => window.setTimeout(resolve, holdMs));
+          const charged = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
+          pointer("pointerup");
+          return charged;
       }
       await new Promise((resolve) => window.setTimeout(resolve, 8));
     }
@@ -217,7 +233,15 @@ test("robot training mode starts from the opponent side and shows the robot", as
     .toBeGreaterThan(0);
   // The contact helper confirms the first ball is moving toward the player at
   // the contact window; polling the transient mid-court position can miss it.
-  await chargeWhenBallReaches(page, { button: 0, minZ: 3.5, holdMs: 50, movingTowardPlayer: true });
+  const firstBall = await readTrainingSnapshot(page);
+  await chargeWhenBallReaches(page, {
+    button: 0,
+    minZ: 3.5,
+    holdMs: 50,
+    movingTowardPlayer: true,
+    trackPlayer: true,
+    expectedBallsLaunched: firstBall?.ballsLaunched,
+  });
   await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 3_000 }).toBeGreaterThan(0);
 
   // Move toward the first alternating side while the robot plays the ball.
@@ -271,39 +295,25 @@ test("serve mode waits for the player's charged serve", async ({ page }) => {
 
   const serveButton = page.getByRole("button", { name: /Segure para sacar/ });
   await expect(serveButton).toBeVisible();
-  await chargeTrainingPointer(page, {
+  const firstServeCharge = await chargeTrainingPointer(page, {
     button: 0,
     holdMs: 450,
     targetSelector: "[data-serve-action]",
     xRatio: 0.5,
     yRatio: 0.5,
+    waitForServeFlight: true,
   });
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveProgress).not.toBeNull();
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveProgress ?? 0).toBeGreaterThan(0.4);
-  expect((await readTrainingSnapshot(page))?.racketPose?.y).toBeGreaterThan(1.4);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveContacted).toBe(true);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.ballsLaunched).toBe(1);
-  const serveTarget = (await readTrainingSnapshot(page))?.serveTarget;
+  const serveFlight = firstServeCharge.flightSnapshot;
+  expect(serveFlight?.serveProgress).not.toBeNull();
+  expect(serveFlight?.serveProgress ?? 0).toBeGreaterThan(0.4);
+  expect(serveFlight?.racketPose?.y).toBeGreaterThan(1.4);
+  expect(serveFlight?.serveContacted).toBe(true);
+  expect(serveFlight?.ballsLaunched).toBe(1);
+  const serveTarget = serveFlight?.serveTarget;
   expect(serveTarget?.x).toBeLessThan(-0.25);
   expect(serveTarget?.z).toBeLessThan(-0.45);
   expect(serveTarget?.z).toBeGreaterThan(-trainingDefaults.court.serviceLineDistance);
-  const serveFlightHandle = await page.waitForFunction(
-    () => {
-      const testWindow = window as typeof window & {
-        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
-      };
-      const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
-      return snapshot?.ballsLaunched === 1 && snapshot.ball !== null &&
-        snapshot.ballVelocity !== null && snapshot.ballVelocity !== undefined
-        ? snapshot
-        : null;
-    },
-    undefined,
-    { polling: "raf", timeout: 8_000 },
-  );
-  const serveFlight = await serveFlightHandle.jsonValue();
-  await serveFlightHandle.dispose();
-  expect(serveFlight.ballVelocity?.z).toBeLessThan(0);
+  expect(serveFlight?.ballVelocity?.z).toBeLessThan(0);
   await page.waitForFunction(
     () => {
       const testWindow = window as typeof window & {
