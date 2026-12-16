@@ -276,3 +276,10 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - O health check remoto fez 40 requisições, concorrência 4, p50 6,89 ms, p95 18,29 ms e máximo 55,56 ms. São medidas do runner GitHub em loopback, não da VPS ou da Internet.
 - A correção espera o retorno do robô e o ponto previsto de contato dentro do loop do navegador. Ela altera apenas a observação E2E. Nenhuma regra, física, protocolo, poder ou cooldown mudou.
 - A execução local do cenário completo do robô passou em 3/3. A última suíte integrada local completa não foi repetida nesta revisão; o CI Linux no Node 24 foi o gate que passou. A chave de deploy HostGator não está disponível nesta máquina e nenhum deploy foi feito.
+
+### 16/12/2026 — Captura do snapshot de aterrissagem após CI #26
+
+- A [execução remota #26](https://github.com/eduardosht/tenis-game/actions/runs/49930106409), no commit `fb8d411`, passou instalação, Vitest (190/190), typecheck, build e Chromium, mas terminou em 27/28 E2E. O teste de treino leu `landing` após uma verificação visual adicional; nesse intervalo, a previsão transitória já havia desaparecido do snapshot.
+- O teste agora captura em um único quadro o snapshot que contém a previsão e o marcador de aterrissagem e usa essa captura após verificar o personagem. A alteração é exclusivamente da observação E2E; nenhuma regra ou estado do jogo mudou.
+- O cenário direcionado passou em 3/3 repetições locais. `pnpm typecheck` passou em 10/10 tarefas e `git diff --check` passou. O health check local fez 40 requisições com concorrência 4, p50 2,41 ms, p95 7,70 ms e máximo 19,07 ms. A suíte integrada local completa não foi repetida após esta alteração.
+- O SHA mais recente ainda aguarda nova CI Linux. O teste local usou Chrome instalado, Node 26.4.0 e pnpm 10.32.1; o runner Linux com Node 24 permanece o gate. A chave SSH dedicada continua ausente nesta máquina e nenhum deploy HostGator foi feito.

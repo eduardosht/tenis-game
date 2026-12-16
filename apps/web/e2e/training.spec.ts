@@ -416,12 +416,21 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
   await expect
     .poll(async () => (await readTrainingSnapshot(page))?.ballTrailPointCount ?? 0)
     .toBeGreaterThanOrEqual(4);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.landing).not.toBeNull();
-  await expect
-    .poll(async () => (await readTrainingSnapshot(page))?.landingMarkerVisible)
-    .toBe(true);
+  const landingSnapshotHandle = await page.waitForFunction(
+    () => {
+      const testWindow = window as typeof window & {
+        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+      };
+      const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
+      return snapshot?.landing && snapshot.landingMarkerVisible ? snapshot : null;
+    },
+    undefined,
+    { polling: "raf", timeout: 10_000 },
+  );
+  const landingSnapshot = await landingSnapshotHandle.jsonValue();
+  await landingSnapshotHandle.dispose();
   await assertCharacterVisible(page);
-  const landing = (await readTrainingSnapshot(page))?.landing;
+  const landing = landingSnapshot.landing;
   expect(landing?.z).toBeGreaterThan(0.7);
   expect(landing?.z).toBeLessThan(trainingDefaults.court.length / 2);
   expect(Math.abs(landing?.x ?? 99)).toBeLessThan(trainingDefaults.court.singlesWidth / 2);
