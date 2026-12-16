@@ -8,11 +8,12 @@ import { CourtNet } from "./CourtNet";
 type CourtProps = {
   canRotateAds: () => boolean;
   showLauncher?: boolean;
+  showAudience?: boolean;
   onPointerDown: (event: ThreeEvent<PointerEvent>) => void;
   onPointerMove: (event: ThreeEvent<PointerEvent>) => void;
 };
 
-export function Court({ canRotateAds, showLauncher, onPointerDown, onPointerMove }: CourtProps) {
+export function Court({ canRotateAds, showLauncher, showAudience = true, onPointerDown, onPointerMove }: CourtProps) {
   const court = trainingDefaults.court;
   const width = court.singlesWidth;
   const length = court.length;
@@ -78,7 +79,7 @@ export function Court({ canRotateAds, showLauncher, onPointerDown, onPointerMove
 
       <CourtNet width={width + 0.6} height={court.netHeight} />
 
-      <CourtStands canRotateAds={canRotateAds} halfWidth={halfWidth} halfLength={halfLength} />
+      <CourtStands canRotateAds={canRotateAds} halfWidth={halfWidth} halfLength={halfLength} showAudience={showAudience} />
 
       {showLauncher && <BallLauncher position={[0, 0, -halfLength + 0.7]} />}
     </group>
@@ -360,10 +361,11 @@ function useArenaBoards(canRotate: () => boolean) {
   return boards;
 }
 
-export function CourtStands({ halfWidth, halfLength, canRotateAds }: {
+export function CourtStands({ halfWidth, halfLength, canRotateAds, showAudience = true }: {
   halfWidth: number;
   halfLength: number;
   canRotateAds: () => boolean;
+  showAudience?: boolean;
 }) {
   const width = halfWidth + 4.45;
   const depth = halfLength + 4.7;
@@ -372,7 +374,7 @@ export function CourtStands({ halfWidth, halfLength, canRotateAds }: {
   return (
     <group>
       <ArenaBatch parts={arena.structure} />
-      <ArenaBatch parts={arena.people} rounded />
+      {showAudience && <ArenaBatch parts={arena.people} rounded />}
       {[-1, 1].map(side => (
         <group key={side}>
           <mesh position={[side * 4.1, 0.71, -depth + 0.12]}>

@@ -14,6 +14,7 @@ import {
   createTerryclothTexture,
 } from "../game/mascot-model";
 import { TennisShoe } from "../game/TennisShoe";
+import { isE2EFastRender } from "../game/render-mode";
 
 const ignorePointer = () => {};
 
@@ -21,15 +22,15 @@ export function LobbyArena({ home = false }: { home?: boolean }) {
   return (
     <Canvas
       camera={{ position: GAMEPLAY_CAMERA.position, fov: GAMEPLAY_CAMERA.fov, near: 0.1, far: 120 }}
-      dpr={[1, 1.35]}
-      gl={{ antialias: true, powerPreference: "high-performance" }}
-      shadows
+      dpr={isE2EFastRender ? 1 : [1, 1.35]}
+      gl={{ antialias: !isE2EFastRender, powerPreference: isE2EFastRender ? "low-power" : "high-performance" }}
+      shadows={!isE2EFastRender}
     >
       <ArenaCameraRig />
       <color attach="background" args={["#77cbd8"]} />
       <hemisphereLight args={["#e9fbff", "#36533c", 2.1]} />
-      <directionalLight castShadow position={[-8, 15, 8]} intensity={2.1} shadow-mapSize={[1024, 1024]} />
-      <Court canRotateAds={() => true} onPointerDown={ignorePointer} onPointerMove={ignorePointer} />
+      <directionalLight castShadow={!isE2EFastRender} position={[-8, 15, 8]} intensity={2.1} shadow-mapSize={[1024, 1024]} />
+      <Court canRotateAds={() => true} showAudience={!isE2EFastRender} onPointerDown={ignorePointer} onPointerMove={ignorePointer} />
       {home ? (
         <>
           <LobbyBean color="#0866df" position={[2.15, 0, 2.8]} rotateBack scale={1.8} />

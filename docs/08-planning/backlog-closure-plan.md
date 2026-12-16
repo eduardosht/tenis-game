@@ -2,8 +2,8 @@
 
 > Para a execução futura, use `superpowers:executing-plans` ou `superpowers:subagent-driven-development`. As etapas abaixo têm caixas de acompanhamento.
 
-**Data:** 15/12/2026
-**Estado:** disposições e validações locais concluídas em 15/12/2026. Permanecem gates futuros para CI remoto verde, revisão auditiva/matriz de navegadores e publicação autorizada da revisão atual.
+**Data:** 16/12/2026
+**Estado:** as 33 disposições e validações locais estão concluídas. A rodada local atual passou em 28/28 E2E e 190/190 testes unitários; o CI remoto precisa validar o novo SHA antes da publicação. Revisão auditiva e matriz de navegadores continuam adiadas.
 
 ## Objetivo
 
@@ -68,7 +68,7 @@ Há cobertura para movimento em dois clientes, início e saída de sala, regras 
 | Substituir contato AABB por contato ligado à animação, validar saque/lados/predição/reconciliação | Dividir e consolidar | Descartar a mudança de acoplamento entre animação e colisão, pois altera física aceita nesta versão. Fechar saque/lados onde já há evidência. Encaminhar qualquer lacuna de predição para `NET-BUG-002` e de transporte para o item de 4 KiB. | Acoplamento entre animação e colisão descartado por alterar a física final. Saque, lados e transporte foram fechados nas validações correspondentes. |
 | Validar lobby em dois navegadores e acesso por dois dispositivos | Consolidar e completar no gate de publicação | Fechar o fluxo em duas páginas com o E2E existente. No gate HostGator, executar smoke de convite e início com dois clientes externos usando a revisão atual. | Duas sessões locais passaram. Smoke externo entre dispositivos fica para a publicação autorizada da revisão atual. |
 | Automatizar provisionamento, publicação, health, TLS, logs, rollback e conexão externa | Consolidar a automação existente e descartar automação ampliada | Auditar `deploy/` e `deploy/deploy-vps.sh`, que já instalam, constroem, publicam por release e verificam health. Manter o procedimento manual documentado. Descartar pipeline automático, alertas e provisionamento não requeridos, preservando um procedimento de retorno operacional. | Automação ampliada descartada. O procedimento manual versionado foi auditado. Rollback em produção não foi executado e permanece documentado como operação futura. |
-| Instalação limpa Linux/CI e health check após deploy | Executar validação | Confirmar uma execução verde de `.github/workflows/ci.yml` a partir do lockfile. Após a publicação autorizada, registrar `/health` e smoke funcional. Uma execução local não substitui o CI remoto. | [Última execução remota](https://github.com/eduardosht/tenis-game/actions/runs/49440374977) falhou na suíte E2E com dois workers. Workflow agora usa `scripts/test-local.mjs` com um worker e health check. CI remoto verde continua gate de publicação. |
+| Instalação limpa Linux/CI e health check após deploy | Executar validação | Confirmar uma execução verde de `.github/workflows/ci.yml` a partir do lockfile. Após a publicação autorizada, registrar `/health` e smoke funcional. Uma execução local não substitui o CI remoto. | [Execução #12](https://github.com/eduardosht/tenis-game/actions/runs/49819792747), no SHA `e490525`, falhou em 6/28 E2E depois de instalação, Vitest, typecheck, build e Chromium passarem. A nova revisão corrige `stale_input` após recarga e reduz apenas o custo visual do modo E2E. Verificação local passou em 190/190, typecheck 10/10, build 6/6 e 28/28 E2E; novo CI Linux ainda pendente. |
 | Adicionar integração de sala, dois clientes, E2E e teste de rede | Consolidar como duplicado | `multiplayer.spec.ts` e `local-rooms.spec.ts` já cobrem duas sessões, movimento, saída e várias salas. Fechar com links aos testes e resultados. Teste de perda de rede fica no item seguinte. | Fechado como duplicado das coberturas de `multiplayer.spec.ts` e `local-rooms.spec.ts`. |
 | Validar frame bruto de 4 KiB, handshake/patch Colyseus e atraso/perda | Executar investigação de protocolo | Testar handshake, patch e movimento sob atraso/perda controlados. Manter o limite aprovado de 4 KiB durante o teste. Se falhar, registrar evidência e pedir decisão antes de alterar o contrato. | Fechado no escopo local. 99 quadros Colyseus, máximo 1.126 bytes, 60 ms por direção e uma entrada descartada; não inclui cabeçalhos HTTP do upgrade nem perda aleatória de TCP. |
 | Medir custo do Rapier por sala e frequência de ticks | Consolidar frequência medida e descartar custo por sala | A frequência observada já está registrada em `e2e-validation.md` e há teste de dez salas. Fechar com esses dados. Descartar a medição de custo por sala enquanto não houver capacidade-alvo aprovada. | Frequência de 59,96 Hz e prova de dez salas registradas. Custo por sala descartado sem capacidade-alvo aprovada. |
@@ -149,11 +149,11 @@ Há cobertura para movimento em dois clientes, início e saída de sala, regras 
 - `docs/08-planning/e2e-validation.md`
 - `docs/00-governance/current-release.md`
 
-- [x] **Step 1** Consultar as execuções Linux remotas. A execução serial #11 passou instalação, Vitest, typecheck, build e Chromium, mas falhou em 10/28 E2E por lentidão e janelas frágeis. Os ajustes somente na suíte E2E passaram em execução integrada local 28/28; CI verde continua pendente.
+- [x] **Step 1** Consultar as execuções Linux remotas. A execução serial #11 falhou em 10/28 E2E por lentidão e janelas frágeis. A #12 passou instalação, Vitest, typecheck, build e Chromium, mas falhou em 6/28 E2E. Os traces apontaram sequência reiniciada após recarga e custo de renderização no Chromium Linux. A revisão atual passou localmente; CI verde continua pendente.
 - [x] **Step 2** Revisar `deploy/deploy-vps.sh`, Nginx e roteiro de retorno. `bash -n` passou. `nginx -t`, HTML sem cache, bundle com gzip e cache imutável passaram em Nginx temporário Docker usando o build local.
 - [x] **Step 3** Executar health, reconexão e carga delimitada. Quarenta consultas locais tiveram p50 de 2,13 ms, p95 de 6,59 ms e máximo de 17,11 ms. A rodada cobriu dez salas e vinte clientes. Encerrar e reiniciar o processo restaurou `/health`. Esses dados não estabelecem capacidade da VPS.
-- [x] **Step 4** Registrar o estado da preparação. A correção do harness passou em health check e 28/28 E2E local. A candidata ainda depende de CI Linux verde; nenhum pacote de publicação foi criado.
-- [x] **Step 5** Registrar o gate da publicação autorizada. A publicação exige CI remoto verde, revisão integrada da candidata, identificação do estado atual da HostGator e execução do smoke HTTPS/WebSocket. O CI ainda está vermelho; nenhum deploy foi executado.
+- [x] **Step 4** Registrar o estado da preparação. A correção de `ackSeq` na retomada e o perfil exclusivamente E2E passaram em health check e 28/28 E2E local; `pnpm test` passou em 190/190, typecheck em 10/10 e build em 6/6. A candidata ainda depende de CI Linux verde; nenhum pacote de publicação foi criado.
+- [x] **Step 5** Registrar o gate da publicação autorizada. A publicação exige CI remoto verde para o novo SHA, identificação do estado atual da HostGator e execução do smoke HTTPS/WebSocket. A execução #12 está vermelha e antecede a revisão atual; nenhum deploy foi executado.
 
 **Verification** Health e smoke locais registrados. Sintaxe e diretivas estáticas do Nginx foram testadas. A última rodada local passou em health check e 28/28 E2E. A execução remota #11 falhou na suíte E2E depois de passar instalação, Vitest, typecheck, build e Chromium. Nenhum deploy, TLS público ou rollback foi verificado nesta etapa.
 
@@ -179,7 +179,7 @@ O encerramento exige uma disposição registrada para cada item aberto, resultad
 
 ## Gates preservados para um ciclo futuro
 
-- O CI remoto deve ficar verde para um SHA imutável antes de publicar. O workflow usa o script integrado com um worker. A execução #11 falhou em 10 testes E2E; a correção da sincronização aguarda execução integrada e CI verdes.
+- O CI remoto deve ficar verde para um SHA imutável antes de publicar. O workflow usa o script integrado com um worker. As execuções #11 e #12 falharam na suíte E2E; a correção local da retomada e o perfil visual de teste aguardam CI Linux verde.
 - O SHA efetivamente publicado na HostGator continua desconhecido. Publicar a revisão atual requer identificar a candidata, obter autorização operacional e executar smoke HTTPS/WebSocket com dois clientes.
 - A restauração completa de release e rollback não foi executada na VPS. O procedimento manual está documentado. Reverter apenas o frontend pode torná-lo incompatível com o servidor atual.
 - A escuta subjetiva do áudio e a matriz Firefox/Edge foram adiadas por limitações deste ambiente. Os critérios automatizados no Chrome passaram.
