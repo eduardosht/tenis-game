@@ -199,7 +199,7 @@ test("robot training mode starts from the opponent side and shows the robot", as
     .toBeGreaterThan(Math.max(0.9, (firstRobotTarget?.x ?? 0) - 0.35));
   await page.keyboard.up("d");
 
-  await chargeWhenBallReaches(page, { button: 2, minZ: 3.5, holdMs: 50, movingTowardPlayer: true });
+  await chargeWhenBallReaches(page, { button: 2, minZ: 7.5, holdMs: 50, movingTowardPlayer: true });
   await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 3_000 }).toBeGreaterThan(1);
   await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 8_000 }).toBeGreaterThan(1);
   expect((await readTrainingSnapshot(page))?.robotReturnTarget?.x).toBeLessThan(0);
