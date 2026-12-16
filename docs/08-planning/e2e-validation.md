@@ -283,3 +283,10 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - O teste agora captura em um único quadro o snapshot que contém a previsão e o marcador de aterrissagem e usa essa captura após verificar o personagem. A alteração é exclusivamente da observação E2E; nenhuma regra ou estado do jogo mudou.
 - O cenário direcionado passou em 3/3 repetições locais. `pnpm typecheck` passou em 10/10 tarefas e `git diff --check` passou. O health check local fez 40 requisições com concorrência 4, p50 2,41 ms, p95 7,70 ms e máximo 19,07 ms. A suíte integrada local completa não foi repetida após esta alteração.
 - O SHA mais recente ainda aguarda nova CI Linux. O teste local usou Chrome instalado, Node 26.4.0 e pnpm 10.32.1; o runner Linux com Node 24 permanece o gate. A chave SSH dedicada continua ausente nesta máquina e nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — CI Linux completo após CI #27
+
+- A [execução remota #27](https://github.com/eduardosht/tenis-game/actions/runs/49932234017), no commit `170117c`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), instalação do Chromium, health check e E2E Chromium (28/28). Os 28 cenários passaram em 7,6 minutos.
+- O health check do runner Linux fez 40 requisições, concorrência 4, p50 5,54 ms, p95 23,48 ms e máximo 46,75 ms. As métricas são do runner em loopback, não da VPS ou da Internet.
+- O cenário de treino captura a previsão de aterrissagem e o marcador no mesmo quadro. Nenhuma regra, física, estado de gameplay, poder ou cooldown mudou.
+- O SHA `170117c` está verde no CI Linux. A atualização deste histórico vai gerar outro SHA e também deve passar no CI antes de merge/publicação. A chave SSH dedicada segue indisponível nesta máquina; nenhum deploy HostGator foi feito.
