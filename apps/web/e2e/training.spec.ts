@@ -117,6 +117,7 @@ async function chargeWhenBallReaches(page: Page, options: {
     if (!target || !testWindow.__TENNIS_TRAINING_TEST__) throw new Error("Training E2E hooks are unavailable.");
     const deadline = performance.now() + 20_000;
     const buttons = button === 1 ? 4 : button === 2 ? 2 : 1;
+    let firstSnapshot: TrainingSnapshot | null = null;
     let movementKey: "KeyA" | "KeyD" | null = null;
     const dispatchKey = (type: "keydown" | "keyup", code: "KeyA" | "KeyD") => {
       window.dispatchEvent(new KeyboardEvent(type, {
@@ -129,6 +130,7 @@ async function chargeWhenBallReaches(page: Page, options: {
     try {
       while (performance.now() < deadline) {
         const snapshot = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
+        firstSnapshot ??= snapshot;
         const hasExpectedLaunch = expectedBallsLaunched === undefined || snapshot.ballsLaunched === expectedBallsLaunched;
         const robotHasReturned = minimumRobotReturns === undefined || snapshot.robotReturns >= minimumRobotReturns;
         const velocity = snapshot.ballVelocity ?? { x: 0, y: 0, z: 0 };
@@ -171,11 +173,20 @@ async function chargeWhenBallReaches(page: Page, options: {
       await new Promise((resolve) => window.setTimeout(resolve, 8));
     }
       const last = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
+      const lastVelocity = last.ballVelocity ?? { x: 0, y: 0, z: 0 };
+      const lastContactX = last.ball ? last.ball.x + lastVelocity.x * contactLeadSeconds : null;
+      const lastContactZ = last.ball ? last.ball.z + lastVelocity.z * contactLeadSeconds : null;
       throw new Error(`Ball did not enter the racket contact window in time: ${JSON.stringify({
         ballsLaunched: last.ballsLaunched,
         hits: last.hits,
+        initialRobotReturns: firstSnapshot?.robotReturns,
+        robotReturns: last.robotReturns,
+        robotReturnTarget: last.robotReturnTarget,
+        expectedBallsLaunched,
+        minimumRobotReturns,
         ball: last.ball,
-        ballVelocity: last.ballVelocity,
+        ballVelocity: lastVelocity,
+        predictedContact: lastContactX === null || lastContactZ === null ? null : { x: lastContactX, z: lastContactZ },
         player: last.player,
       })}`);
     } finally {
@@ -265,7 +276,8 @@ test("robot training mode starts from the opponent side and shows the robot", as
     button: 2,
     holdMs: 50,
     expectedBallsLaunched: firstHit?.ballsLaunched,
-    minimumRobotReturns: 1,
+    // Require a new return for this rally; an earlier launcher ball must not satisfy the counter.
+    minimumRobotReturns: (firstHit?.robotReturns ?? 0) + 1,
     contactLeadSeconds: trainingDefaults.racket.idealContactSeconds + 0.05,
     contactReachMinZ: trainingDefaults.racket.contactReach.minZ - trainingDefaults.racket.sensorHalfExtents.z,
     contactReachMaxZ: trainingDefaults.racket.contactReach.maxZ + trainingDefaults.racket.sensorHalfExtents.z,

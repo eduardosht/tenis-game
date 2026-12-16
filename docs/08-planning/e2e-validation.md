@@ -290,3 +290,10 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - O health check do runner Linux fez 40 requisições, concorrência 4, p50 5,54 ms, p95 23,48 ms e máximo 46,75 ms. As métricas são do runner em loopback, não da VPS ou da Internet.
 - O cenário de treino captura a previsão de aterrissagem e o marcador no mesmo quadro. Nenhuma regra, física, estado de gameplay, poder ou cooldown mudou.
 - O SHA `170117c` está verde no CI Linux. A atualização deste histórico vai gerar outro SHA e também deve passar no CI antes de merge/publicação. A chave SSH dedicada segue indisponível nesta máquina; nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — Retorno relativo do robô após CI #28
+
+- A execução remota [CI #28](https://github.com/eduardosht/tenis-game/actions/runs/49934063907), no SHA `b3bc9e8`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6) e Chromium, mas terminou em 27/28 E2E. Falhou o segundo contato no cenário de treino contra o robô após 20 segundos. O snapshot mostrou `ballsLaunched=3`, `hits=1` e a bola em `z=8,325`, com velocidade Z `−0,195`; o registro anterior não incluía `robotReturns`.
+- O helper aceitava `robotReturns >= 1`, sem comparar com o contador já observado após a primeira rebatida. Ele agora exige `firstHit.robotReturns + 1`, mantendo o filtro da mesma bola (`ballsLaunched`). A mensagem de timeout também registra o contador inicial e final, alvo do robô e previsão de contato para diagnóstico. Nenhuma regra, física ou estado de gameplay mudou.
+- Com essa revisão local, o cenário passou em 5/5 repetições; `pnpm typecheck` passou em 10/10 e `git diff --check` passou. Health local: 40 requisições, concorrência 4, p50 2,09 ms, p95 6,57 ms e máximo 18,04 ms. A suíte local completa não foi repetida.
+- O commit com a correção aguarda nova CI Linux; o CI #28 permanece vermelho. O alias SSH `fujisys-vps` conectou à VPS como `deploy`; o checkout `/home/tennis-game-vps-deploy/tenis-game` está limpo em `main` no SHA `6b7e884`, o serviço `tennis-duel` está ativo e o `/health` local responde `ok`. `sudo` administrativo exige senha interativa. Nenhum deploy foi feito.
