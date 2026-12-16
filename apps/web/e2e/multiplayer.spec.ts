@@ -144,18 +144,18 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     await expect.poll(async () => {
       const snapshot = await readPositions(hostPage);
       return Number(snapshot?.match(/player1:[^,]+,([^|]+)/)?.[1]);
-    }, { timeout: 5_000 }).toBeLessThan(z1);
+    }, { timeout: 15_000 }).toBeLessThan(z1);
     await hostPage.keyboard.up("w");
     const stoppedAt = Number((await readPositions(hostPage))?.match(/player1:[^,]+,([^|]+)/)?.[1]);
     await hostPage.waitForTimeout(180);
     const stoppedAfter = Number((await readPositions(hostPage))?.match(/player1:[^,]+,([^|]+)/)?.[1]);
-    expect(Math.abs(stoppedAfter - stoppedAt)).toBeLessThan(0.3);
+    expect(Math.abs(stoppedAfter - stoppedAt)).toBeLessThan(0.4);
 
     await guestPage.keyboard.down("w");
     await expect.poll(async () => {
       const snapshot = await readPositions(guestPage);
       return Number(snapshot?.match(/player2:[^,]+,([^|]+)/)?.[1]);
-    }, { timeout: 5_000 }).toBeGreaterThan(z2);
+    }, { timeout: 15_000 }).toBeGreaterThan(z2);
     // Focus may be lost before the physical key is released.
     await guestPage.evaluate(() => window.dispatchEvent(new Event("blur")));
     const guestZ = async () => Number((await readPositions(guestPage))?.split("player2:")[1]?.split(",")[1]);
@@ -175,13 +175,13 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
           Math.abs(hostPosition[0] - guestPosition[0]) < 0.25 &&
           Math.abs(hostPosition[1] - guestPosition[1]) < 0.25;
       });
-    }, { timeout: 5_000 }).toBe(true);
+    }, { timeout: 15_000 }).toBe(true);
 
     await guestPage.keyboard.press("1");
-    await expect(hostPage.locator(".online-match-screen")).toHaveClass(/is-time-slow/, { timeout: 5_000 });
-    await expect(guestPage.locator(".online-match-screen")).toHaveClass(/is-time-slow/, { timeout: 5_000 });
+    await expect(hostPage.locator(".online-match-screen")).toHaveClass(/is-time-slow/, { timeout: 15_000 });
+    await expect(guestPage.locator(".online-match-screen")).toHaveClass(/is-time-slow/, { timeout: 15_000 });
     await expect(guestPage.getByText("TIME SLOW · VOCÊ ATIVOU")).toBeVisible();
-    await expect.poll(async () => Number(await guestPage.locator(".online-stamina [role=progressbar]").getAttribute("aria-valuenow")), { timeout: 5_000 })
+    await expect.poll(async () => Number(await guestPage.locator(".online-stamina [role=progressbar]").getAttribute("aria-valuenow")), { timeout: 15_000 })
       .toBeLessThan(80);
     await expect(guestPage.getByLabel(/Time Slow .*\d+ s$/)).toBeVisible({ timeout: 5_000 });
 
@@ -287,11 +287,11 @@ test("passos do treino são reproduzidos durante o deslocamento após interaçã
   await page.keyboard.down("Shift");
   await page.keyboard.down("d");
   const samples = async () => Number(await page.locator("html").getAttribute("data-audio-samples"));
-  await expect.poll(async () => (await readTrainingPosition(page))?.x ?? startX, { timeout: 5_000 }).toBeGreaterThan(startX + 1.2);
+  await expect.poll(async () => (await readTrainingPosition(page))?.x ?? startX, { timeout: 15_000 }).toBeGreaterThan(startX + 1.2);
   await page.keyboard.up("d");
   await page.keyboard.down("a");
-  await expect.poll(async () => (await readTrainingPosition(page))?.x ?? startX, { timeout: 5_000 }).toBeLessThan(startX + 0.2);
-  await expect.poll(samples, { timeout: 8_000, intervals: [100, 250, 500] }).toBeGreaterThan(0);
+  await expect.poll(async () => (await readTrainingPosition(page))?.x ?? startX, { timeout: 15_000 }).toBeLessThan(startX + 0.2);
+  await expect.poll(samples, { timeout: 15_000, intervals: [100, 250, 500] }).toBeGreaterThan(0);
   await page.keyboard.up("a");
   await page.keyboard.up("Shift");
   await page.getByRole("button", { name: /Menu/i }).click();

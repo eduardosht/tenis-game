@@ -149,13 +149,13 @@ Há cobertura para movimento em dois clientes, início e saída de sala, regras 
 - `docs/08-planning/e2e-validation.md`
 - `docs/00-governance/current-release.md`
 
-- [x] **Step 1** Consultar a execução Linux remota. A última execução falhou na suíte E2E com dois workers. A execução serial local passou. O ajuste do workflow ainda não tem resultado remoto confirmatório.
+- [x] **Step 1** Consultar as execuções Linux remotas. A execução serial #11 passou instalação, Vitest, typecheck, build e Chromium, mas falhou em 10/28 E2E por lentidão e janelas frágeis. Os ajustes somente na suíte E2E passaram em execução integrada local 28/28; CI verde continua pendente.
 - [x] **Step 2** Revisar `deploy/deploy-vps.sh`, Nginx e roteiro de retorno. `bash -n` passou. `nginx -t`, HTML sem cache, bundle com gzip e cache imutável passaram em Nginx temporário Docker usando o build local.
 - [x] **Step 3** Executar health, reconexão e carga delimitada. Quarenta consultas locais tiveram p50 de 2,13 ms, p95 de 6,59 ms e máximo de 17,11 ms. A rodada cobriu dez salas e vinte clientes. Encerrar e reiniciar o processo restaurou `/health`. Esses dados não estabelecem capacidade da VPS.
-- [x] **Step 4** Registrar o estado da preparação. A árvore de trabalho permanece não commitada e não há SHA imutável da candidata. Nenhum pacote de publicação foi criado.
-- [x] **Step 5** Registrar o gate sem publicar. CI remoto verde, identificação do código atual na HostGator e autorização operacional continuam necessários antes do deploy e do smoke externo.
+- [x] **Step 4** Registrar o estado da preparação. A correção do harness passou em health check e 28/28 E2E local. A candidata ainda depende de CI Linux verde; nenhum pacote de publicação foi criado.
+- [x] **Step 5** Registrar o gate da publicação autorizada. A publicação exige CI remoto verde, revisão integrada da candidata, identificação do estado atual da HostGator e execução do smoke HTTPS/WebSocket. O CI ainda está vermelho; nenhum deploy foi executado.
 
-**Verification** Health e smoke locais registrados. Sintaxe e diretivas estáticas do Nginx foram testadas. Não há confirmação remota do CI, deploy atual, TLS público ou rollback executado. Nenhum serviço externo foi alterado.
+**Verification** Health e smoke locais registrados. Sintaxe e diretivas estáticas do Nginx foram testadas. A última rodada local passou em health check e 28/28 E2E. A execução remota #11 falhou na suíte E2E depois de passar instalação, Vitest, typecheck, build e Chromium. Nenhum deploy, TLS público ou rollback foi verificado nesta etapa.
 
 ### Task 5 — encerrar os itens adiados
 
@@ -179,7 +179,7 @@ O encerramento exige uma disposição registrada para cada item aberto, resultad
 
 ## Gates preservados para um ciclo futuro
 
-- O CI remoto deve ficar verde para um SHA imutável antes de publicar. O workflow passou a usar o script integrado local com um worker e ainda aguarda nova execução remota.
+- O CI remoto deve ficar verde para um SHA imutável antes de publicar. O workflow usa o script integrado com um worker. A execução #11 falhou em 10 testes E2E; a correção da sincronização aguarda execução integrada e CI verdes.
 - O SHA efetivamente publicado na HostGator continua desconhecido. Publicar a revisão atual requer identificar a candidata, obter autorização operacional e executar smoke HTTPS/WebSocket com dois clientes.
 - A restauração completa de release e rollback não foi executada na VPS. O procedimento manual está documentado. Reverter apenas o frontend pode torná-lo incompatível com o servidor atual.
 - A escuta subjetiva do áudio e a matriz Firefox/Edge foram adiadas por limitações deste ambiente. Os critérios automatizados no Chrome passaram.
