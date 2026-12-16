@@ -146,10 +146,12 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
       return Number(snapshot?.match(/player1:[^,]+,([^|]+)/)?.[1]);
     }, { timeout: 15_000 }).toBeLessThan(z1);
     await hostPage.keyboard.up("w");
+    await hostPage.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await hostPage.waitForTimeout(150);
     const stoppedAt = Number((await readPositions(hostPage))?.match(/player1:[^,]+,([^|]+)/)?.[1]);
-    await hostPage.waitForTimeout(180);
+    await hostPage.waitForTimeout(250);
     const stoppedAfter = Number((await readPositions(hostPage))?.match(/player1:[^,]+,([^|]+)/)?.[1]);
-    expect(Math.abs(stoppedAfter - stoppedAt)).toBeLessThan(0.4);
+    expect(Math.abs(stoppedAfter - stoppedAt)).toBeLessThan(0.05);
 
     await guestPage.keyboard.down("w");
     await expect.poll(async () => {

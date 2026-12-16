@@ -12,7 +12,7 @@ O código de jogo registrado como versão final está no commit `6621d86` (`feat
 
 O README e as especificações de domínio descrevem a versão atual do código. O histórico de testes e playtests mantém suas datas e limitações originais.
 
-Em 16/12/2026, a candidata na branch `codex/backlog-closure` passou localmente em Vitest (190/190), typecheck (10/10), build (6/6), health e E2E integrado Chrome (28/28). A execução usou Node.js 26.4.0; o projeto e o CI usam Node.js 24. A [execução remota #15](https://github.com/eduardosht/tenis-game/actions/runs/49841385753), no commit `c3fb989`, passou instalação, Vitest, typecheck, build e Chromium, mas terminou em 23/28 E2E por observações transitórias nos testes de treino. Os ajustes locais posteriores passaram os cinco cenários e a suíte integrada completa. A revisão atual ainda precisa passar no CI Linux; nenhum deploy desta candidata foi feito.
+Em 16/12/2026, a validação local acumulada da candidata na branch `codex/backlog-closure` passou em health e E2E integrado Chrome (28/28); Vitest passou em 190/190, typecheck em 10/10 e build em 6/6 no CI #16. A [execução remota #16](https://github.com/eduardosht/tenis-game/actions/runs/49846831658), no commit `6eee307`, passou instalação, Vitest, typecheck, build e Chromium, mas terminou em 26/28 E2E por duas observações temporais de teste. Os ajustes seguintes passaram os dois casos direcionados (2/2) e a suíte integrada completa (28/28) localmente. A execução local usou Node.js 26.4.0; o projeto e o CI usam Node.js 24. A nova revisão ainda precisa passar no CI Linux; nenhum deploy desta candidata foi feito.
 
 ## Implantação
 
