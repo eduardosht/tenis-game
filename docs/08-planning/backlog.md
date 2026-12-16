@@ -4,7 +4,7 @@
 
 O responsável declarou concluída a versão atual do jogo e do rebrand. As 33 caixas desmarcadas identificadas no plano receberam disposição final como concluídas, consolidadas, descartadas ou adiadas. Não há tarefas de melhoria ativas neste backlog. Uma caixa marcada indica que a disposição foi registrada, enquanto o texto descreve se houve validação ou adiamento. Os gates para uma publicação futura estão em [backlog-closure-plan.md](backlog-closure-plan.md). O estado central está em [current-release.md](../00-governance/current-release.md).
 
-**Gates preservados fora do backlog de melhorias:** a CI remota #14 está vermelha em 5/28 E2E; a revisão local atual passou em 28/28 e precisa de nova execução Linux. A publicação autorizada da revisão na HostGator ainda depende do CI verde, da chave SSH de deploy dedicada (não encontrada nesta sessão) e de smoke HTTPS/WebSocket. Revisão auditiva subjetiva e matriz Firefox/Edge seguem adiadas. Nenhum resultado remoto foi inferido a partir dos testes locais.
+**Gates preservados fora do backlog de melhorias:** a CI remota #15 está vermelha em 5/28 E2E; após os ajustes de observação, a revisão local passou em health e 28/28 E2E, Vitest 190/190, typecheck 10/10 e build 6/6. A nova revisão precisa passar no CI Linux. A publicação autorizada na HostGator ainda depende do CI verde, da chave SSH de deploy dedicada (não disponível nesta máquina) e do smoke HTTPS/WebSocket. Revisão auditiva subjetiva e matriz Firefox/Edge seguem adiadas. Nenhum resultado remoto foi inferido a partir dos testes locais.
 
 ## Repriorização registrada em 2026-12-11 — referência histórica
 
