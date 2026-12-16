@@ -236,7 +236,7 @@ test("robot training mode starts from the opponent side and shows the robot", as
   const firstBall = await readTrainingSnapshot(page);
   await chargeWhenBallReaches(page, {
     button: 0,
-    minZ: 3.5,
+    minZ: 7.5,
     holdMs: 50,
     movingTowardPlayer: true,
     trackPlayer: true,
