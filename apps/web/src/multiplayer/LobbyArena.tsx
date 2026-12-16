@@ -22,7 +22,7 @@ export function LobbyArena({ home = false }: { home?: boolean }) {
   return (
     <Canvas
       camera={{ position: GAMEPLAY_CAMERA.position, fov: GAMEPLAY_CAMERA.fov, near: 0.1, far: 120 }}
-      dpr={isE2EFastRender ? 1 : [1, 1.35]}
+      dpr={isE2EFastRender ? 0.5 : [1, 1.35]}
       gl={{ antialias: !isE2EFastRender, powerPreference: isE2EFastRender ? "low-power" : "high-performance" }}
       shadows={!isE2EFastRender}
     >

@@ -1,10 +1,10 @@
 # Backlog rastreável
 
-## Estado do backlog - 2026-12-15
+## Estado do backlog - 2026-12-16
 
 O responsável declarou concluída a versão atual do jogo e do rebrand. As 33 caixas desmarcadas identificadas no plano receberam disposição final como concluídas, consolidadas, descartadas ou adiadas. Não há tarefas de melhoria ativas neste backlog. Uma caixa marcada indica que a disposição foi registrada, enquanto o texto descreve se houve validação ou adiamento. Os gates para uma publicação futura estão em [backlog-closure-plan.md](backlog-closure-plan.md). O estado central está em [current-release.md](../00-governance/current-release.md).
 
-**Gates preservados fora do backlog de melhorias:** CI remoto verde para um SHA imutável; identificação e publicação autorizada da revisão atual na HostGator com smoke HTTPS/WebSocket; revisão auditiva subjetiva e matriz Firefox/Edge. Nenhum desses resultados foi inferido a partir dos testes locais.
+**Gates preservados fora do backlog de melhorias:** a CI remota #13 está vermelha em 6/28 E2E; a revisão local atual passou em 28/28 e precisa de nova execução Linux. A publicação autorizada da revisão na HostGator ainda depende do CI verde, da chave SSH de deploy dedicada (não encontrada nesta sessão) e de smoke HTTPS/WebSocket. Revisão auditiva subjetiva e matriz Firefox/Edge seguem adiadas. Nenhum resultado remoto foi inferido a partir dos testes locais.
 
 ## Repriorização registrada em 2026-12-11 — referência histórica
 

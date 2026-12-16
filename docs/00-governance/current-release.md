@@ -8,15 +8,15 @@ A versão atual do jogo está concluída. O rebrand está aceito como concluído
 
 ## Código-fonte
 
-O código de jogo registrado como versão final está no commit `6621d86` (`feat: P1 — Multiplayer + P2 — Áudio`, de 13/12/2026). A revisão de documentação `089c98c` foi baseada nesse código. A execução do plano de encerramento ocorre na branch `codex/backlog-closure`. A correção atual alinha o contador de input cliente ao `ackSeq` privado já definido pelo servidor para cumprir a retomada aprovada REC-006. Não altera regras, física, balanceamento, poderes ou cooldowns. O perfil de renderização rápida é limitado ao servidor de E2E.
+O código de jogo registrado como versão final está no commit `6621d86` (`feat: P1 — Multiplayer + P2 — Áudio`, de 13/12/2026). A revisão de documentação `089c98c` foi baseada nesse código. A execução do plano de encerramento ocorre na branch `codex/backlog-closure`. A candidata atual retoma a sequência de input com o `ackSeq` privado, carimba os comandos com o `serverTick` recebido e deixa de enviar comandos se o estado privado ficar desatualizado por mais de um segundo. Isso fecha a retomada aprovada REC-006 e evita `stale_input` após congelamento/recarga sem alterar regras, física, balanceamento, poderes ou cooldowns. O perfil de renderização rápida é limitado ao servidor de E2E.
 
 O README e as especificações de domínio descrevem a versão atual do código. O histórico de testes e playtests mantém suas datas e limitações originais.
 
-Em 16/12/2026, a candidata na branch `codex/backlog-closure` passou localmente em Vitest (190/190), typecheck (10/10), build (6/6), health e E2E integrado Chrome (28/28). A execução usou Node.js 26.4.0; o projeto e o CI usam Node.js 24. A [execução remota #12](https://github.com/eduardosht/tenis-game/actions/runs/49819792747) falhou em 6/28 E2E no commit anterior `e490525`, antes da correção de retomada e do perfil visual E2E. O novo SHA ainda precisa passar no CI Linux. Nenhum deploy desta candidata foi feito.
+Em 16/12/2026, a candidata na branch `codex/backlog-closure` passou localmente em Vitest (190/190), typecheck (10/10), build (6/6), health e E2E integrado Chrome (28/28). A execução usou Node.js 26.4.0; o projeto e o CI usam Node.js 24. A [execução remota #13](https://github.com/eduardosht/tenis-game/actions/runs/49826566763), no commit `3ac7184`, passou instalação, Vitest, typecheck, build e Chromium, mas falhou em 6/28 E2E. Ajustes locais posteriores passaram nos 28 cenários; o novo SHA ainda precisa passar no CI Linux. Nenhum deploy desta candidata foi feito.
 
 ## Implantação
 
-A primeira versão foi implantada na VPS HostGator e validada com o fluxo de criação, convite, prontidão e início da partida. Essa implantação não foi atualizada com o código mais recente deste repositório. A revisão exata que está publicada não consta nos registros disponíveis.
+A primeira versão foi implantada na VPS HostGator e validada com o fluxo de criação, convite, prontidão e início da partida. Essa implantação não foi atualizada com o código mais recente deste repositório. A revisão exata que está publicada não consta nos registros disponíveis. O deploy da candidata depende de CI Linux verde e da chave dedicada documentada em `~/.ssh/tennis-game-vps-deploy`, que não foi encontrada na máquina nesta sessão; nenhum acesso remoto ou deploy foi realizado.
 
 O guia de produção descreve o ambiente HostGator efetivamente implantado. A matriz mantém Hostinger como requisito aprovado no planejamento original. A publicação HostGator é o estado operacional da primeira versão.
 

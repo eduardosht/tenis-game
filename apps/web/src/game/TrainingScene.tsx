@@ -244,7 +244,7 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
       onContextMenu={(event) => event.preventDefault()}>
       <Canvas
         shadows={isE2EFastRender ? false : "percentage"}
-        dpr={isE2EFastRender ? 1 : [1, 1.5]}
+        dpr={isE2EFastRender ? 0.5 : [1, 1.5]}
         camera={{ position: GAMEPLAY_CAMERA.position, fov: GAMEPLAY_CAMERA.fov, near: 0.1, far: 100 }}
         gl={{ antialias: !isE2EFastRender, powerPreference: isE2EFastRender ? "low-power" : "high-performance" }}
       >
