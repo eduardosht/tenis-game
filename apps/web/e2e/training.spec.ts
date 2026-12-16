@@ -97,18 +97,18 @@ async function chargeTrainingPointer(
 
 async function chargeWhenBallReaches(page: Page, options: {
   button: 0 | 1 | 2;
-  minZ: number;
   holdMs: number;
-  movingTowardPlayer?: boolean;
-  trackPlayer?: boolean;
   expectedBallsLaunched?: number;
+  contactLeadSeconds: number;
+  contactReachMinZ: number;
+  contactReachMaxZ: number;
 }) {
   const bounds = await page.locator("canvas").boundingBox();
   if (!bounds) throw new Error("Training canvas is missing.");
   const x = bounds.x + bounds.width / 2;
   const y = bounds.y + bounds.height * 0.72;
   await page.mouse.move(x, y);
-  return page.evaluate(async ({ button, minZ, holdMs, movingTowardPlayer, trackPlayer, expectedBallsLaunched, x, y }) => {
+  return page.evaluate(async ({ button, holdMs, expectedBallsLaunched, contactLeadSeconds, contactReachMinZ, contactReachMaxZ, x, y }) => {
     const target = document.querySelector<HTMLCanvasElement>("canvas");
     const testWindow = window as typeof window & {
       __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
@@ -129,8 +129,11 @@ async function chargeWhenBallReaches(page: Page, options: {
       while (performance.now() < deadline) {
         const snapshot = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
         const hasExpectedLaunch = expectedBallsLaunched === undefined || snapshot.ballsLaunched === expectedBallsLaunched;
-        if (trackPlayer && snapshot.ball && snapshot.player) {
-          const horizontalOffset = snapshot.ball.x - snapshot.player.x;
+        const velocity = snapshot.ballVelocity ?? { x: 0, y: 0, z: 0 };
+        const contactX = snapshot.ball ? snapshot.ball.x + velocity.x * contactLeadSeconds : null;
+        const contactZ = snapshot.ball ? snapshot.ball.z + velocity.z * contactLeadSeconds : null;
+        if (snapshot.ball && snapshot.player && contactX !== null) {
+          const horizontalOffset = contactX - snapshot.player.x;
           const nextKey = Math.abs(horizontalOffset) <= 0.45 ? null : horizontalOffset > 0 ? "KeyD" : "KeyA";
           if (nextKey !== movementKey) {
             if (movementKey) dispatchKey("keyup", movementKey);
@@ -138,10 +141,11 @@ async function chargeWhenBallReaches(page: Page, options: {
             movementKey = nextKey;
           }
         }
-        const aligned = !trackPlayer || !snapshot.ball || !snapshot.player ||
-          Math.abs(snapshot.ball.x - snapshot.player.x) <= 0.9;
-        if (hasExpectedLaunch && snapshot.ball && snapshot.ball.z >= minZ && aligned &&
-          (!movingTowardPlayer || (snapshot.ballVelocity?.z ?? 0) > 0)) {
+        const aligned = contactX === null || !snapshot.player || Math.abs(contactX - snapshot.player.x) <= 0.45;
+        const insideContactDepth = contactZ !== null && snapshot.player !== null &&
+          contactZ - snapshot.player.z >= contactReachMinZ &&
+          contactZ - snapshot.player.z <= contactReachMaxZ;
+        if (hasExpectedLaunch && snapshot.ball && insideContactDepth && aligned && velocity.z > 0) {
           if (movementKey) {
             dispatchKey("keyup", movementKey);
             movementKey = null;
@@ -164,7 +168,14 @@ async function chargeWhenBallReaches(page: Page, options: {
       }
       await new Promise((resolve) => window.setTimeout(resolve, 8));
     }
-      throw new Error(`Ball did not reach the contact window at z=${minZ} in time.`);
+      const last = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
+      throw new Error(`Ball did not enter the racket contact window in time: ${JSON.stringify({
+        ballsLaunched: last.ballsLaunched,
+        hits: last.hits,
+        ball: last.ball,
+        ballVelocity: last.ballVelocity,
+        player: last.player,
+      })}`);
     } finally {
       if (movementKey) dispatchKey("keyup", movementKey);
     }
@@ -236,11 +247,11 @@ test("robot training mode starts from the opponent side and shows the robot", as
   const firstBall = await readTrainingSnapshot(page);
   await chargeWhenBallReaches(page, {
     button: 0,
-    minZ: 7.5,
     holdMs: 50,
-    movingTowardPlayer: true,
-    trackPlayer: true,
     expectedBallsLaunched: firstBall?.ballsLaunched,
+    contactLeadSeconds: trainingDefaults.racket.idealContactSeconds + 0.05,
+    contactReachMinZ: trainingDefaults.racket.contactReach.minZ - trainingDefaults.racket.sensorHalfExtents.z,
+    contactReachMaxZ: trainingDefaults.racket.contactReach.maxZ + trainingDefaults.racket.sensorHalfExtents.z,
   });
   await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 3_000 }).toBeGreaterThan(0);
 
@@ -257,11 +268,11 @@ test("robot training mode starts from the opponent side and shows the robot", as
 
   await chargeWhenBallReaches(page, {
     button: 2,
-    minZ: 7.5,
     holdMs: 50,
-    movingTowardPlayer: true,
-    trackPlayer: true,
     expectedBallsLaunched: returnedRally?.ballsLaunched,
+    contactLeadSeconds: trainingDefaults.racket.idealContactSeconds + 0.05,
+    contactReachMinZ: trainingDefaults.racket.contactReach.minZ - trainingDefaults.racket.sensorHalfExtents.z,
+    contactReachMaxZ: trainingDefaults.racket.contactReach.maxZ + trainingDefaults.racket.sensorHalfExtents.z,
   });
   await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 5_000 }).toBeGreaterThan(1);
   await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 8_000 }).toBeGreaterThan(1);
