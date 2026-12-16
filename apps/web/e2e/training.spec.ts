@@ -242,13 +242,11 @@ test("robot training mode starts from the opponent side and shows the robot", as
   await expect
     .poll(async () => (await readTrainingSnapshot(page))?.ballsLaunched ?? 0, { timeout: 10_000 })
     .toBeGreaterThan(0);
-  // The contact helper confirms the first ball is moving toward the player at
-  // the contact window; polling the transient mid-court position can miss it.
-  const firstBall = await readTrainingSnapshot(page);
+  // The helper waits for a live incoming ball and predicts the contact point
+  // from its velocity; this avoids pinning the attempt to a launch that ended.
   await chargeWhenBallReaches(page, {
     button: 0,
     holdMs: 50,
-    expectedBallsLaunched: firstBall?.ballsLaunched,
     contactLeadSeconds: trainingDefaults.racket.idealContactSeconds + 0.05,
     contactReachMinZ: trainingDefaults.racket.contactReach.minZ - trainingDefaults.racket.sensorHalfExtents.z,
     contactReachMaxZ: trainingDefaults.racket.contactReach.maxZ + trainingDefaults.racket.sensorHalfExtents.z,
