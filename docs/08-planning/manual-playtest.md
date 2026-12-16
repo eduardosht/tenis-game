@@ -540,15 +540,23 @@ Os valores atuais de camera, carga, potencia e rastro sao defaults provisorios e
 - A quadra online agora desenha um rastro branco cônico usando posições amostradas da bola já interpolada entre snapshots do servidor. O rastro dura o intervalo configurado, é limitado a 18 amostras, fica orientado para a câmera e é limpo quando a bola fica inativa.
 - O rastro usa apenas dados visuais do cliente; não altera bola, colisão, pontuação nem trajetória autoritativa. Foram adicionados testes para histórico limitado por vida/capacidade e rejeição de amostras inválidas ou fora de ordem.
 - `pnpm test`: 160 testes em 34 arquivos; `pnpm typecheck`: 10 tarefas; `pnpm build`: 6 tarefas passaram. Não iniciei jogo ou navegador; conferir brilho e leitura visual em playtest segue pendente. Aviso de chunks 3D permanece.
-## Conferencia de som da partida online
+## Revisão auditiva futura, adiada em 15/12/2026
 
-- [ ] Apos interagir com a partida, confirmar feedback curto distinto para golpe Perfect/Good/Miss e para quique/rede/falta/fora/dois quiques.
-- [ ] Confirmar que o audio e liberado em navegadores suportados apos gesto do jogador, sem disparo automatico ao abrir a tela.
-- [ ] Conferir que sons simultaneos nao ficam altos ou repetitivos durante rallies.
-- [ ] Registrar separadamente que sons ambientais de cenario ainda nao foram validados/implementados.
+Os testes automatizados no Chrome verificam o mapeamento de eventos, a decodificação das amostras, o gesto inicial, os volumes, o silêncio persistente e o encerramento dos loops ao sair da arena. Eles não avaliam qualidade sonora percebida.
+
+A captura de áudio do ambiente não está disponível nesta sessão. Ficaram adiados a distinção auditiva de Perfect/Good/Miss e quique/rede/falta/fora/dois quiques, o nível durante rallies e a emenda/repetição do loop. Edge e Firefox também não foram validados. Não há alteração de mixagem autorizada nesta versão.
+
+O áudio ambiente por cenário já está implementado. E2E confirma início após gesto no treino e no multiplayer, além de encerramento ao sair. A versão não contém trilha musical.
 
 ### Tentativa de validação visual do rastro - 2026-12-12
 
 - Com o lançador ajustado ao mínimo provisório (12,5 m/s), o HUD registrou lançamentos/erros e a câmera/rede permaneceram legíveis.
 - A carga do golpe apareceu e chegou a 100%, confirmando a resposta do medidor ao botão esquerdo. Nesta tentativa não houve rebatida; a janela de contato, o feedback de acerto/erro e o rastro durante o voo continuam sem aceite visual.
 - Resultado inconclusivo sobre a lógica de contato: revisar a sincronização do instante de soltura em uma sessão manual orientada, sem alterar alcance ou física com base apenas nessa observação.
+
+### Continuidade do movimento em duas sessões locais — 15/12/2026
+
+- Ambiente: Chrome instalado, duas abas locais na mesma máquina, Vite em `127.0.0.1:5196` e Colyseus em `127.0.0.1:2583`, sobre o código de jogo `6621d86` e testes locais da branch `codex/backlog-closure`.
+- Com o anfitrião pressionando W, quatro amostras de posição Z, separadas por cerca de 300 ms, foram `8,86`, `7,48`, `5,95` e `4,57`. Com o convidado pressionando W, as amostras foram `−8,17`, `−6,79`, `−5,26` e `−3,88`.
+- Em cada amostra, as duas abas mostraram a mesma posição dos jogadores. O movimento pareceu contínuo, sem salto ou teleporte visível. A saída voluntária do convidado mostrou ao anfitrião a interrupção esperada da partida. Não houve erro de console.
+- O resultado não reproduz a falta de fluidez neste ambiente. Uma máquina com duas abas não comprova experiência em dispositivos diferentes ou pela Internet. Sem avaliação de Edge e Firefox nesta sessão.

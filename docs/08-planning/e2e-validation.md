@@ -55,8 +55,8 @@ Com PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH apontando para o Chrome instalado, multi
 
 ### Fontes de áudio
 
-- [Kenney, RPG Sounds](https://opengameart.org/node/21999), CC0 conforme license.txt. footstep00 e footstep01 alternam os passos. chop e dropLeather aproximam golpe e quique com velocidade ajustada.
-- [Applause ii](https://commons.wikimedia.org/wiki/File:Applause_ii.ogg), pdsounds.org, domínio público. Arquivo local applause.ogg.
+- [Kenney, RPG Audio](https://kenney.nl/assets/rpg-audio), também listado no [OpenGameArt como 50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects). A página oficial de Kenney lista CC0. `footstep00.ogg` e `footstep01.ogg` alternam os passos; `chop.ogg` e `dropLeather.ogg` são usados em golpes e quiques. Os quatro arquivos locais estão em `apps/web/public/audio/`.
+- [Applause ii](https://commons.wikimedia.org/wiki/File:Applause_ii.ogg), de thore e originado no PDSounds. A página do arquivo no Wikimedia Commons registra a liberação em domínio público pelo autor. Cópia local em `apps/web/public/audio/applause.ogg`.
 - Web Audio decodifica após interação. Golpes e quiques preservam o sinal sintetizado caso a amostra esteja indisponível.
 
 ### P3 local
@@ -125,3 +125,38 @@ A taxa é o menor avanço de serverTick entre os clientes dividido pelo tempo ob
 - Nova tentativa de iniciar o Edge falhou antes de abrir a página, com erro de pipe do Crashpad. O executável de Firefox esperado pelo Playwright não está instalado.
 - Chrome local, multiplayer.spec.ts e training.spec.ts passaram em 16/16 numa execução de 1,9 min. Inclui smash, controles de áudio persistentes, início do loop após gesto e término ao sair do treino. Os formatos de partida foram executados separadamente.
 - TrainingScene e OnlineMatchScreen passaram a solicitar diretamente a sombra PCF usada pelo Three.js. Continua o aviso de THREE.Clock. Typecheck passou em 10/10 tarefas e build em 6/6. scripts/check-training-build.mjs carregou o build final sem erros e mediu 1.783 intervalos de requestAnimationFrame em cerca de 5 s, p95 de 2,9 ms no Chrome sem janela, canvas de 1283 × 722. Essa amostra não mede quadros efetivamente exibidos no monitor nem certifica desempenho em outro hardware.
+
+### 15/12/2026 — Fechamento de regras, reconexão e transporte local
+
+A validação foi executada na branch `codex/backlog-closure`, sobre o código de jogo `6621d86`, com alterações E2E ainda locais. O Chrome instalado usou Vite em `127.0.0.1:5196` e Colyseus em `127.0.0.1:2583`. Os dois clientes de movimento foram abas no mesmo navegador e na mesma máquina.
+
+- `pnpm test:e2e` passou em 26/26 cenários Chrome. Inclui o estado de carregamento, falha legível e nova tentativa para convite indisponível, além de todos os cenários de partida listados abaixo.
+- `local-rooms.spec.ts` passou o ciclo com dois clientes, incluindo saque, rally, faltas, melhor de três sets, placar, vencedor, formatos de 3 e 6 games e troca física dos lados no início de cada game. Cada cliente confirmou a orientação e o sacador. Dez salas e vinte clientes iniciaram em 358 ms; 2.000 comandos de movimento foram enviados. A execução durou 5.170 ms, o menor avanço observado foi 309 ticks, os vinte jogadores se moveram, as dez salas permaneceram isoladas e não houve erros. Esses números descrevem uma amostra local, não capacidade máxima.
+- `REC-005` foi exercitado em um ponto posterior. O anfitrião chegou com 5% de energia e cooldown de aproximadamente 15,9 s; após a queda de transporte e reconexão, ambos os clientes observaram a energia preservada e cerca de 15,9 s restantes. O placar permaneceu 15–0. O cenário não alterou os cooldowns definidos em `packages/game-config/src/training.ts`.
+- A prova de transporte passou em 99 quadros WebSocket Colyseus, com maior quadro de 1.126 bytes. O teste acrescentou 60 ms em cada direção e descartou uma entrada de movimento. A entrada seguinte foi processada e os clientes convergiram. A medição é feita após o upgrade e inclui mensagens Colyseus de inicialização e atualização. Não mede cabeçalhos HTTP do handshake, perda aleatória de pacotes TCP ou condições da Internet.
+- A página de convite mantém o apelido, apresenta erro compreensível e permite nova tentativa. O estado de carregamento bloqueia entradas repetidas enquanto a conexão está pendente.
+- `pnpm test` passou em 190 testes de 39 arquivos. A primeira execução no sandbox encontrou `EPERM` ao abrir o listener local de `health.test.ts`; a repetição autorizada para loopback passou em todos os testes.
+- `pnpm typecheck` passou nas 10 tarefas. `pnpm build` passou nas 6 tarefas. O Vite ainda avisa sobre chunks grandes, com `PowerHud` em 915,79 kB e Rapier em 4.332,81 kB. Permanecem também avisos de `THREE.Clock` depreciado. Nenhuma dependência foi adicionada.
+
+A revisão visual de movimento em duas abas Chrome não mostrou interrupções, teleporte ou erro de console. Esta rodada não cobre Edge, Firefox, dois dispositivos, rede externa, publicação na HostGator ou recuperação de uma VPS. O SHA da revisão publicada na HostGator continua desconhecido.
+
+### 15/12/2026 — Ciclo de áudio e fontes
+
+- O E2E do treino já confirmava que o loop ambiente não inicia na entrada da tela, começa após a primeira interação e termina ao voltar ao menu. O novo cenário `ambiente multiplayer inicia após interação e termina ao sair da partida` passou no Chrome. Também confirma a partida antes da interação, início de um loop e limpeza do loop na saída.
+- Os testes unitários cobrem o mapeamento de eventos `Perfect`, `Good`, `Miss`, quique, rede, falta, fora e dois quiques; limitam os efeitos sintetizados a 150 ms; e verificam reações graduais nos estados de ponto, game, set e partida. O E2E existente confirma decodificação das cinco amostras e persistência de volumes independentes e silêncio.
+- O inventário de áudio da versão contém dois passos, `chop`, `dropLeather` e `applause`. Não há trilha musical no inventário nem um canal de música no código. O som ambiente existente usa o trecho de aplausos documentado acima.
+- A licença dos assets foi conferida nas páginas de origem. Não foram adicionados assets nem dependências.
+- A revisão auditiva subjetiva não foi concluída. A ferramenta de captura de áudio do ambiente recusou a gravação porque o modelo em execução não oferece entrada de áudio. Portanto, nível percebido, emenda do loop, repetição e distinção auditiva não foram aprovados por escuta. A evidência disponível é automatizada e estrutural, no Chrome. Edge e Firefox não foram validados nesta sessão.
+
+### 15/12/2026 — Rodada integrada final e verificação operacional local
+
+- A primeira tentativa de `scripts/test-local.mjs` foi bloqueada pelo sandbox ao abrir a porta loopback. Na execução autorizada seguinte, o servidor iniciou, mas o caminho antigo do Vite apontava para um pacote inexistente na raiz do monorepo. O script agora resolve Vite a partir de `apps/web`. Essa alteração corrige apenas o utilitário de teste.
+- `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' node scripts/test-local.mjs --project=chromium --workers=1` executou o health check e os 28 cenários. Resultado final: 28 passaram, nenhum falhou ou foi ignorado, em 6,6 minutos. A rodada abrange os cenários de sala, regras, reconexão, áudio e treino.
+- Ambiente local da execução: Node.js 26.4.0, pnpm 10.32.1 e Chrome instalado. O README e o CI exigem Node.js 24. Não foi localizado runtime Node 24 nesta máquina, por isso a compatibilidade da rodada local não equivale ao CI Linux esperado.
+- O health check fez 40 requisições HTTP em concorrência 4. Medidas locais: p50 2,13 ms, p95 6,59 ms, máximo 17,11 ms. A prova de dez salas iniciou em 356 ms, usou vinte clientes e enviou 2.000 comandos de movimento em 5.183 ms; o menor avanço foi 310 ticks. Esses dados não medem capacidade máxima.
+- A prova de transporte observou 99 quadros Colyseus, tamanho máximo de 1.126 bytes, atraso de 60 ms por direção e uma entrada de movimento descartada. A entrada seguinte foi processada e os dois clientes convergiram. Os tamanhos são medidos depois do upgrade WebSocket e não incluem cabeçalhos HTTP do handshake.
+- Em uma verificação separada, o processo Colyseus foi encerrado e iniciado novamente em loopback. `/health` respondeu antes e após a reinicialização. Isso não testa a unidade systemd nem a recuperação da VPS.
+- Nginx temporário em Docker validou `nginx -t`, `/index.html` com `Cache-Control: no-cache` e bundle com `Content-Encoding: gzip` e `Cache-Control: public, max-age=31536000, immutable`. O modelo foi testado com o build local, sem TLS e sem alterar produção.
+- A execução direta do Playwright sem `LOCAL_MATCH_PROBE` apresentou 19 aprovados e nove cenários de `local-rooms.spec.ts` ignorados pela própria proteção do teste, que exige `scripts/test-local.mjs`. O resultado integrado 28/28 acima executou todos os cenários.
+- CI remoto continua sem confirmação verde. A [última execução disponível](https://github.com/eduardosht/tenis-game/actions/runs/49440374977) listou 23 cenários E2E com dois workers; nove falharam por timeout durante a concorrência entre treino e multiplayer. Instalação, Vitest, typecheck, build e instalação do Chromium passaram naquela execução. O workflow atualizado agora usa `scripts/test-local.mjs`, faz health check e executa os 28 cenários em série. Ainda não houve nova execução remota.
+- A qualidade do áudio não foi avaliada subjetivamente. Edge e Firefox também não foram testados. A captura de áudio indisponível e a ausência dos outros navegadores estão registradas como limitações, sem alteração da mixagem ou dos requisitos do jogo.

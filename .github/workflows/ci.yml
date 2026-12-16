@@ -44,8 +44,8 @@ jobs:
       - name: Install Chromium for browser tests
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Run browser end-to-end tests
-        run: pnpm test:e2e
+      - name: Run local health check and browser end-to-end tests
+        run: node scripts/test-local.mjs --project=chromium --workers=1
 
       - name: Upload browser test evidence
         if: failure()

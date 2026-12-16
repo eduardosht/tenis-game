@@ -27,7 +27,7 @@ async function run(args) {
 try {
   await start("apps/game-server", ["--import", "tsx", "src/index.ts"],
     { PORT: "2583", TSX_TSCONFIG_PATH: "tsconfig.runtime.json" }, endpoint + "/health");
-  await start("apps/web", ["../../node_modules/vite/bin/vite.js", "--configLoader", "native",
+  await start("apps/web", ["node_modules/vite/bin/vite.js", "--configLoader", "native",
     "--host", "127.0.0.1", "--port", "5196", "--strictPort", "--bypass-lock"],
     { VITE_GAME_SERVER_URL: endpoint }, baseURL);
   process.exitCode = await run(["scripts/check-local-health.mjs", "2583"]) ||

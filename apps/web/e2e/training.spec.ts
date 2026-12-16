@@ -171,7 +171,17 @@ test("serve mode waits for the player's charged serve", async ({ page }) => {
   expect(serveTarget?.z).toBeGreaterThan(-trainingDefaults.court.serviceLineDistance);
   await expect.poll(async () => (await readTrainingSnapshot(page))?.ball).not.toBeNull();
   expect((await readTrainingSnapshot(page))?.ballVelocity?.z).toBeLessThan(0);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.ball?.z ?? 1).toBeLessThan(0);
+  await page.waitForFunction(
+    () => {
+      const testWindow = window as typeof window & {
+        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+      };
+      const ball = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().ball;
+      return ball !== null && ball !== undefined && ball.z < 0;
+    },
+    undefined,
+    { polling: "raf", timeout: 5_000 },
+  );
   await expect.poll(async () => (await readTrainingSnapshot(page))?.ball, { timeout: 6_000 }).toBeNull();
 
   const secondButtonBounds = await serveButton.boundingBox();
@@ -181,9 +191,17 @@ test("serve mode waits for the player's charged serve", async ({ page }) => {
   await expect.poll(async () => (await readTrainingSnapshot(page))?.charging).toBe(true);
   await page.waitForTimeout(450);
   await page.mouse.up();
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.ballsLaunched, { timeout: 5_000 }).toBe(2);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveTarget?.x ?? 0).toBeGreaterThan(0.25);
-  expect((await readTrainingSnapshot(page))?.player?.x).toBeLessThan(-0.5);
+  await page.waitForFunction(
+    () => {
+      const testWindow = window as typeof window & {
+        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+      };
+      const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
+      return snapshot?.ballsLaunched === 2 && (snapshot.serveTarget?.x ?? 0) > 0.25 && (snapshot.player?.x ?? 0) < -0.5;
+    },
+    undefined,
+    { polling: "raf", timeout: 5_000 },
+  );
   await page.getByRole("button", { name: /Menu/i }).click();
 });
 

@@ -1,6 +1,6 @@
 # Infraestrutura de produção e guia de migração
 
-**Última atualização:** 14/12/2026
+**Última atualização:** 15/12/2026
 **Estado:** primeira versão implantada e validada na VPS HostGator. O código mais recente do repositório ainda não foi publicado.
 **Escopo:** hospedagem do frontend e do servidor de partidas do Tennis Duel.
 
@@ -200,6 +200,14 @@ Recarregue Nginx somente após `nginx -t` retornar sucesso. Não publique `2567`
 A configuração de referência do frontend inclui gzip para JavaScript e CSS e permite um ano de cache apenas para arquivos desses tipos com hash do Vite em /assets/. O HTML deve ser revalidado. A biblioteca de física e a cena usam arquivos distintos para que uma mudança só na cena possa reaproveitar a física.
 
 A alteração não foi publicada. Antes de aplicar, preservar as diretivas TLS do site ativo e validar a configuração com `sudo nginx -t`. Conferir com uma requisição GET com Accept-Encoding gzip ao arquivo rapier com hash da versão publicada. Esperar Content-Encoding gzip e Cache-Control immutable. Verificar também que /index.html exige revalidação e que um arquivo com hash inexistente retorna 404.
+
+### Verificação local de 15/12/2026
+
+A configuração versionada passou em `nginx -t` dentro de um container Nginx temporário, usando a imagem que já estava armazenada e o build local. Uma requisição GET para `/index.html` retornou `200` e `Cache-Control: no-cache`. Um bundle JavaScript com hash retornou `200`, `Content-Encoding: gzip` e `Cache-Control: public, max-age=31536000, immutable`. Essa verificação cobre o modelo local, sem TLS nem acesso à HostGator. Não confirma os cabeçalhos do site publicado.
+
+Os scripts `deploy/deploy-vps.sh` e `deploy/install-node24.sh` passaram em `bash -n`. O smoke integrado local fez quarenta requisições a `/health`, com p50 de 2,13 ms, p95 de 6,59 ms e máximo de 17,11 ms. Um teste separado encerrou e reiniciou o processo Colyseus em loopback e confirmou `/health` antes e depois. A rodada também executou dez salas e vinte clientes. Nenhuma dessas medições representa carga máxima ou recuperação da VPS.
+
+O rollback não foi executado em produção. A restauração completa continua dependendo de uma reversão versionada seguida da publicação manual. Apontar apenas `current` a um bundle antigo reverte somente o frontend e pode deixá-lo incompatível com o servidor.
 
 ## 8. Build e publicação
 

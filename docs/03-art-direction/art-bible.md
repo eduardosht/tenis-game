@@ -104,3 +104,9 @@ O rebrand inclui a leitura visual de mecânicas durante a partida, não apenas m
 
 - [Quadro de referência enviado pelo usuário](ui-reference-board.md)
 - [Requisitos rastreáveis e decisões aprovadas](../00-governance/requirements-matrix.md)
+
+## Direção sonora da versão atual
+
+- **ART-024:** partidas não usam música. Efeitos de golpe, bola, poder e sons ambientais permanecem permitidos.
+- **ART-025:** a ambientação corresponde à cena ativa. Treino e partida online usam o som ambiente da arena compartilhada, iniciado após interação do jogador e encerrado ao sair da cena.
+- A versão atual usa efeitos e reação da torcida sem acrescentar trilha musical. Os níveis, transições e arquivos aceitos estão documentados em [e2e-validation.md](../08-planning/e2e-validation.md). Esta seção registra o comportamento da versão concluída e não autoriza alterar jogo, regras, mixagem ou stack.

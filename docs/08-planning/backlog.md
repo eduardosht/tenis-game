@@ -1,8 +1,10 @@
 # Backlog rastreável
 
-## Estado do backlog - 2026-12-14
+## Estado do backlog - 2026-12-15
 
-O responsável declarou concluída a versão atual do jogo e do rebrand. Não há tarefas ativas neste backlog. Itens sem marcação de conclusão são possibilidades de melhoria futura, adiadas até novo planejamento. Os registros anteriores mantêm seu contexto histórico. O estado central está em [current-release.md](../00-governance/current-release.md).
+O responsável declarou concluída a versão atual do jogo e do rebrand. As 33 caixas desmarcadas identificadas no plano receberam disposição final como concluídas, consolidadas, descartadas ou adiadas. Não há tarefas de melhoria ativas neste backlog. Uma caixa marcada indica que a disposição foi registrada, enquanto o texto descreve se houve validação ou adiamento. Os gates para uma publicação futura estão em [backlog-closure-plan.md](backlog-closure-plan.md). O estado central está em [current-release.md](../00-governance/current-release.md).
+
+**Gates preservados fora do backlog de melhorias:** CI remoto verde para um SHA imutável; identificação e publicação autorizada da revisão atual na HostGator com smoke HTTPS/WebSocket; revisão auditiva subjetiva e matriz Firefox/Edge. Nenhum desses resultados foi inferido a partir dos testes locais.
 
 ## Repriorização registrada em 2026-12-11 — referência histórica
 
@@ -28,40 +30,40 @@ Menu principal, fluxo separado de anfitrião, tela de convidado por link e fundo
 - [x] **UX-MENU-001:** transformar a tela inicial em menu de jogo, com wallpaper/arte temática no fundo e menu de ações no centro inferior. Garantir contraste, responsividade e foco de teclado.
 - [x] **UX-MENU-002:** separar criação de sala e entrada por convite em telas/rotas distintas.
 - [x] **UX-MENU-003:** ao abrir link compartilhado (`roomId`), mostrar somente entrada de nick e ação de confirmar prontidão; sem formulário de criação ou configuração de sala.
-- [ ] **UX-MENU-004** - Fluxo de convite e início coberto em Chromium. Convite encerrado conferido manualmente. Falta automatizar erro e carregamento.
+- [x] **UX-MENU-004** - Fluxo de convite cobre erro, carregamento e nova tentativa em `apps/web/e2e/multiplayer.spec.ts`. Chrome local passou no teste direcionado e na suíte completa de 26/26 em 15/12. Ver [e2e-validation.md](e2e-validation.md).
 
 ### P1 — Possibilidades de melhoria da partida online
 
 - [x] **NET-E2E-001:** E2E Chromium com duas páginas na mesma sala, nicknames distintos e lados/posições opostos antes e depois do início. IDs de sessão não são expostos ao cliente e não são assertados diretamente.
-- [ ] **NET-E2E-002:** enviar movimento contínuo de ambos os jogadores, confirmar que ambos se movem no lado correto, que soltar as teclas para o deslocamento e que não há saltos/teleportes visíveis.
+- [x] **NET-E2E-002:** concluído em `apps/web/e2e/multiplayer.spec.ts`: ambos se movem, soltar a tecla interrompe o deslocamento e os dois clientes convergem. A revisão visual de continuidade foi feita em duas abas Chrome locais em 15/12; veja NET-BUG-002 e [manual-playtest.md](manual-playtest.md).
 - [x] **NET-E2E-003:** validar sincronização da transição de lobby para partida, placar e posição inicial a partir dos dois clientes.
-- [ ] **NET-BUG-001:** corrigir posicionamento/atribuição de lado caso a reprodução confirme jogadores no mesmo lado.
-- [ ] **NET-BUG-002:** investigar e corrigir a falta de fluidez observada no movimento, medindo estado autoritativo, predição local, reconciliação e interpolação.
+- [x] **NET-BUG-001:** encerrado sem correção porque não foi reproduzido em 13/12. O E2E mantém regressão para lados opostos e parada por perda de foco. Ver [e2e-validation.md](e2e-validation.md).
+- [x] **NET-BUG-002:** falta de fluidez não reproduzida em 15/12. Em duas abas, quatro amostras a cada 300 ms mostraram avanço contínuo e posições idênticas nos dois clientes; o E2E confirmou convergência. Nenhuma alteração de movimento foi necessária. Limitação: Chrome local, duas abas e uma máquina, sem latência de internet.
 - [x] **NET-BUG-003:** saída voluntária não deve exibir encerramento inesperado (`4000`) como erro; distinguir encerramento normal de falha/reconexão.
 - [x] **NET-E2E-004:** salvar rastros/screenshot em falhas e repetir a suíte depois das correções; registrar resultados em [validação E2E online](e2e-validation.md). A execução Chromium de 2026-12-12 passou em 9/9.
 
 Em 13/12/2026, NET-BUG-001 não foi reproduzido. A perda de foco envia movimento zero. O teste de parada por perda de foco do convidado foi adicionado. Medições adicionais de continuidade quadro a quadro ficam para planejamento futuro. Ver [registro](e2e-validation.md).
 
 - [x] REC-001 a REC-004 e REC-006 — Pausa, prazo, vitória por expiração, retomada do ponto com placar e recarga da página em Chrome local.
-- [ ] REC-005 — Restauração implementada. Stamina conferida após Time Slow. Validar também energia e recargas não nulas em ponto posterior.
+- [x] REC-005 — cenário E2E de ponto posterior em `local-rooms.spec.ts`. Com 5% de energia e cerca de 15,9 s de cooldown no início do ponto, a reconexão preservou energia e tempo restante nos dois clientes. Ver [e2e-validation.md](e2e-validation.md).
 - [x] Partida curta online de um game com saques sem devolução e vencedor nos dois clientes.
 - [x] Validar saque e duas devoluções no mesmo rally. Em cenário separado, validar a alternância do sacador e uma melhor de três sets de um game até 2–1.
-- [x] RUL-020 — Troca de lados, direção do saque e formatos de 3 e 6 games validados com dois clientes locais.
+- [x] RUL-020 — troca física de lados, direção do saque e formatos de 3 e 6 games validados a cada início de game nos dois clientes locais em 15/12. Ver [e2e-validation.md](e2e-validation.md).
 
 ### P3 — Possibilidades de melhoria de qualidade
 
 - [x] Medir /health e verificar dez partidas simultâneas, isolamento e interrupção por saída. Ver [resultados](e2e-validation.md).
 - [x] Exercitar carga local por mais de dois minutos e medir avanço do contador de simulação com passo fixo.
 - [x] Separar Rapier da cena de treino e validar o carregamento do build no Chrome.
-- [ ] Validar Nginx, cache HTTP e compressão em ambiente controlado. Repetir matriz em Chrome, Edge e Firefox, testar alertas, restauração e rollback.
+- [x] **Disposto em 15/12/2026:** `nginx -t`, cache do `index.html` e gzip/cache imutável de bundle passaram em Nginx temporário Docker com o build local. Edge/Firefox, alertas remotos e rollback na VPS foram adiados. Não houve publicação.
 
 ### Possibilidades futuras de gameplay e operação
 
 - [x] **GAME-BUG-001:** o E2E anterior carregava o smash depois da janela de aproximação e combinava carga máxima com alvo curto, para o qual a trajetória segura não estava disponível. O cenário agora sincroniza a bola na janela de contato, mira fundo e usa carga parcial; o smash retorna a bola e a suite cobre velocidade e stamina.
-- [ ] Completar o ciclo de regras (saque, rally, faltas, pontuação, games/sets e troca de lados) com duas sessões online.
-- [ ] Corrigir e priorizar bugs visuais/interacionais reportados em playtests.
+- [x] Completar o ciclo de regras com duas sessões online. Saque, rally, faltas, pontuação, melhor de três, 3/6 games, vencedor e troca física de lados passaram em `local-rooms.spec.ts` em 15/12. Ver [e2e-validation.md](e2e-validation.md).
+- [x] **Descartado em 15/12/2026:** item genérico sem defeito reproduzível. O rebrand foi aceito. Abrir nova tarefa apenas com passos, evidência e componente afetado.
 - [x] Integrar poderes e regras autoritativas. Aceite em ART-REBRAND-008.
-- [ ] Exercitar carga, compatibilidade, reconexão e recuperação operacional da VPS; documentar evidência.
+- [x] **Disposto em 15/12/2026:** health local, dez salas/vinte clientes, reconexão e reinício de processo foram validados. Não representam carga máxima nem recuperação da VPS. Compatibilidade adicional e operação remota ficam para o gate de publicação.
 
 Itens sem atualização de estado são referências históricas. Os estados abaixo registram implementação e evidência daquela etapa; eles não reabrem a versão atual.
 
@@ -115,15 +117,15 @@ Este backlog é a lista oficial de tarefas do projeto; não foi encontrado um ar
 
 Os itens abaixo descreviam o estado conhecido naquela data. Permanecem como histórico e ideias para uma etapa futura, sem reabrir a versão atual.
 
-- [ ] Fechar a fatia jogável: substituir a zona AABB provisória por colisão ligada à animação da raquete, validar saque e troca de lados em playtest, e validar/tunar a predição e reconciliação em dois clientes.
-- [ ] Validar manualmente o lobby em dois navegadores e testar acesso de dois dispositivos pela internet.
-- [ ] Histórico de 10/12: Hostinger constava como provedor aprovado e HostGator estava em planejamento. A primeira versão foi posteriormente implantada na HostGator. A diferença entre o requisito original e a implantação atual está documentada em [current-release.md](../00-governance/current-release.md).
-- [ ] Automatizar provisionamento/configuração e publicação da VPS, health check, TLS, logs, reversão e validação de conexão externa.
-- [ ] Validar a instalação limpa de dependências em CI/ambiente Linux e executar health check/integração após o deploy; esta rodada comprovou build/typecheck, sem iniciar o processo de servidor.
-- [ ] Adicionar integração de sala com dois clientes, E2E e teste de rede; os testes atuais cobrem componentes isolados, não conexão real.
-- [ ] Validar o limite bruto de 4 KiB com handshake/patch Colyseus e medir comportamento de input sob atraso/perda; janela de `tick`, teto decodificado e rate limits já estão conectados.
-- [ ] Medir custo do Rapier por sala e frequência efetiva dos ticks; a prova Node confirmou somente criação, um passo e descarte de um mundo.
-- [ ] Completar fases 5-10 do roadmap; regras completas, cinco poderes, arte final, balanceamento, compatibilidade/carga e publicação continuam abertas.
+- [x] **Consolidado em 15/12/2026:** descartado o acoplamento novo entre animação e colisão, que alteraria a física aceita. Saque e lados permanecem cobertos no ciclo de regras. Predição/reconciliação foi consolidada em NET-BUG-002 e o transporte em NET-E2E-004/validação de 4 KiB.
+- [x] **Disposto em 15/12/2026:** duas sessões locais passaram nos E2E. Navegadores distintos, dispositivos distintos e Internet pública ficam adiados para o smoke da revisão atual, após autorização de publicação.
+Registro histórico de 10/12: Hostinger constava como provedor aprovado e HostGator estava em planejamento. A primeira versão foi posteriormente implantada na HostGator. A diferença entre o requisito original e a implantação atual está documentada em [current-release.md](../00-governance/current-release.md).
+- [x] **Disposto em 15/12/2026:** manter o acionamento manual SSH e o script versionado. Automação ampliada foi descartada. Rollback de produção e validação externa permanecem documentados para uma operação futura.
+- [x] **Disposto em 15/12/2026:** CI remoto consultado, com falha E2E ao usar dois workers. O workflow foi alterado para executar `scripts/test-local.mjs` em série com health check e os 28 cenários. Nova execução Linux remota e health após deploy continuam gates futuros.
+- [x] **Consolidado em 15/12/2026:** `multiplayer.spec.ts` e `local-rooms.spec.ts` já exercitam salas com dois clientes, movimento, saída e partidas. A limitação de atraso/perda de rede segue na tarefa de 4 KiB.
+- [x] Validar o limite bruto de 4 KiB com handshake, patches e input sob condições controladas. O teste `frames Colyseus ficam abaixo de 4 KiB com latência e perda de input` observou 99 quadros, máximo 1.126 bytes, 60 ms por direção e uma entrada de movimento descartada; o comando seguinte sincronizou nos dois clientes. Ver [e2e-validation.md](e2e-validation.md). Não equivale a perda aleatória de pacotes TCP nem a rede de internet.
+- [x] **Consolidado em 15/12/2026:** frequência observada em 47,14 Hz com passo por chamada e 59,96 Hz com acumulador, além do teste local de dez salas. Descartada a medição de custo por sala por não haver alvo aprovado de capacidade. Ver [e2e-validation.md](e2e-validation.md).
+Registro histórico de 10/12: o plano antigo listava as fases 5-10 e regras, poderes, arte, balanceamento, compatibilidade, carga e publicação como abertas. Essa sequência foi superada pelo encerramento da versão atual em 14/12. Os itens adiados permanecem referências para planejamento futuro, sem definir o estado atual do jogo.
 
 ## Catálogo de requisitos e histórias
 
@@ -2361,10 +2363,10 @@ Como participante ou responsável pelo sistema, quero que contratos, critérios 
 - Não participa de física nem de pontuação. Testes automatizados passaram; revisar visualmente brilho e largura em uma partida conectada.
 ## Possíveis melhorias futuras da partida online
 
-- [ ] Playtest conectado em dois clientes: sincronizacao de swing, interpolacao de bola/rastro e feedback sonoro.
-- [ ] Validar desbloqueio e nivel dos efeitos Web Audio em navegadores alvo.
-- [ ] Definir e implementar audio ambiente da quadra conforme o requisito de sons por cenario, respeitando a regra de nao usar musica durante partidas.
-- [ ] Reduzir tamanho dos chunks 3D do frontend e reavaliar impacto no carregamento.
+- [x] **Disposto em 15/12/2026:** duas sessões locais e o movimento visual passaram. Playtest subjetivo de swing, bola/rastro e feedback sonoro foi adiado, pois a captura de áudio não está disponível e o jogo atual foi declarado final.
+- [x] **Disposto em 15/12/2026:** Chrome passou nos testes de gesto, volume, silêncio, persistência e encerramento. Edge e Firefox não foram executados e ficam adiados.
+- [x] **Concluído:** áudio ambiente por cenário e ausência de música estão implementados. E2E confirma início após gesto e parada ao sair do treino e multiplayer; a avaliação auditiva continua separada.
+- [x] **Descartado em 15/12/2026:** lazy loading e separação de Rapier já foram implementados. Não há orçamento aprovado de bytes ou tempo de carregamento. Manter os resultados e avisos registrados em [e2e-validation.md](e2e-validation.md).
 
 ### Diagnostico dos chunks 3D - 2026-12-10
 
@@ -2417,26 +2419,26 @@ Como participante ou responsável pelo sistema, quero que contratos, critérios 
 
 A versão atual inclui publicidade na arena. Os itens abaixo são possibilidades de melhoria para planejamento futuro. [Plano, dimensões e critérios de referência](arena-marketing.md).
 
-- [ ] US-MKT-001 — Agrupar as placas existentes em esquerda, direita e fundo adversário no treino e online.
-- [ ] US-MKT-002 — Preparar três artes Tennis Duel e validar o formato de entrega.
-- [ ] US-MKT-003 — Alternar imagens por zona com transições suaves e opção de movimento reduzido.
-- [ ] US-MKT-004 — Permitir cadastrar parceiros por configuração e recuperar a arte padrão em caso de falha.
-- [ ] US-MKT-005 — Validar leitura, enquadramento, desempenho e continuidade da partida.
+- [x] US-MKT-001 — Implementado em `CourtStands`, compartilhado por `Court` e `OnlineMatchScreen`, com zonas laterais e de fundo no treino e online.
+- [x] **US-MKT-002 descartado em 15/12/2026:** não há parceiro, campanha ou entrega de arte aprovada.
+- [x] **US-MKT-003 descartado em 15/12/2026:** rotação e transições de campanha são expansão sem parceiro aprovado.
+- [x] **US-MKT-004 descartado em 15/12/2026:** cadastro de parceiros e carregamento externo não pertencem ao escopo aceito desta versão.
+- [x] **US-MKT-005 consolidado em 15/12/2026** com o aceite do rebrand. Reabrir somente perante uma campanha ou falha visual reproduzível.
 
 
 ## EP-19 - Áudio e ambientação sonora
 
 A versão atual inclui efeitos e torcida com volumes separados, silêncio global persistente, variação por golpe e sons de partida documentados em [e2e-validation.md](e2e-validation.md). Avaliações e alterações de áudio ficam para planejamento futuro.
 
-- [ ] US-AUD-001 - Ouvir passos sincronizados com deslocamento, corrida e mergulho do personagem.
-- [ ] US-AUD-002 - Ouvir impactos distintos para saque, forehand, backhand, smash, rede e erros de timing.
-- [ ] US-AUD-003 - Ouvir quiques com variacao leve conforme quadra, altura e velocidade.
-- [ ] US-AUD-004 - Ouvir atmosfera de arena discreta durante o jogo e reacoes graduais do publico em rally longo e ponto decisivo.
-- [ ] US-AUD-005 - Ouvir aplausos ao encerrar um set e reacao apropriada ao fim da partida.
+- [x] **US-AUD-001 consolidado em 15/12/2026:** `playStep()` acompanha mudanças de passada no treino e no online. E2E Chrome observou o início de uma amostra após movimento. Áudio dedicado ao mergulho não foi incluído nesta versão final.
+- [x] **US-AUD-002 consolidado em 15/12/2026:** o código mapeia qualidade do golpe, eventos de bola e timbre por tipo de swing. `game-audio.test.ts` cobre os cues e a suíte completa segue registrada em [e2e-validation.md](e2e-validation.md). Novas amostras ficam fora do escopo.
+- [x] **US-AUD-003 descartado em 15/12/2026:** variação por superfície, altura e velocidade não está em requisito aprovado. O quique atual usa a amostra existente e a escala de tempo.
+- [x] **US-AUD-004 consolidado em 15/12/2026:** o ambiente da arena inicia após gesto, encerra ao sair e a torcida aumenta por fase de ponto/game/set/partida. Vitest e E2E cobrem o mapeamento e o ciclo. A mixagem não foi aprovada por escuta nesta sessão.
+- [x] **US-AUD-005 consolidado em 15/12/2026:** `between-sets` e `match-over` usam reações progressivas da torcida, cobertas por `game-audio.test.ts`. Nenhuma amostra foi adicionada.
 - [x] US-AUD-006 - Disponibilizar controles independentes para efeitos, ambiente e publico, com opcao de silenciar.
-- [ ] US-AUD-007 - Respeitar desbloqueio de audio do navegador, movimento reduzido, desempenho e continuidade do jogo.
-- [ ] US-AUD-008 - Pesquisar bibliotecas de audio web e acervos com licenca clara, testar candidatos e registrar atribuicao, restricoes e arquivos selecionados antes da integracao.
-- [ ] US-AUD-009 - Validar mixagem, repeticao de passos, latencia, variacao de quique, transicoes Time Slow e comportamento em navegadores suportados.
+- [x] **US-AUD-007 consolidado em 15/12/2026:** o desbloqueio espera gesto, os controles independentes e mute persistem, e o áudio termina ao sair da arena. Redução de movimento pertence à animação visual. Chrome verificado; Edge e Firefox permanecem sem validação nesta sessão.
+- [x] **US-AUD-008 concluído em 15/12/2026:** inventário e licenças dos cinco OGG registrados em [e2e-validation.md](e2e-validation.md). Kenney RPG Audio consta como CC0 e Applause ii como domínio público. Nenhuma biblioteca ou asset novo foi incluído.
+- [x] **US-AUD-009 adiado em 15/12/2026:** E2E confirma ciclo e início das amostras no Chrome. Avaliação de mixagem, repetição e qualidade auditiva depende de escuta em navegador, indisponível nesta sessão. Reabrir somente no próximo planejamento com navegador e critério de audição definidos.
 
 ### Tarefas de pesquisa e integracao
 
