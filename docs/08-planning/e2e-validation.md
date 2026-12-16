@@ -269,3 +269,10 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - A segunda rebatida agora espera o primeiro retorno do robô e o ponto previsto de contato dentro do mesmo loop no navegador. Isso elimina a espera entre o contador de retorno e o acompanhamento da bola. A segunda tentativa continua restrita à mesma bola do rally e ao contato previsto; nenhuma regra de jogo mudou.
 - O cenário do robô passou em 3/3 repetições locais. O health check fez 40 requisições, concorrência 4, p50 2,02 ms, p95 7,04 ms e máximo 18,26 ms. `pnpm typecheck` passou em 10/10 tarefas e `git diff --check` passou. A suíte integrada completa não foi repetida.
 - O CI #24 permanece vermelho; a revisão atual precisa passar no runner Linux com Node 24. Chrome local, Node 26.4.0 e pnpm 10.32.1 foram usados nos testes direcionados. Nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — CI Linux completo após CI #25
+
+- A [execução remota #25](https://github.com/eduardosht/tenis-game/actions/runs/49928284353), no commit `ec83db6`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), instalação do Chromium, health check e E2E Chromium (28/28). O cenário do robô e o de saque passaram. Esta é a primeira execução Linux verde desta série de validação.
+- O health check remoto fez 40 requisições, concorrência 4, p50 6,89 ms, p95 18,29 ms e máximo 55,56 ms. São medidas do runner GitHub em loopback, não da VPS ou da Internet.
+- A correção espera o retorno do robô e o ponto previsto de contato dentro do loop do navegador. Ela altera apenas a observação E2E. Nenhuma regra, física, protocolo, poder ou cooldown mudou.
+- A execução local do cenário completo do robô passou em 3/3. A última suíte integrada local completa não foi repetida nesta revisão; o CI Linux no Node 24 foi o gate que passou. A chave de deploy HostGator não está disponível nesta máquina e nenhum deploy foi feito.
