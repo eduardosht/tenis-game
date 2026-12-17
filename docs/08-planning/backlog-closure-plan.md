@@ -3,7 +3,7 @@
 > Para a execução futura, use `superpowers:executing-plans` ou `superpowers:subagent-driven-development`. As etapas abaixo têm caixas de acompanhamento.
 
 **Data:** 16/12/2026
-**Estado:** as 33 disposições e validações locais estão concluídas. A execução CI #31 passou 28/28 E2E, Vitest (190/190), typecheck (10/10), build (6/6) e health no SHA `c38681f`. O teste de mergulho corrigido espera uma bola em queda real e ao alcance; passou em 5/5 local. A revisão documental deste resultado ainda precisa de CI Linux verde. O acesso à VPS pelo alias `fujisys-vps` foi confirmado; o `sudo` administrativo exige senha interativa. Revisão auditiva e matriz de navegadores continuam adiadas.
+**Estado em 17/12/2026:** as 33 disposições e validações planejadas estão concluídas. CI #32/#33 passou na revisão de código; CI #34 e #35 também terminou verde após reruns documentais. A revisão `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b` foi publicada como release `20261217011459`; o serviço `tennis-duel` está ativo e o health local responde OK. O smoke HTTPS e a partida em duas sessões estão registrados neste plano, no guia de produção e em `e2e-validation.md`. O rollback integral, a avaliação auditiva e a matriz Edge/Firefox continuam adiados.
 
 ## Objetivo
 
@@ -28,8 +28,8 @@ React, TypeScript, Vite, React Three Fiber, Rapier, Colyseus, pnpm e Playwright,
 - Requisitos `APPROVED` permanecem vinculantes. Requisitos `RECOMMENDED` podem ser descartados. Questões `TBD` serão investigadas e qualquer mudança de regra, física, protocolo ou operação que se torne necessária terá revisão própria.
 - Preservar servidor autoritativo, privacidade e a stack existente. Não adicionar banco, microsserviços, bibliotecas de áudio ou outros pacotes.
 - Se uma correção de código for aprovada, escrever primeiro o teste que falha, confirmar a falha e implementar a menor correção compatível com o requisito aprovado.
-- HostGator recebeu a primeira versão, não o código atual. A publicação da revisão atual é um gate separado e exige autorização operacional antes da execução. A escolha Hostinger que permanece aprovada na matriz não será alterada neste plano.
-- A revisão publicada na HostGator continua desconhecida. Não tratar testes locais como validação da implantação atual.
+- No início do plano (16/12), HostGator tinha a primeira versão. A publicação da revisão atual foi autorizada e concluída em 17/12; a escolha Hostinger aprovada na matriz não foi alterada.
+- A revisão publicada está identificada: `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b`, release `20261217011459`. CI pós-merge e smoke público estão registrados no guia de produção e no histórico E2E; os limites desses testes permanecem explícitos.
 
 ## Focos de revisão
 
@@ -180,7 +180,7 @@ O encerramento exige uma disposição registrada para cada item aberto, resultad
 ## Estado final e pendências futuras — 17/12/2026
 
 - As 33 tarefas do backlog receberam disposição e nenhuma ficou ativa para esta versão.
-- O CI #32 passou na PR e o CI #33 passou após o merge na `main`, incluindo 190/190 testes, typecheck 10/10, build 6/6, health e E2E Chromium 28/28.
+- CI #32 (PR de código) e #33 (merge na `main`) passaram 190/190 testes, typecheck 10/10, build 6/6, health e E2E Chromium 28/28. Na PR documental #2, a execução #34 passou em 28/28 no rerun final e o CI pós-merge #35 passou em 28/28 no rerun final. As tentativas iniciais de #34 e #35 tiveram falhas intermitentes nos E2E do robô/animação; não houve alterações de código entre os reruns.
 - A revisão `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b` está publicada na VPS HostGator como release `20261217011459`; a validação de serviço, HTTPS e partida com duas sessões foi registrada em `docs/07-infrastructure/production-and-migration-guide.md` e `docs/08-planning/e2e-validation.md`.
 - O rollback integral na VPS ainda não foi exercido. O procedimento está documentado; reverter apenas o frontend pode torná-lo incompatível com o servidor.
 - Escuta subjetiva de áudio e validação em Edge/Firefox continuam adiadas. O smoke público usou duas sessões na mesma máquina/rede. A sondagem `GET /matchmake/available/match` retornou 404, mas o caminho efetivo de criação e entrada por convite passou.
