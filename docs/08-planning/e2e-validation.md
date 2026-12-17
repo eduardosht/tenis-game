@@ -297,3 +297,10 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - O helper aceitava `robotReturns >= 1`, sem comparar com o contador já observado após a primeira rebatida. Ele agora exige `firstHit.robotReturns + 1`, mantendo o filtro da mesma bola (`ballsLaunched`). A mensagem de timeout também registra o contador inicial e final, alvo do robô e previsão de contato para diagnóstico. Nenhuma regra, física ou estado de gameplay mudou.
 - Com essa revisão local, o cenário passou em 5/5 repetições; `pnpm typecheck` passou em 10/10 e `git diff --check` passou. Health local: 40 requisições, concorrência 4, p50 2,09 ms, p95 6,57 ms e máximo 18,04 ms. A suíte local completa não foi repetida.
 - O commit com a correção aguarda nova CI Linux; o CI #28 permanece vermelho. O alias SSH `fujisys-vps` conectou à VPS como `deploy`; o checkout `/home/tennis-game-vps-deploy/tenis-game` está limpo em `main` no SHA `6b7e884`, o serviço `tennis-duel` está ativo e o `/health` local responde `ok`. `sudo` administrativo exige senha interativa. Nenhum deploy foi feito.
+
+### 16/12/2026 — CI Linux completo após CI #29
+
+- A execução remota [CI #29](https://github.com/eduardosht/tenis-game/actions/runs/49936981932), no SHA `4c46bcd`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), instalação do Chromium, health check e E2E Chromium (28/28) em 8,2 minutos.
+- Health no runner Linux: 40 requisições, concorrência 4, p50 6,48 ms, p95 28,04 ms e máximo 68,86 ms. Essas medições são de loopback no runner, não da VPS ou da Internet.
+- A correção exige uma devolução do robô posterior à primeira rebatida do rally atual. O cenário passou em 5/5 local antes da execução. Nenhuma regra, física ou estado de gameplay mudou.
+- A atualização deste registro gera outro SHA, que também precisa passar no CI. O SSH para a VPS foi confirmado pelo alias `fujisys-vps`; o `sudo` administrativo exige senha interativa. Nenhum deploy foi feito.
