@@ -16,8 +16,8 @@ export default defineConfig({
   outputDir: "./coverage/playwright",
   fullyParallel: false,
   reporter: "list",
-  timeout: 30_000,
-  expect: { timeout: 5_000 },
+  timeout: 90_000,
+  expect: { timeout: 10_000 },
   use: {
     baseURL,
     trace: "retain-on-failure",

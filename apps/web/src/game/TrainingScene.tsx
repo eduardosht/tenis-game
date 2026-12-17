@@ -27,6 +27,7 @@ import { trainingDefaults } from "@tennis-duel/game-config";
 import { GAMEPLAY_CAMERA } from "./gameplay-camera";
 import { createTrainingPhysicsWorld } from "@tennis-duel/game-physics/training-world";
 import { Court } from "./Court";
+import { isE2EFastRender } from "./render-mode";
 import { TennisShoe } from "./TennisShoe";
 import { getTrainingAccuracy, TRAINING_ABILITY_IDS, useTrainingStore, type AbilityId } from "./training-store";
 import { attachTrainingTestApi } from "./training-test-api";
@@ -242,10 +243,10 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
       }}
       onContextMenu={(event) => event.preventDefault()}>
       <Canvas
-        shadows="percentage"
-        dpr={[1, 1.5]}
+        shadows={isE2EFastRender ? false : "percentage"}
+        dpr={isE2EFastRender ? 0.5 : [1, 1.5]}
         camera={{ position: GAMEPLAY_CAMERA.position, fov: GAMEPLAY_CAMERA.fov, near: 0.1, far: 100 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
+        gl={{ antialias: !isE2EFastRender, powerPreference: isE2EFastRender ? "low-power" : "high-performance" }}
       >
         <color attach="background" args={["#9fd4e5"]} />
         <fog attach="fog" args={["#bed9d2", 37, 108]} />
@@ -255,7 +256,7 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
           color="#fff1d4"
           position={[-8, 16, 6]}
           intensity={2.35}
-          castShadow
+          castShadow={!isE2EFastRender}
           shadow-mapSize={[1024, 1024]}
           shadow-camera-left={-16} shadow-camera-right={16}
           shadow-camera-top={16} shadow-camera-bottom={-16}
@@ -961,7 +962,7 @@ function TrainingWorld({
 
   return (
     <>
-      <Court canRotateAds={() => !runtimeRef.current?.ballActive} showLauncher={mode === "rally"} onPointerDown={onPointerDown} onPointerMove={onPointerMove} />
+      <Court canRotateAds={() => !runtimeRef.current?.ballActive} showLauncher={mode === "rally"} showAudience={!isE2EFastRender} onPointerDown={onPointerDown} onPointerMove={onPointerMove} />
       <TrainingDashTrail runtimeRef={runtimeRef} />
       <group ref={playerRef}>
           {recovering && <RecoveryPulse />}

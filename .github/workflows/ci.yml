@@ -12,7 +12,7 @@ jobs:
   verify:
     name: Install, test, typecheck and build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -44,8 +44,8 @@ jobs:
       - name: Install Chromium for browser tests
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Run browser end-to-end tests
-        run: pnpm test:e2e
+      - name: Run local health check and browser end-to-end tests
+        run: node scripts/test-local.mjs --project=chromium --workers=1
 
       - name: Upload browser test evidence
         if: failure()

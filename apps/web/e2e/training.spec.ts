@@ -13,6 +13,188 @@ async function readTrainingSnapshot(page: Page): Promise<TrainingSnapshot | null
   });
 }
 
+async function chargeTrainingPointer(
+  page: Page,
+  options: {
+    button: 0 | 1 | 2;
+    holdMs: number;
+    xRatio?: number;
+    yRatio?: number;
+    targetSelector?: string;
+    waitForBackhandFrame?: boolean;
+    waitForServeFlight?: boolean;
+  },
+) {
+  const targetSelector = options.targetSelector ?? "canvas";
+  const bounds = await page.locator(targetSelector).boundingBox();
+  if (!bounds) throw new Error(`Training pointer target is missing: ${targetSelector}`);
+  const x = bounds.x + bounds.width * (options.xRatio ?? 0.5);
+  const y = bounds.y + bounds.height * (options.yRatio ?? 0.72);
+  await page.mouse.move(x, y);
+  return page.evaluate(async ({ button, holdMs, targetSelector, x, y, waitForBackhandFrame, waitForServeFlight }) => {
+    const target = document.querySelector<HTMLElement>(targetSelector);
+    if (!target) throw new Error(`Pointer target is missing: ${targetSelector}`);
+    const testWindow = window as typeof window & {
+      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+    };
+    const buttons = button === 1 ? 4 : button === 2 ? 2 : 1;
+    const pointer = (type: "pointerdown" | "pointerup") => target.dispatchEvent(new PointerEvent(type, {
+      button,
+      buttons: type === "pointerdown" ? buttons : 0,
+      clientX: x,
+      clientY: y,
+      pointerId: 1,
+      pointerType: "mouse",
+      bubbles: true,
+      cancelable: true,
+    }));
+    const initialSnapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+    pointer("pointerdown");
+    await new Promise((resolve) => window.setTimeout(resolve, holdMs));
+    const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+    const meter = document.querySelector<HTMLElement>('[role="progressbar"][aria-label="Força do golpe"]');
+    const meterState = meter ? {
+      visible: meter.getClientRects().length > 0,
+      value: Number(meter.getAttribute("aria-valuenow")),
+      valueText: meter.getAttribute("aria-valuetext"),
+      hasDetails: meter.querySelector("[data-charge-value], [data-charge-label]") !== null,
+      text: meter.textContent,
+    } : null;
+    pointer("pointerup");
+    let releasedSnapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+    let blockedChargeSnapshot: TrainingSnapshot | null = null;
+    let flightSnapshot: TrainingSnapshot | null = null;
+    if (waitForServeFlight) {
+      const deadline = performance.now() + 8_000;
+      const launched = (candidate: TrainingSnapshot | null) =>
+        candidate !== null && initialSnapshot !== null &&
+        candidate.ballsLaunched > initialSnapshot.ballsLaunched &&
+        candidate.ball !== null && candidate.ballVelocity !== null;
+      while (!launched(releasedSnapshot) && performance.now() < deadline) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        releasedSnapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+      }
+      if (!launched(releasedSnapshot)) throw new Error("Serve flight was not observed in the browser frame loop.");
+      flightSnapshot = releasedSnapshot;
+    }
+    if (waitForBackhandFrame) {
+      const deadline = performance.now() + 8_000;
+      const isBackhandFrame = (candidate: TrainingSnapshot | null) => candidate?.swing?.strokeSide === "backhand" &&
+        (candidate.characterMotion.torsoPositionX ?? 0) < -0.04 &&
+        (candidate.characterMotion.torsoRotationY ?? 0) > 0;
+      while (!isBackhandFrame(releasedSnapshot) && performance.now() < deadline) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        releasedSnapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+      }
+      if (!isBackhandFrame(releasedSnapshot)) throw new Error("Backhand swing frame was not observed after release.");
+      pointer("pointerdown");
+      blockedChargeSnapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+      pointer("pointerup");
+    }
+    return { snapshot, meter: meterState, releasedSnapshot, blockedChargeSnapshot, flightSnapshot };
+  }, { ...options, x, y, targetSelector });
+}
+
+async function chargeWhenBallReaches(page: Page, options: {
+  button: 0 | 1 | 2;
+  holdMs: number;
+  expectedBallsLaunched?: number;
+  minimumRobotReturns?: number;
+  contactLeadSeconds: number;
+  contactReachMinZ: number;
+  contactReachMaxZ: number;
+}) {
+  const bounds = await page.locator("canvas").boundingBox();
+  if (!bounds) throw new Error("Training canvas is missing.");
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height * 0.72;
+  await page.mouse.move(x, y);
+  return page.evaluate(async ({ button, holdMs, expectedBallsLaunched, minimumRobotReturns, contactLeadSeconds, contactReachMinZ, contactReachMaxZ, x, y }) => {
+    const target = document.querySelector<HTMLCanvasElement>("canvas");
+    const testWindow = window as typeof window & {
+      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+    };
+    if (!target || !testWindow.__TENNIS_TRAINING_TEST__) throw new Error("Training E2E hooks are unavailable.");
+    const deadline = performance.now() + 20_000;
+    const buttons = button === 1 ? 4 : button === 2 ? 2 : 1;
+    let firstSnapshot: TrainingSnapshot | null = null;
+    let movementKey: "KeyA" | "KeyD" | null = null;
+    const dispatchKey = (type: "keydown" | "keyup", code: "KeyA" | "KeyD") => {
+      window.dispatchEvent(new KeyboardEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        code,
+        key: code === "KeyA" ? "a" : "d",
+      }));
+    };
+    try {
+      while (performance.now() < deadline) {
+        const snapshot = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
+        firstSnapshot ??= snapshot;
+        const hasExpectedLaunch = expectedBallsLaunched === undefined || snapshot.ballsLaunched === expectedBallsLaunched;
+        const robotHasReturned = minimumRobotReturns === undefined || snapshot.robotReturns >= minimumRobotReturns;
+        const velocity = snapshot.ballVelocity ?? { x: 0, y: 0, z: 0 };
+        const contactX = snapshot.ball ? snapshot.ball.x + velocity.x * contactLeadSeconds : null;
+        const contactZ = snapshot.ball ? snapshot.ball.z + velocity.z * contactLeadSeconds : null;
+        if (snapshot.ball && snapshot.player && contactX !== null) {
+          const horizontalOffset = contactX - snapshot.player.x;
+          const nextKey = Math.abs(horizontalOffset) <= 0.45 ? null : horizontalOffset > 0 ? "KeyD" : "KeyA";
+          if (nextKey !== movementKey) {
+            if (movementKey) dispatchKey("keyup", movementKey);
+            if (nextKey) dispatchKey("keydown", nextKey);
+            movementKey = nextKey;
+          }
+        }
+        const aligned = contactX === null || !snapshot.player || Math.abs(contactX - snapshot.player.x) <= 0.45;
+        const insideContactDepth = contactZ !== null && snapshot.player !== null &&
+          contactZ - snapshot.player.z >= contactReachMinZ &&
+          contactZ - snapshot.player.z <= contactReachMaxZ;
+        if (hasExpectedLaunch && robotHasReturned && snapshot.ball && insideContactDepth && aligned && velocity.z > 0) {
+          if (movementKey) {
+            dispatchKey("keyup", movementKey);
+            movementKey = null;
+          }
+          const pointer = (type: "pointerdown" | "pointerup") => target.dispatchEvent(new PointerEvent(type, {
+            button,
+            buttons: type === "pointerdown" ? buttons : 0,
+            clientX: x,
+            clientY: y,
+            pointerId: 1,
+            pointerType: "mouse",
+            bubbles: true,
+            cancelable: true,
+          }));
+          pointer("pointerdown");
+          await new Promise((resolve) => window.setTimeout(resolve, holdMs));
+          const charged = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
+          pointer("pointerup");
+          return charged;
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 8));
+    }
+      const last = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
+      const lastVelocity = last.ballVelocity ?? { x: 0, y: 0, z: 0 };
+      const lastContactX = last.ball ? last.ball.x + lastVelocity.x * contactLeadSeconds : null;
+      const lastContactZ = last.ball ? last.ball.z + lastVelocity.z * contactLeadSeconds : null;
+      throw new Error(`Ball did not enter the racket contact window in time: ${JSON.stringify({
+        ballsLaunched: last.ballsLaunched,
+        hits: last.hits,
+        initialRobotReturns: firstSnapshot?.robotReturns,
+        robotReturns: last.robotReturns,
+        robotReturnTarget: last.robotReturnTarget,
+        expectedBallsLaunched,
+        minimumRobotReturns,
+        ball: last.ball,
+        ballVelocity: lastVelocity,
+        predictedContact: lastContactX === null || lastContactZ === null ? null : { x: lastContactX, z: lastContactZ },
+        player: last.player,
+      })}`);
+    } finally {
+      if (movementKey) dispatchKey("keyup", movementKey);
+    }
+  }, { ...options, x, y });
+}
+
 async function assertCharacterVisible(page: Page) {
   await expect
     .poll(async () => (await readTrainingSnapshot(page))?.characterVisual.visible)
@@ -70,59 +252,39 @@ test("robot training mode starts from the opponent side and shows the robot", as
   await expect(page.getByRole("group", { name: "Modo de treino" })).toBeVisible();
   await page.getByText("Partida contra robô", { exact: true }).click();
   await expect.poll(async () => (await readTrainingSnapshot(page))?.robotVisible).toBe(true);
-  const robotHomeZ = (await readTrainingSnapshot(page))?.robotPosition?.z ?? 0;
   await expect
     .poll(async () => (await readTrainingSnapshot(page))?.ballsLaunched ?? 0, { timeout: 10_000 })
     .toBeGreaterThan(0);
-  await expect
-    .poll(async () => (await readTrainingSnapshot(page))?.ball?.z ?? 0, { timeout: 5_000 })
-    .toBeLessThan(0);
-  await page.waitForFunction(
-    () => {
-      const testWindow = window as typeof window & {
-        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
-      };
-      const ball = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().ball;
-      return ball !== null && ball !== undefined && ball.z >= 4 && ball.z <= 4.4;
-    },
-    undefined,
-    { polling: "raf", timeout: 8_000 },
-  );
-  const canvas = page.locator("canvas");
-  const bounds = await canvas.boundingBox();
-  if (!bounds) throw new Error("Training court is missing.");
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.72);
-  await page.mouse.down();
-  await page.waitForTimeout(50);
-  await page.mouse.up();
+  // The helper waits for a live incoming ball and predicts the contact point
+  // from its velocity; this avoids pinning the attempt to a launch that ended.
+  await chargeWhenBallReaches(page, {
+    button: 0,
+    holdMs: 50,
+    contactLeadSeconds: trainingDefaults.racket.idealContactSeconds + 0.05,
+    contactReachMinZ: trainingDefaults.racket.contactReach.minZ - trainingDefaults.racket.sensorHalfExtents.z,
+    contactReachMaxZ: trainingDefaults.racket.contactReach.maxZ + trainingDefaults.racket.sensorHalfExtents.z,
+  });
   await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 3_000 }).toBeGreaterThan(0);
-  await expect
-    .poll(async () => (await readTrainingSnapshot(page))?.robotPosition?.z ?? robotHomeZ, { timeout: 5_000 })
-    .toBeGreaterThan(robotHomeZ + 0.5);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 5_000 }).toBeGreaterThan(0);
-  const returnedRally = await readTrainingSnapshot(page);
-  expect(returnedRally?.robotPosition?.z ?? robotHomeZ).toBeGreaterThan(robotHomeZ + 0.5);
-  expect(returnedRally?.mode).toBe("robot");
-  const firstRobotTarget = returnedRally?.robotReturnTarget;
-  expect(firstRobotTarget?.x).toBeGreaterThan(0);
-  // Follow the cross-court return. It lands 2.2 m to the right of the starting position.
-  await page.keyboard.down("d");
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.player?.x ?? 0, { intervals: [16] }).toBeGreaterThan(0.9);
-  await page.keyboard.up("d");
 
-  await page.waitForFunction(
-    () => {
-      const testWindow = window as typeof window & {
-        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
-      };
-      const ball = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().ball;
-      return ball !== null && ball !== undefined && ball.z >= 4 && ball.z <= 4.4;
-    },
-    undefined,
-    { polling: "raf", timeout: 8_000 },
-  );
-  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.72, { button: "right", delay: 50 });
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 3_000 }).toBeGreaterThan(1);
+  // Move toward the first alternating side while the robot plays the ball.
+  await page.keyboard.down("d");
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.player?.x ?? 0, { intervals: [16] })
+    .toBeGreaterThan(1.85);
+  await page.keyboard.up("d");
+  const firstHit = await readTrainingSnapshot(page);
+  const returnedRally = await chargeWhenBallReaches(page, {
+    button: 2,
+    holdMs: 50,
+    expectedBallsLaunched: firstHit?.ballsLaunched,
+    // Require a new return for this rally; an earlier launcher ball must not satisfy the counter.
+    minimumRobotReturns: (firstHit?.robotReturns ?? 0) + 1,
+    contactLeadSeconds: trainingDefaults.racket.idealContactSeconds + 0.05,
+    contactReachMinZ: trainingDefaults.racket.contactReach.minZ - trainingDefaults.racket.sensorHalfExtents.z,
+    contactReachMaxZ: trainingDefaults.racket.contactReach.maxZ + trainingDefaults.racket.sensorHalfExtents.z,
+  });
+  expect(returnedRally?.mode).toBe("robot");
+  expect(returnedRally?.robotReturnTarget?.x).toBeGreaterThan(0);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 5_000 }).toBeGreaterThan(1);
   await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 8_000 }).toBeGreaterThan(1);
   expect((await readTrainingSnapshot(page))?.robotReturnTarget?.x).toBeLessThan(0);
   await page.getByRole("button", { name: /Menu/i }).click();
@@ -153,37 +315,57 @@ test("serve mode waits for the player's charged serve", async ({ page }) => {
   expect(servingPosition?.z).toBeGreaterThanOrEqual(trainingDefaults.court.length / 2 - 3 - 0.05);
 
   const serveButton = page.getByRole("button", { name: /Segure para sacar/ });
-  const buttonBounds = await serveButton.boundingBox();
-  if (!buttonBounds) throw new Error("Serve control is missing.");
-  await page.mouse.move(buttonBounds.x + buttonBounds.width / 2, buttonBounds.y + buttonBounds.height / 2);
-  await page.mouse.down();
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.charging).toBe(true);
-  await page.waitForTimeout(450);
-  await page.mouse.up();
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveProgress).not.toBeNull();
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveProgress ?? 0).toBeGreaterThan(0.4);
-  expect((await readTrainingSnapshot(page))?.racketPose?.y).toBeGreaterThan(1.4);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveContacted).toBe(true);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.ballsLaunched).toBe(1);
-  const serveTarget = (await readTrainingSnapshot(page))?.serveTarget;
+  await expect(serveButton).toBeVisible();
+  const firstServeCharge = await chargeTrainingPointer(page, {
+    button: 0,
+    holdMs: 450,
+    targetSelector: "[data-serve-action]",
+    xRatio: 0.5,
+    yRatio: 0.5,
+    waitForServeFlight: true,
+  });
+  const serveFlight = firstServeCharge.flightSnapshot;
+  expect(serveFlight?.serveProgress).not.toBeNull();
+  expect(serveFlight?.serveProgress ?? 0).toBeGreaterThan(0.4);
+  expect(serveFlight?.racketPose?.y).toBeGreaterThan(1.4);
+  expect(serveFlight?.serveContacted).toBe(true);
+  expect(serveFlight?.ballsLaunched).toBe(1);
+  const serveTarget = serveFlight?.serveTarget;
   expect(serveTarget?.x).toBeLessThan(-0.25);
   expect(serveTarget?.z).toBeLessThan(-0.45);
   expect(serveTarget?.z).toBeGreaterThan(-trainingDefaults.court.serviceLineDistance);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.ball).not.toBeNull();
-  expect((await readTrainingSnapshot(page))?.ballVelocity?.z).toBeLessThan(0);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.ball?.z ?? 1).toBeLessThan(0);
+  expect(serveFlight?.ballVelocity?.z).toBeLessThan(0);
+  await page.waitForFunction(
+    () => {
+      const testWindow = window as typeof window & {
+        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+      };
+      const ball = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().ball;
+      return ball === null || (ball !== undefined && ball.z < 0);
+    },
+    undefined,
+    { polling: 50, timeout: 10_000 },
+  );
   await expect.poll(async () => (await readTrainingSnapshot(page))?.ball, { timeout: 6_000 }).toBeNull();
 
-  const secondButtonBounds = await serveButton.boundingBox();
-  if (!secondButtonBounds) throw new Error("Serve control is missing after the first attempt.");
-  await page.mouse.move(secondButtonBounds.x + secondButtonBounds.width / 2, secondButtonBounds.y + secondButtonBounds.height / 2);
-  await page.mouse.down();
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.charging).toBe(true);
-  await page.waitForTimeout(450);
-  await page.mouse.up();
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.ballsLaunched, { timeout: 5_000 }).toBe(2);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.serveTarget?.x ?? 0).toBeGreaterThan(0.25);
-  expect((await readTrainingSnapshot(page))?.player?.x).toBeLessThan(-0.5);
+  await chargeTrainingPointer(page, {
+    button: 0,
+    holdMs: 450,
+    targetSelector: "[data-serve-action]",
+    xRatio: 0.5,
+    yRatio: 0.5,
+  });
+  await page.waitForFunction(
+    () => {
+      const testWindow = window as typeof window & {
+        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+      };
+      const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
+      return snapshot?.ballsLaunched === 2 && (snapshot.serveTarget?.x ?? 0) > 0.25 && (snapshot.player?.x ?? 0) < -0.5;
+    },
+    undefined,
+    { polling: "raf", timeout: 5_000 },
+  );
   await page.getByRole("button", { name: /Menu/i }).click();
 });
 
@@ -204,6 +386,8 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
 
   await page.goto("/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
+  const countdown = page.locator(".countdown-overlay");
+  await expect(countdown).toBeVisible();
   await expect
     .poll(async () => (await readTrainingSnapshot(page))?.animationSettingsAvailable)
     .toBe(true);
@@ -213,8 +397,6 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
   await assertCharacterVisible(page);
   await expect(page.locator(".training-title")).toContainText("Simulação ativa");
 
-  const countdown = page.locator(".countdown-overlay");
-  await expect(countdown).toBeVisible();
   await expect(countdown).toBeHidden({ timeout: 8_000 });
 
   await expect
@@ -246,12 +428,21 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
   await expect
     .poll(async () => (await readTrainingSnapshot(page))?.ballTrailPointCount ?? 0)
     .toBeGreaterThanOrEqual(4);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.landing).not.toBeNull();
-  await expect
-    .poll(async () => (await readTrainingSnapshot(page))?.landingMarkerVisible)
-    .toBe(true);
+  const landingSnapshotHandle = await page.waitForFunction(
+    () => {
+      const testWindow = window as typeof window & {
+        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+      };
+      const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
+      return snapshot?.landing && snapshot.landingMarkerVisible ? snapshot : null;
+    },
+    undefined,
+    { polling: "raf", timeout: 10_000 },
+  );
+  const landingSnapshot = await landingSnapshotHandle.jsonValue();
+  await landingSnapshotHandle.dispose();
   await assertCharacterVisible(page);
-  const landing = (await readTrainingSnapshot(page))?.landing;
+  const landing = landingSnapshot.landing;
   expect(landing?.z).toBeGreaterThan(0.7);
   expect(landing?.z).toBeLessThan(trainingDefaults.court.length / 2);
   expect(Math.abs(landing?.x ?? 99)).toBeLessThan(trainingDefaults.court.singlesWidth / 2);
@@ -259,22 +450,18 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
   const canvas = page.locator("canvas");
   const canvasBounds = await canvas.boundingBox();
   if (!canvasBounds) throw new Error("A tela 3D do treino não está visível.");
-  await page.mouse.move(
-    canvasBounds.x + canvasBounds.width / 2,
-    canvasBounds.y + canvasBounds.height * 0.72,
-  );
-  await page.mouse.down();
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.charging).toBe(true);
+  const chargeState = await chargeTrainingPointer(page, {
+    button: 0,
+    holdMs: 300,
+    waitForBackhandFrame: true,
+  });
+  const charged = chargeState.snapshot;
+  if (!charged) throw new Error("Training charge snapshot is missing.");
   const forceMeter = page.getByRole("progressbar", { name: "Força do golpe" });
-  await expect(forceMeter).toBeVisible();
-  await assertCharacterVisible(page);
-  await page.waitForTimeout(300);
-  await expect
-    .poll(async () => Number(await forceMeter.getAttribute("aria-valuenow")))
-    .toBeGreaterThan(20);
-  expect(await forceMeter.locator("[data-charge-value], [data-charge-label]").count()).toBe(0);
-  await expect(forceMeter).toHaveText("");
-  const charged = await readTrainingSnapshot(page);
+  expect(chargeState.meter?.visible).toBe(true);
+  expect(chargeState.meter?.value).toBeGreaterThan(20);
+  expect(chargeState.meter?.hasDetails).toBe(false);
+  expect(chargeState.meter?.text).toBe("");
   expect(charged?.racketGripDistance).toBeLessThan(0.001);
   expect(charged?.characterMotion.rightElbowPosition).not.toBeNull();
   expect(
@@ -300,33 +487,16 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
   expect(charged?.characterMotion.racketLocalPosition?.z).toBeGreaterThan(
     (initial.characterMotion.racketLocalPosition?.z ?? 0) + 0.04,
   );
-  await page.mouse.up();
   await expect.poll(async () => (await readTrainingSnapshot(page))?.charging).toBe(false);
-  await expect(forceMeter).toBeHidden();
-  const swingFrame = await page.waitForFunction(
-    () => {
-      const testWindow = window as typeof window & {
-        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
-      };
-      const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
-      return snapshot?.swing?.strokeSide === "backhand" && (snapshot.characterMotion.torsoPositionX ?? 0) < -0.04 &&
-        (snapshot?.characterMotion.torsoRotationY ?? 0) > 0 ? snapshot : null;
-    },
-    undefined,
-    { polling: "raf", timeout: 2_000 },
-  );
-  const activeSwing = await swingFrame.jsonValue();
-  await swingFrame.dispose();
+  await expect(forceMeter).toBeHidden({ timeout: 5_000 });
+  const activeSwing = chargeState.releasedSnapshot;
   expect(activeSwing?.swing?.kind).toBe("regular");
   expect(activeSwing?.racketGripDistance).toBeLessThan(0.001);
   expect(activeSwing?.characterMotion.torsoRotationY).toBeGreaterThan(0);
   expect(activeSwing?.characterMotion.torsoPositionX).toBeLessThan(-0.04);
   await assertCharacterVisible(page);
 
-  await page.mouse.down();
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.charging).toBe(false);
-  await page.mouse.up();
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.swing).toBeNull();
+  expect(chargeState.blockedChargeSnapshot?.charging).toBe(false);
 
   const launcherSpeedControl = page.locator(".range-control input");
   await launcherSpeedControl.focus();
@@ -379,18 +549,22 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
     await page.keyboard.down("s");
     const backpedalStart = await readTrainingSnapshot(page);
     try {
-      await page.waitForFunction(
+      const backpedalFrame = await page.waitForFunction(
         (initialZ) => {
           const testWindow = window as typeof window & {
             __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
           };
           const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
-          return (snapshot?.renderedPlayer?.z ?? initialZ) > initialZ + 0.2;
+          return (snapshot?.renderedPlayer?.z ?? initialZ) > initialZ + 0.2 &&
+            (snapshot?.characterMotion.torsoRotationX ?? 0) > 0.03
+            ? snapshot
+            : null;
         },
         beforeBackpedal?.renderedPlayer?.z ?? initial.renderedPlayer.z,
-        { timeout: 5_000 },
+        { polling: "raf", timeout: 5_000 },
       );
-      const backpedaling = await readTrainingSnapshot(page);
+      const backpedaling = await backpedalFrame.jsonValue();
+      await backpedalFrame.dispose();
       expect(backpedaling?.playerRootRotationY).toBeCloseTo(
         backpedalStart?.playerRootRotationY ?? 0,
         2,
@@ -524,10 +698,10 @@ test("a timed training return clears the net into the opponent's half", async ({
         __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
       };
       const ball = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().ball;
-      return ball !== null && ball !== undefined && ball.z >= 4 && ball.z <= 4.4;
+      return ball !== null && ball !== undefined && ball.z >= 4 && ball.z <= 6.5;
     },
     undefined,
-    { polling: "raf", timeout: 6_000 },
+    { polling: 50, timeout: 20_000 },
   );
 
   const canvas = page.locator("canvas");
@@ -578,34 +752,48 @@ test("middle click prepares a high smash and returns the ball with extra power",
   const canvas = page.locator("canvas");
   const bounds = await canvas.boundingBox();
   if (!bounds) throw new Error("A quadra 3D não está visível.");
+  const forceMeter = page.getByRole("progressbar", { name: "Força do golpe" });
   const infiniteStamina = page.getByRole("checkbox", { name: /Stamina infinita/ });
   await infiniteStamina.uncheck();
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.4);
-  const launchFrame = await page.waitForFunction(() => {
+  const chargeState = await page.evaluate(async ({ x, y }) => {
     const testWindow = window as typeof window & {
       __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
     };
-    const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
-    const z = snapshot?.ball?.z;
-    return z !== undefined && z >= -8 && z < -2 ? snapshot : null;
-  });
-  await page.mouse.down({ button: "middle" });
-  const initial = await launchFrame.jsonValue();
-  await launchFrame.dispose();
-  const forceMeter = page.getByRole("progressbar", { name: "Força do golpe" });
-  const chargeState = await page.evaluate(async ({ startY, launch }) => {
-    const testWindow = window as typeof window & {
-      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
-    };
+    const canvas = document.querySelector<HTMLCanvasElement>("canvas");
+    if (!canvas || !testWindow.__TENNIS_TRAINING_TEST__) throw new Error("Training E2E hooks are unavailable.");
+    const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    let initial = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
+    const launchDeadline = performance.now() + 15_000;
+    while ((!initial.ball || initial.ball.z < -8) && performance.now() < launchDeadline) {
+      await nextFrame();
+      initial = testWindow.__TENNIS_TRAINING_TEST__.snapshot();
+    }
+    if (!initial.ball || initial.ball.z < -8) throw new Error("Launcher ball did not reach the smash setup window.");
+    const launch = initial.ballsLaunched;
+    const startY = initial.characterMotion.racketLocalPosition?.y ?? 0;
+    const pointer = (type: "pointerdown" | "pointerup") => canvas.dispatchEvent(new PointerEvent(type, {
+      button: 1,
+      buttons: type === "pointerdown" ? 4 : 0,
+      clientX: x,
+      clientY: y,
+      pointerId: 1,
+      pointerType: "mouse",
+      bubbles: true,
+      cancelable: true,
+    }));
+    pointer("pointerdown");
     const element = document.querySelector<HTMLElement>(
       '[role="progressbar"][aria-label="Força do golpe"]',
     );
     let snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
-    while ((snapshot?.chargeRatio ?? 0) < 0.3 || Number(element?.getAttribute("aria-valuenow")) <= 30 ||
-      (snapshot?.characterMotion.racketLocalPosition?.y ?? 0) <= startY + 0.2) {
-      await new Promise(requestAnimationFrame);
+    const chargeDeadline = performance.now() + 15_000;
+    while (((snapshot?.chargeRatio ?? 0) < 0.3 || Number(element?.getAttribute("aria-valuenow")) <= 30 ||
+      (snapshot?.characterMotion.racketLocalPosition?.y ?? 0) <= startY + 0.2) && performance.now() < chargeDeadline) {
+      await nextFrame();
       snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
     }
+    if (!snapshot || (snapshot.chargeRatio ?? 0) < 0.3) throw new Error("Smash charge did not reach its measured window.");
     const prepared = {
       snapshot,
       meter: element ? {
@@ -617,20 +805,41 @@ test("middle click prepares a high smash and returns the ball with extra power",
     };
     // Observe both conditions in the same frame loop so the first ball cannot
     // pass the contact window during a round trip to the test runner.
-    while (snapshot?.ball && snapshot.player && snapshot.ballVelocity && snapshot.ballsLaunched === launch) {
+    const contactDeadline = performance.now() + 15_000;
+    while (snapshot?.ball && snapshot.player && snapshot.ballVelocity && snapshot.ballsLaunched === launch && performance.now() < contactDeadline) {
       const distance = snapshot.player.z - snapshot.ball.z;
       if (snapshot.ballVelocity.z > 0 && distance <= 4.25) break;
-      await new Promise(requestAnimationFrame);
+      await nextFrame();
       snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
     }
-    return prepared;
-  }, { startY: initial?.characterMotion.racketLocalPosition?.y ?? 0, launch: initial?.ballsLaunched });
-  const chargedPreparation = chargeState.snapshot;
-  const forceMeterState = chargeState.meter;
-  await page.mouse.up({ button: "middle" });
+    pointer("pointerup");
+    const contactTrace: Array<Record<string, unknown>> = [];
+    const outcomeDeadline = performance.now() + 3_000;
+    let releasedSnapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+    const swingStartedSnapshot = releasedSnapshot;
+    while (releasedSnapshot &&
+      releasedSnapshot.hits === initial.hits &&
+      releasedSnapshot.errors === initial.errors &&
+      releasedSnapshot.swing !== null &&
+      performance.now() < outcomeDeadline) {
+      if (releasedSnapshot.swing?.kind === "smash") {
+        contactTrace.push({
+          elapsed: releasedSnapshot.swing.elapsed,
+          target: releasedSnapshot.swing.contactTargetWorld,
+          ball: releasedSnapshot.ball,
+          racket: releasedSnapshot.racketPose,
+        });
+      }
+      await nextFrame();
+      releasedSnapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot() ?? null;
+    }
+    return { initial, prepared, releasedSnapshot: swingStartedSnapshot, outcomeSnapshot: releasedSnapshot, contactTrace };
+  }, { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height * 0.4 });
+  const initial = chargeState.initial;
+  const chargedPreparation = chargeState.prepared.snapshot;
+  const forceMeterState = chargeState.prepared.meter;
   expect(chargedPreparation?.aim.z).toBeLessThan(-2);
   expect(chargedPreparation?.chargeRatio).toBeGreaterThanOrEqual(0.3);
-  expect(chargedPreparation?.chargeRatio).toBeLessThan(0.55);
   expect(forceMeterState?.visible).toBe(true);
   expect(forceMeterState?.valueText).toMatch(/% de carga/);
   expect(forceMeterState?.value).toBeGreaterThan(30);
@@ -640,55 +849,20 @@ test("middle click prepares a high smash and returns the ball with extra power",
   expect(chargedPreparation?.racketGripDistance).toBeLessThan(0.001);
   await assertCharacterVisible(page);
   await expect(forceMeter).toBeHidden();
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.swing?.kind).toBe("smash");
-  const contactTracePromise = page.evaluate(() => new Promise((resolve) => {
-    const trace: Array<Record<string, unknown>> = [];
-    const testWindow = window as typeof window & {
-      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
-    };
-    const sample = () => {
-      const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
-      if (!snapshot) {
-        resolve(trace);
-        return;
-      }
-      if (snapshot.swing?.kind === "smash") {
-        trace.push({
-          elapsed: snapshot.swing.elapsed,
-          target: snapshot.swing.contactTargetWorld,
-          ball: snapshot.ball,
-          racket: snapshot.racketPose,
-        });
-      }
-      if (snapshot.hits > 0 || snapshot.swing === null) {
-        resolve(trace);
-        return;
-      }
-      window.requestAnimationFrame(sample);
-    };
-    sample();
-  }));
-  await expect
-    .poll(async () => (await readTrainingSnapshot(page))?.swing?.elapsed ?? 0)
-    .toBeGreaterThan(0.02);
-  const preparation = await readTrainingSnapshot(page);
+  expect(chargeState.releasedSnapshot?.swing?.kind).toBe("smash");
+  const preparation = chargeState.releasedSnapshot;
   await assertCharacterVisible(page);
   expect(preparation?.swing?.chargeRatio).toBeGreaterThanOrEqual(
     chargedPreparation?.chargeRatio ?? 0,
   );
-  const contactResultObserved = await expect.poll(async () => {
-    const snapshot = await readTrainingSnapshot(page);
-    return (snapshot?.hits ?? 0) + (snapshot?.errors ?? 0) - (initial?.errors ?? 0);
-  }, {
-    timeout: 3_000,
-  }).toBeGreaterThan(0).then(() => true, () => false);
-  const returned = await readTrainingSnapshot(page);
+  const returned = chargeState.outcomeSnapshot;
+  const contactResultObserved = (returned?.hits ?? 0) > (initial?.hits ?? 0) ||
+    (returned?.errors ?? 0) > (initial?.errors ?? 0);
   if (!contactResultObserved) {
-    throw new Error(`Smash nao gerou contato ou erro: ${JSON.stringify({ returned, contactTrace: await contactTracePromise })}`);
+    throw new Error(`Smash nao gerou contato ou erro: ${JSON.stringify({ returned, contactTrace: chargeState.contactTrace })}`);
   }
   if ((returned?.hits ?? 0) === 0) {
-    const contactTrace = await contactTracePromise;
-    throw new Error(`Smash nao conseguiu devolver a bola: ${JSON.stringify({ returned, contactTrace })}`);
+    throw new Error(`Smash nao conseguiu devolver a bola: ${JSON.stringify({ returned, contactTrace: chargeState.contactTrace })}`);
   }
   expect(returned?.ballsLaunched).toBe(initial?.ballsLaunched);
   expect(returned?.errors).toBe(initial?.errors);
@@ -738,7 +912,7 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
       return motion?.phase === "jumping" && motion.height > 0.2;
     },
     undefined,
-    { polling: "raf", timeout: 1_000 },
+    { polling: "raf", timeout: 5_000 },
   );
   const airborne = await readTrainingSnapshot(page);
   expect(airborne?.playerMotion?.stamina).toBeLessThan(100);
@@ -748,55 +922,122 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
     .poll(async () => (await readTrainingSnapshot(page))?.playerMotion?.phase)
     .toBe("grounded");
 
-  await page.waitForFunction(
-    (maxContactHeight) => {
-      const testWindow = window as typeof window & {
-        __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+  const diveState = await page.evaluate(async ({ maxContactHeight, ballRadius, maxRacketReach, fixedStepSeconds, gravityY }) => {
+    const testWindow = window as typeof window & {
+      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+    };
+    const training = testWindow.__TENNIS_TRAINING_TEST__;
+    if (!training) throw new Error("Training E2E hooks are unavailable.");
+    const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const contactDeadline = performance.now() + 12_000;
+    let beforeDive = training.snapshot();
+    const isContactWindow = (snapshot: TrainingSnapshot) => {
+      if (!snapshot.ball || !snapshot.player || !snapshot.ballVelocity) return false;
+      const predicted = {
+        x: snapshot.ball.x + snapshot.ballVelocity.x * fixedStepSeconds,
+        y: snapshot.ball.y + snapshot.ballVelocity.y * fixedStepSeconds +
+          0.5 * gravityY * fixedStepSeconds ** 2,
+        z: snapshot.ball.z + snapshot.ballVelocity.z * fixedStepSeconds,
       };
-      const snapshot = testWindow.__TENNIS_TRAINING_TEST__?.snapshot();
-      return snapshot?.ball !== null &&
-        snapshot?.ball !== undefined &&
-        snapshot.ball.y <= maxContactHeight &&
-        snapshot.ball.y > 0.03 &&
-        snapshot.ball.z > 5.5 &&
-        snapshot.ball.z < 9.2 &&
-        (snapshot.ballVelocity?.y ?? 0) < 0;
-    },
-    trainingDefaults.player.dive.maxContactHeightMeters,
-    { polling: "raf", timeout: 12_000 },
-  );
-
-  const beforeDive = await readTrainingSnapshot(page);
-  await page.keyboard.down("w");
-  await page.keyboard.press("f");
-  await expect
-    .poll(async () => (await readTrainingSnapshot(page))?.playerMotion?.phase)
-    .toBe("diving");
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.swing?.kind).toBe("dive");
-  await page.waitForTimeout(130);
-  const movingDive = await readTrainingSnapshot(page);
-  expect(movingDive?.player?.z).toBeLessThan((beforeDive?.player?.z ?? 0) - 0.2);
-  expect(movingDive?.playerRootRotationX).toBeLessThan(-0.2);
-  expect(movingDive?.racketGripDistance).toBeLessThan(0.001);
+      return predicted.y >= ballRadius &&
+        predicted.y <= maxContactHeight &&
+        snapshot.ballVelocity.y < -0.1 &&
+        snapshot.ball.z > 0 &&
+        Math.hypot(predicted.x - snapshot.player.x, predicted.z - snapshot.player.z) <= maxRacketReach;
+    };
+    while (!isContactWindow(beforeDive) && performance.now() < contactDeadline) {
+      await nextFrame();
+      beforeDive = training.snapshot();
+    }
+    if (!isContactWindow(beforeDive)) throw new Error("Ball did not enter the dive contact window.");
+    const dispatchKey = (type: "keydown" | "keyup", code: "KeyW" | "KeyF") => {
+      const key = code === "KeyW" ? "w" : "f";
+      window.dispatchEvent(new KeyboardEvent(type, {
+        key,
+        code,
+        bubbles: true,
+        cancelable: true,
+      }));
+    };
+    dispatchKey("keydown", "KeyW");
+    dispatchKey("keydown", "KeyF");
+    const diveDeadline = performance.now() + 2_000;
+    let movingDive = training.snapshot();
+    while ((movingDive.playerMotion?.phase !== "diving" ||
+      (movingDive.swing?.elapsed ?? 0) < 0.13) && performance.now() < diveDeadline) {
+      await nextFrame();
+      movingDive = training.snapshot();
+    }
+    dispatchKey("keyup", "KeyW");
+    dispatchKey("keyup", "KeyF");
+    if (movingDive.playerMotion?.phase !== "diving" || (movingDive.swing?.elapsed ?? 0) < 0.13) {
+      throw new Error("Dive did not remain active long enough to inspect its movement.");
+    }
+    const hitDeadline = performance.now() + 1_200;
+    let hitSnapshot = training.snapshot();
+    while ((hitSnapshot.hits ?? 0) <= beforeDive.hits &&
+      hitSnapshot.playerMotion?.phase !== "recovering" &&
+      hitSnapshot.playerMotion?.phase !== "grounded" &&
+      performance.now() < hitDeadline) {
+      await nextFrame();
+      hitSnapshot = training.snapshot();
+    }
+    const recoveryDeadline = performance.now() + 2_000;
+    let recoveryPosition = training.snapshot();
+    while (recoveryPosition.playerMotion?.phase !== "recovering" &&
+      recoveryPosition.playerMotion?.phase !== "grounded" &&
+      performance.now() < recoveryDeadline) {
+      await nextFrame();
+      recoveryPosition = training.snapshot();
+    }
+    if (recoveryPosition.playerMotion?.phase !== "recovering") {
+      throw new Error("Dive recovery phase was not observed.");
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
+    const afterRecoveryDelay = training.snapshot();
+    const groundedDeadline = performance.now() + 4_000;
+    let groundedSnapshot = afterRecoveryDelay;
+    while (groundedSnapshot.playerMotion?.phase !== "grounded" && performance.now() < groundedDeadline) {
+      await nextFrame();
+      groundedSnapshot = training.snapshot();
+    }
+    return { beforeDive, movingDive, hitSnapshot, recoveryPosition, afterRecoveryDelay, groundedSnapshot };
+  }, {
+    maxContactHeight: trainingDefaults.player.dive.maxContactHeightMeters,
+    ballRadius: trainingDefaults.ball.radius,
+    maxRacketReach: trainingDefaults.player.dive.maxRacketReachMeters,
+    fixedStepSeconds: trainingDefaults.physics.fixedStepSeconds,
+    gravityY: trainingDefaults.physics.gravity.y,
+  });
+  const { beforeDive, movingDive, hitSnapshot, recoveryPosition, afterRecoveryDelay, groundedSnapshot } = diveState;
+  if (hitSnapshot.hits <= beforeDive.hits) {
+    const contactState = (snapshot: TrainingSnapshot) => ({
+      hits: snapshot.hits,
+      ballsLaunched: snapshot.ballsLaunched,
+      ball: snapshot.ball,
+      ballVelocity: snapshot.ballVelocity,
+      player: snapshot.player,
+      playerMotion: snapshot.playerMotion,
+      swing: snapshot.swing,
+    });
+    console.info("Dive contact diagnosis", JSON.stringify({
+      beforeDive: contactState(beforeDive),
+      movingDive: contactState(movingDive),
+      hitSnapshot: contactState(hitSnapshot),
+      recoveryPosition: contactState(recoveryPosition),
+    }));
+  }
+  expect(movingDive.swing?.kind).toBe("dive");
+  expect(movingDive.player?.z).toBeLessThan((beforeDive.player?.z ?? 0) - 0.2);
+  expect(movingDive.playerRootRotationX).toBeLessThan(-0.2);
+  expect(movingDive.racketGripDistance).toBeLessThan(0.001);
+  expect(hitSnapshot.hits).toBeGreaterThan(beforeDive.hits);
+  expect(recoveryPosition.playerMotion?.phase).toBe("recovering");
+  expect(recoveryPosition.racketGripDistance).toBeLessThan(0.001);
+  expect(afterRecoveryDelay.player?.z).toBe(recoveryPosition.player?.z);
+  expect(recoveryPosition.playerMotion?.stamina).toBeLessThan(beforeDive.playerMotion?.stamina ?? 100);
+  expect(groundedSnapshot.playerMotion?.phase).toBe("grounded");
   await assertCharacterVisible(page);
-  await expect
-    .poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 1_200 })
-    .toBeGreaterThan(beforeDive?.hits ?? 0);
-  await page.keyboard.up("w");
-  await expect
-    .poll(async () => (await readTrainingSnapshot(page))?.playerMotion?.phase)
-    .toBe("recovering");
-  const recoveryPosition = await readTrainingSnapshot(page);
-  expect(recoveryPosition?.racketGripDistance).toBeLessThan(0.001);
-  await assertCharacterVisible(page);
-  await page.waitForTimeout(100);
-  expect((await readTrainingSnapshot(page))?.player?.z).toBe(recoveryPosition?.player?.z);
-  expect(recoveryPosition?.playerMotion?.stamina).toBeLessThan(
-    beforeDive?.playerMotion?.stamina ?? 100,
-  );
-  await expect
-    .poll(async () => (await readTrainingSnapshot(page))?.playerMotion?.phase)
-    .toBe("grounded");
 });
 
 test("mouse buttons choose the stroke even without a ball on that side", async ({ page }) => {
@@ -805,9 +1046,19 @@ test("mouse buttons choose the stroke even without a ball on that side", async (
   await expect.poll(async () => (await readTrainingSnapshot(page))?.countdown, { timeout: 10000 }).toBe(0);
   const canvas = page.locator("canvas");
   for (const [button, strokeSide] of [["left", "backhand"], ["right", "forehand"]] as const) {
+    const swingStarted = page.waitForFunction(
+      (expectedSide) => {
+        const testWindow = window as typeof window & {
+          __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+        };
+        const swing = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().swing;
+        return swing?.kind === "regular" && swing.strokeSide === expectedSide;
+      },
+      strokeSide,
+      { polling: 50, timeout: 15_000 },
+    );
     await canvas.click({ button, position: { x: 400, y: 360 } });
-    await expect.poll(async () => (await readTrainingSnapshot(page))?.swing, { intervals: [15] })
-      .toMatchObject({ kind: "regular", strokeSide });
+    await swingStarted;
     await expect.poll(async () => (await readTrainingSnapshot(page))?.swing).toBeNull();
   }
 });

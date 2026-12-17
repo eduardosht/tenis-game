@@ -74,7 +74,91 @@ test("dez partidas locais mantêm vinte clientes sincronizados", async ({ page }
   expect(results).toMatchObject({ errors: 0, distinct: 10, active: 20, moved: 20, isolated: true, interrupted: "interrupted", unaffected: true });
 });
 
-for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games", "6 games"] as const) {
+test("frames Colyseus ficam abaixo de 4 KiB com latência e perda de input", async ({ page }) => {
+  const endpoint = process.env.LOCAL_MATCH_PROBE;
+  test.skip(endpoint !== "http://127.0.0.1:2583", "Use scripts/test-local.mjs");
+  const frameSizes: number[] = [];
+  let dropNextClientFrame = false;
+  let droppedFrames = 0;
+  const sizeOf = (message: string | Buffer) => typeof message === "string" ? Buffer.byteLength(message) : message.byteLength;
+  await page.routeWebSocket("ws://127.0.0.1:2583/**", socket => {
+    const server = socket.connectToServer();
+    socket.onMessage(message => {
+      frameSizes.push(sizeOf(message));
+      if (dropNextClientFrame) {
+        dropNextClientFrame = false;
+        droppedFrames++;
+        return;
+      }
+      setTimeout(() => server.send(message), 60);
+    });
+    server.onMessage(message => {
+      frameSizes.push(sizeOf(message));
+      setTimeout(() => socket.send(message), 60);
+    });
+  });
+  await page.goto("/");
+  await page.addScriptTag({ url: "/vendor/colyseus-sdk-0.18.10.js" });
+  const initialX = await page.evaluate(async url => {
+    const Client = window.Colyseus!.Client;
+    const host = await new Client(url).create("match", {
+      protocolVersion: 1, displayName: "Ana",
+      matchSettings: { setsPerMatch: 1, gamesPerSet: 3, powersEnabled: true },
+    });
+    const guest = await new Client(url).joinById(host.roomId, { protocolVersion: 1, displayName: "Bia" });
+    host.send("ready", { ready: true });
+    guest.send("ready", { ready: true });
+    const deadline = performance.now() + 10_000;
+    while (host.state.phase !== "ready" && performance.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
+    if (host.state.phase !== "ready") throw new Error("Lobby não completou o handshake Colyseus.");
+    host.send("start", {});
+    while ((host.state.phase !== "in_progress" || guest.state.phase !== "in_progress") && performance.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    if (host.state.phase !== "in_progress" || guest.state.phase !== "in_progress") throw new Error("Patch de início da partida não chegou aos dois clientes.");
+    (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe = { host, guest };
+    return host.state.players.get(host.sessionId)!.x;
+  }, endpoint!);
+  expect(frameSizes.length).toBeGreaterThan(0);
+  expect(Math.max(...frameSizes)).toBeLessThan(4 * 1_024);
+
+  dropNextClientFrame = true;
+  await page.evaluate(() => {
+    const host = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!.host;
+    host.send("input", { seq: 1, tick: host.state.serverTick, action: "move", sprint: false,
+      direction: { x: 1, z: 0 }, aim: { x: 0, z: -4 } });
+  });
+  await page.waitForTimeout(250);
+  expect(droppedFrames).toBe(1);
+  const afterDroppedInput = await page.evaluate(() => {
+    const host = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!.host;
+    return host.state.players.get(host.sessionId)!.x;
+  });
+  expect(Math.abs(afterDroppedInput - initialX)).toBeLessThan(0.05);
+
+  await page.evaluate(() => {
+    const probe = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!;
+    probe.host.send("input", { seq: 2, tick: probe.host.state.serverTick, action: "move", sprint: false,
+      direction: { x: -1, z: 0 }, aim: { x: 0, z: -4 } });
+  });
+  await expect.poll(() => page.evaluate(() => {
+    const probe = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!;
+    return probe.host.state.players.get(probe.host.sessionId)!.x < -0.1 &&
+      Math.abs(probe.host.state.players.get(probe.host.sessionId)!.x - probe.guest.state.players.get(probe.host.sessionId)!.x) < 0.05;
+  }), { timeout: 5_000 }).toBe(true);
+  expect(Math.max(...frameSizes)).toBeLessThan(4 * 1_024);
+  const recoveredX = await page.evaluate(() => {
+    const host = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!.host;
+    return host.state.players.get(host.sessionId)!.x;
+  });
+  console.log({ frameCount: frameSizes.length, maxFrameBytes: Math.max(...frameSizes), droppedFrames, initialX, afterDroppedInput, recoveredX });
+  await page.evaluate(async () => {
+    const probe = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe;
+    if (probe) await Promise.all([probe.host.leave(), probe.guest.leave()]);
+  });
+});
+
+for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games", "6 games", "restauração"] as const) {
   test("partida online com " + scenario, async ({ page }) => {
     test.setTimeout(scenario.endsWith("games") ? 270000 : scenario === "três sets" ? 130000 : 65000);
     const endpoint = process.env.LOCAL_MATCH_PROBE;
@@ -84,13 +168,16 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
     const result = await page.evaluate(async ({ url, scenario }) => {
       const Client = window.Colyseus!.Client;
       const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+      type PrivateResources = { energy: number; abilityCooldowns: Record<string, number> };
       const errors: unknown[] = [];
       const contacts: unknown[] = [];
       const host = await new Client(url).create("match", {
         protocolVersion: 1, displayName: "Ana",
-        matchSettings: { setsPerMatch: scenario === "três sets" ? 3 : 1, gamesPerSet: scenario === "6 games" ? 6 : scenario === "3 games" ? 3 : 1, powersEnabled: true },
+        matchSettings: { setsPerMatch: scenario === "três sets" ? 3 : 1, gamesPerSet: scenario === "6 games" || scenario === "restauração" ? 6 : scenario === "3 games" ? 3 : 1, powersEnabled: true },
       });
       let guest = await new Client(url).joinById(host.roomId, { protocolVersion: 1, displayName: "Bia" });
+      let hostResources: PrivateResources | undefined;
+      let guestResources: PrivateResources | undefined;
       const until = async (predicate: () => boolean, timeout = 5000) => {
         const deadline = performance.now() + timeout;
         while (!predicate()) {
@@ -101,6 +188,8 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
         }
       };
       try {
+        host.onMessage("privateState", message => { hostResources = message as PrivateResources; });
+        guest.onMessage("privateState", message => { guestResources = message as PrivateResources; });
         for (const room of [host, guest]) {
           room.onMessage("privateState", () => {});
           room.onMessage("hitQuality", message => contacts.push(message));
@@ -110,6 +199,43 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
         await until(() => host.state.phase === "ready");
         host.send("start", {});
         await until(() => guest.state.phase === "in_progress" && host.state.phase === "in_progress");
+        if (scenario === "restauração") {
+          let seq = 0;
+          const sendHost = (action: string, extra: Record<string, unknown> = {}) => host.send("input", {
+            seq: ++seq, tick: host.state.serverTick, action, ...extra,
+          });
+          for (let attempt = 0; attempt < 8 && (hostResources?.energy ?? 0) < 5; attempt++) {
+            await until(() => host.state.scorePhase === "playing" && !host.state.ballActive, 12_000);
+            sendHost("move", { direction: { x: 0, z: 0 }, sprint: false, aim: { x: -0.5, z: -5.8 } });
+            sendHost("chargeStart", { shotType: "regular" });
+            await wait(400);
+            sendHost("chargeRelease");
+            await until(() => (hostResources?.energy ?? 0) >= 5 || (host.state.scorePhase !== "playing" && !host.state.ballActive), 12_000);
+          }
+          if ((hostResources?.energy ?? 0) < 5) throw new Error("Saque válido não gerou energia para a verificação REC-005");
+          sendHost("ability", { slot: 0 });
+          await until(() => (hostResources?.abilityCooldowns.timeSlow ?? 0) > 0);
+          await until(() => host.state.scorePhase !== "playing", 12_000);
+          await until(() => host.state.scorePhase === "playing" && !host.state.ballActive, 12_000);
+          await until(() => (hostResources?.energy ?? 0) >= 5 && (hostResources?.abilityCooldowns.timeSlow ?? 0) > 0);
+          const hostBefore = hostResources!;
+          const guestBefore = guestResources!;
+          let resumed = false;
+          guest.reconnection.minUptime = 0;
+          guest.onReconnect(() => { resumed = true; });
+          (guest as ColyseusRoom & { connection: { close(code: number): void } }).connection.close(4010);
+          await until(() => resumed && host.state.phase === "in_progress" && guest.state.phase === "in_progress", 12_000);
+          await until(() => hostResources !== hostBefore && guestResources !== guestBefore);
+          const restoredHost = hostResources!;
+          const restoredGuest = guestResources!;
+          return {
+            energyBefore: [hostBefore.energy, guestBefore.energy],
+            energyAfter: [restoredHost.energy, restoredGuest.energy],
+            cooldownBefore: [hostBefore.abilityCooldowns.timeSlow, guestBefore.abilityCooldowns.timeSlow],
+            cooldownAfter: [restoredHost.abilityCooldowns.timeSlow, restoredGuest.abilityCooldowns.timeSlow],
+            scores: [host.state.scoreP1, host.state.scoreP2], errors,
+          };
+        }
         if (scenario === "expiração") {
           guest.reconnection.enabled = false;
           await guest.leave(false);
@@ -287,6 +413,15 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
     }, { url: endpoint!, scenario });
     console.log(result);
     expect(result.errors).toEqual([]);
+    if (scenario === "restauração") {
+      expect(result.energyBefore[0]).toBeGreaterThanOrEqual(5);
+      expect(result.energyAfter).toEqual(result.energyBefore);
+      expect(result.cooldownBefore[0]).toBeGreaterThan(0);
+      expect(result.cooldownAfter[0]).toBeGreaterThan(0);
+      expect(Math.abs(result.cooldownAfter[0] - result.cooldownBefore[0])).toBeLessThan(1_000);
+      expect(result.cooldownAfter[1]).toBe(result.cooldownBefore[1]);
+      return;
+    }
     if (scenario === "rally") {
       expect(result.rally).toBe(true);
       return;

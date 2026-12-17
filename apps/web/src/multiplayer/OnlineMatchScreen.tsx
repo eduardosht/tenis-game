@@ -1,4 +1,5 @@
 import { privateStateFor } from "./private-state";
+import { isE2EFastRender } from "../game/render-mode";
 import { RenderStats, showStats } from "../game/RenderStats";
 import { PowerHud, PowerIcon, RecoveryPulse } from "../game/PowerHud";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -122,6 +123,8 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
   const [chargeKind, setChargeKind] = useState<"regular" | "backhand" | "smash" | null>(null);
   const [hitQuality, setHitQuality] = useState<"Perfect" | "Good" | "Miss" | null>(null);
   const sequence = useRef(0);
+  const sequenceReady = useRef(false);
+  const serverInputClock = useRef({ tick: 0, receivedAt: 0 });
   const pressedKeys = useRef(new Set<string>());
   const chargeStartedAt = useRef<number | null>(null);
   const chargePointerButton = useRef<number | null>(null);
@@ -137,16 +140,21 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
     () => new Map(players.map((player) => [player.id, player])),
     [players],
   );
+  const isInputStateFresh = useCallback(
+    () => sequenceReady.current && performance.now() - serverInputClock.current.receivedAt <= 1_000,
+    [],
+  );
 
   useEffect(() => {
     document.querySelector<HTMLElement>(".online-match-screen")?.focus({ preventScroll: true });
   }, []);
 
   const sendInput = useCallback((input: Record<string, unknown>): number => {
+    if (!isInputStateFresh()) return 0;
     sequence.current += 1;
-    room.send("input", { ...input, seq: sequence.current, tick: room.state.serverTick });
+    room.send("input", { ...input, seq: sequence.current, tick: serverInputClock.current.tick });
     return sequence.current;
-  }, [room]);
+  }, [isInputStateFresh, room]);
 
   const updateAim = useCallback((point: THREE.Vector3) => {
     const localX = point.x;
@@ -155,6 +163,23 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
   }, []);
 
   useEffect(() => {
+    sequenceReady.current = false;
+    serverInputClock.current = { tick: 0, receivedAt: 0 };
+    const removePrivateStateListener = privateStateFor(room).subscribe((message) => {
+      if (!isPrivateState(message)) return;
+      sequence.current = Math.max(sequence.current, message.ackSeq);
+      serverInputClock.current = { tick: message.serverTick, receivedAt: performance.now() };
+      sequenceReady.current = true;
+      const side = (localPlayerId === "player1") !== Boolean(message.endsSwapped) ? 1 : -1;
+      const prediction = movementPredictor.current.reconcile({
+        x: message.position.x * side,
+        z: message.position.z * side,
+      }, message.stamina, message.ackSeq, message.serverTick);
+      setStamina(prediction.stamina);
+      setEnergy(message.energy);
+      setAbilityCooldowns(message.abilityCooldowns ?? {});
+    });
+
     const keyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(key)) {
@@ -162,7 +187,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
         event.preventDefault();
         pressedKeys.current.add(key);
       }
-      if (room.state.powersEnabled && ["1", "2", "3"].includes(key) && !event.repeat && room.state.phase === "in_progress") {
+      if (isInputStateFresh() && room.state.powersEnabled && ["1", "2", "3"].includes(key) && !event.repeat && room.state.phase === "in_progress") {
         unlockGameAudio();
         event.preventDefault();
         sendInput({ action: "ability", slot: Number(key) - 1 });
@@ -188,6 +213,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
       if (document.visibilityState === "hidden") handleBlur();
     };
     const pointerDown = (event: PointerEvent) => {
+      if (!isInputStateFresh()) return;
       if (room.state.phase !== "in_progress") return;
       if (room.state.scorePhase !== "playing") return;
       unlockGameAudio();
@@ -226,7 +252,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
 
     const sendMovement = window.setInterval(() => {
       const movement = getMovementCommand(pressedKeys.current);
-      if (room.state.phase !== "in_progress" || room.state.scorePhase === "match-over") return;
+      if (!isInputStateFresh() || room.state.phase !== "in_progress" || room.state.scorePhase === "match-over") return;
       const seq = sendInput({
         action: "move",
         direction: movement.direction,
@@ -250,17 +276,6 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
         (performance.now() - chargeStartedAt.current) / (trainingDefaults.shot.maxChargeSeconds * 1_000),
       ));
     }, 1_000 / 30);
-    const removePrivateStateListener = privateStateFor(room).subscribe((message) => {
-      if (!isPrivateState(message)) return;
-      const side = (localPlayerId === "player1") !== Boolean(message.endsSwapped) ? 1 : -1;
-      const prediction = movementPredictor.current.reconcile({
-        x: message.position.x * side,
-        z: message.position.z * side,
-      }, message.stamina, message.ackSeq, message.serverTick);
-      setStamina(prediction.stamina);
-      setEnergy(message.energy);
-      setAbilityCooldowns(message.abilityCooldowns ?? {});
-    });
     let dashTimeout = 0;
     let noticeTimeout = 0;
     const removeAbilityListener = room.onMessage("abilityActivated", (message) => {
@@ -298,6 +313,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
       window.removeEventListener("pointercancel", pointerCancel);
       window.removeEventListener("contextmenu", contextMenu);
       removePrivateStateListener();
+      sequenceReady.current = false;
       removeAbilityListener();
       window.clearTimeout(dashTimeout);
       window.clearTimeout(noticeTimeout);
@@ -307,7 +323,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
       chargeStartedAt.current = null;
       chargePointerButton.current = null;
     };
-  }, [room, sendInput, localPlayerId, abilities]);
+  }, [room, sendInput, isInputStateFresh, localPlayerId, abilities]);
 
   useEffect(() => {
     if (ball.event === lastSoundBallEvent.current) return;
@@ -362,16 +378,16 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
   return (
     <main className={`${isLeaving ? "online-match-screen is-leaving" : "online-match-screen"}${abilityNotice?.id === "recovery" && abilityNotice.owner === localPlayerId ? " is-recovering" : ""}${room.state.timeSlowOwner ? " is-time-slow" : ""}`} tabIndex={-1}>
       <Canvas
-        shadows="percentage"
-        dpr={[1, 1.5]}
+        shadows={isE2EFastRender ? false : "percentage"}
+        dpr={isE2EFastRender ? 0.5 : [1, 1.5]}
         camera={{ position: [0, GAMEPLAY_CAMERA.position[1], GAMEPLAY_CAMERA.position[2]], fov: GAMEPLAY_CAMERA.fov, near: 0.1, far: 100 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
+        gl={{ antialias: !isE2EFastRender, powerPreference: isE2EFastRender ? "low-power" : "high-performance" }}
       >
         <GameplayCameraRig viewSign={1} />
         <color attach="background" args={["#bfd5d7"]} />
         <fog attach="fog" args={["#bed9d2", 37, 108]} />
         <ambientLight intensity={0.78} />
-        <directionalLight position={[-7, 14, 7]} intensity={2} castShadow shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-mapSize={[1024, 1024]} shadow-normalBias={0.025} />
+        <directionalLight position={[-7, 14, 7]} intensity={2} castShadow={!isE2EFastRender} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-mapSize={[1024, 1024]} shadow-normalBias={0.025} />
         <MatchCourt canRotateAds={() => !ball.active} onAimChange={updateAim} />
         <MatchBallModel ball={ball} viewSign={localViewSign} />
         {flashDashTrail && <FlashDashTrail effect={flashDashTrail} viewSign={localViewSign} />}
@@ -500,8 +516,9 @@ function MatchCourt({ onAimChange, canRotateAds }: { canRotateAds: () => boolean
   const halfWidth = court.singlesWidth / 2;
   const halfLength = court.length / 2;
   const service = court.serviceLineDistance;
-  const clayTexture = useMemo(() => createCourtSurfaceTexture("clay"), []);
-  const runoffTexture = useMemo(() => createCourtSurfaceTexture("runoff"), []);
+  const textureSize = isE2EFastRender ? 256 : 1024;
+  const clayTexture = useMemo(() => createCourtSurfaceTexture("clay", textureSize), [textureSize]);
+  const runoffTexture = useMemo(() => createCourtSurfaceTexture("runoff", textureSize), [textureSize]);
   useEffect(() => () => {
     clayTexture.dispose();
     runoffTexture.dispose();
@@ -545,7 +562,7 @@ function MatchCourt({ onAimChange, canRotateAds }: { canRotateAds: () => boolean
       {line(0, service, court.singlesWidth, 0.04, "service-near")}
       {line(0, 0, 0.04, service * 2, "center")}
       <CourtNet width={court.singlesWidth + 0.6} height={court.netHeight} />
-      <CourtStands canRotateAds={canRotateAds} halfWidth={halfWidth} halfLength={halfLength} />
+      <CourtStands canRotateAds={canRotateAds} halfWidth={halfWidth} halfLength={halfLength} showAudience={!isE2EFastRender} />
     </group>
   );
 }

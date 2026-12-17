@@ -4,23 +4,26 @@ import * as THREE from "three";
 import { trainingDefaults } from "@tennis-duel/game-config";
 import { GAMEPLAY_CAMERA } from "./gameplay-camera";
 import { CourtNet } from "./CourtNet";
+import { isE2EFastRender } from "./render-mode";
 
 type CourtProps = {
   canRotateAds: () => boolean;
   showLauncher?: boolean;
+  showAudience?: boolean;
   onPointerDown: (event: ThreeEvent<PointerEvent>) => void;
   onPointerMove: (event: ThreeEvent<PointerEvent>) => void;
 };
 
-export function Court({ canRotateAds, showLauncher, onPointerDown, onPointerMove }: CourtProps) {
+export function Court({ canRotateAds, showLauncher, showAudience = true, onPointerDown, onPointerMove }: CourtProps) {
   const court = trainingDefaults.court;
   const width = court.singlesWidth;
   const length = court.length;
   const halfLength = length / 2;
   const halfWidth = width / 2;
   const serviceZ = court.serviceLineDistance;
-  const clayTexture = useMemo(() => createCourtSurfaceTexture("clay"), []);
-  const runoffTexture = useMemo(() => createCourtSurfaceTexture("runoff"), []);
+  const textureSize = isE2EFastRender ? 256 : 1024;
+  const clayTexture = useMemo(() => createCourtSurfaceTexture("clay", textureSize), [textureSize]);
+  const runoffTexture = useMemo(() => createCourtSurfaceTexture("runoff", textureSize), [textureSize]);
 
   useEffect(() => () => {
     clayTexture.dispose();
@@ -78,17 +81,17 @@ export function Court({ canRotateAds, showLauncher, onPointerDown, onPointerMove
 
       <CourtNet width={width + 0.6} height={court.netHeight} />
 
-      <CourtStands canRotateAds={canRotateAds} halfWidth={halfWidth} halfLength={halfLength} />
+      <CourtStands canRotateAds={canRotateAds} halfWidth={halfWidth} halfLength={halfLength} showAudience={showAudience} />
 
       {showLauncher && <BallLauncher position={[0, 0, -halfLength + 0.7]} />}
     </group>
   );
 }
 
-export function createCourtSurfaceTexture(kind: "clay" | "runoff") {
+export function createCourtSurfaceTexture(kind: "clay" | "runoff", size = 1024) {
   const canvas = document.createElement("canvas");
-  const size = 1024;
   canvas.width = canvas.height = size;
+  const simplified = size < 1024;
   const ctx = canvas.getContext("2d")!;
   let seed = kind === "clay" ? 281 : 617;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -106,7 +109,7 @@ export function createCourtSurfaceTexture(kind: "clay" | "runoff") {
     }
   }
   ctx.putImageData(pixels, 0, 0);
-  for (let i = 0; i < 2200; i++) {
+  for (let i = 0; i < (simplified ? 180 : 2200); i++) {
     const x = random() * size;
     const y = random() * size;
     ctx.strokeStyle = random() < 0.5 ? "rgba(255,207,146,.10)" : "rgba(89,32,20,.11)";
@@ -117,7 +120,7 @@ export function createCourtSurfaceTexture(kind: "clay" | "runoff") {
     ctx.stroke();
   }
   // Curved shoe slides concentrate around both baselines.
-  for (let i = 0; i < 430; i++) {
+  for (let i = 0; i < (simplified ? 48 : 430); i++) {
     const x = random() * size;
     const y = i % 3 ? (i % 2 ? 1 : 0) * size + (random() - 0.5) * 260 : random() * size;
     ctx.save();
@@ -136,7 +139,7 @@ export function createCourtSurfaceTexture(kind: "clay" | "runoff") {
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = simplified ? 1 : 4;
   return texture;
 }
 
@@ -360,10 +363,11 @@ function useArenaBoards(canRotate: () => boolean) {
   return boards;
 }
 
-export function CourtStands({ halfWidth, halfLength, canRotateAds }: {
+export function CourtStands({ halfWidth, halfLength, canRotateAds, showAudience = true }: {
   halfWidth: number;
   halfLength: number;
   canRotateAds: () => boolean;
+  showAudience?: boolean;
 }) {
   const width = halfWidth + 4.45;
   const depth = halfLength + 4.7;
@@ -372,7 +376,7 @@ export function CourtStands({ halfWidth, halfLength, canRotateAds }: {
   return (
     <group>
       <ArenaBatch parts={arena.structure} />
-      <ArenaBatch parts={arena.people} rounded />
+      {showAudience && <ArenaBatch parts={arena.people} rounded />}
       {[-1, 1].map(side => (
         <group key={side}>
           <mesh position={[side * 4.1, 0.71, -depth + 0.12]}>

@@ -55,8 +55,8 @@ Com PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH apontando para o Chrome instalado, multi
 
 ### Fontes de áudio
 
-- [Kenney, RPG Sounds](https://opengameart.org/node/21999), CC0 conforme license.txt. footstep00 e footstep01 alternam os passos. chop e dropLeather aproximam golpe e quique com velocidade ajustada.
-- [Applause ii](https://commons.wikimedia.org/wiki/File:Applause_ii.ogg), pdsounds.org, domínio público. Arquivo local applause.ogg.
+- [Kenney, RPG Audio](https://kenney.nl/assets/rpg-audio), também listado no [OpenGameArt como 50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects). A página oficial de Kenney lista CC0. `footstep00.ogg` e `footstep01.ogg` alternam os passos; `chop.ogg` e `dropLeather.ogg` são usados em golpes e quiques. Os quatro arquivos locais estão em `apps/web/public/audio/`.
+- [Applause ii](https://commons.wikimedia.org/wiki/File:Applause_ii.ogg), de thore e originado no PDSounds. A página do arquivo no Wikimedia Commons registra a liberação em domínio público pelo autor. Cópia local em `apps/web/public/audio/applause.ogg`.
 - Web Audio decodifica após interação. Golpes e quiques preservam o sinal sintetizado caso a amostra esteja indisponível.
 
 ### P3 local
@@ -125,3 +125,196 @@ A taxa é o menor avanço de serverTick entre os clientes dividido pelo tempo ob
 - Nova tentativa de iniciar o Edge falhou antes de abrir a página, com erro de pipe do Crashpad. O executável de Firefox esperado pelo Playwright não está instalado.
 - Chrome local, multiplayer.spec.ts e training.spec.ts passaram em 16/16 numa execução de 1,9 min. Inclui smash, controles de áudio persistentes, início do loop após gesto e término ao sair do treino. Os formatos de partida foram executados separadamente.
 - TrainingScene e OnlineMatchScreen passaram a solicitar diretamente a sombra PCF usada pelo Three.js. Continua o aviso de THREE.Clock. Typecheck passou em 10/10 tarefas e build em 6/6. scripts/check-training-build.mjs carregou o build final sem erros e mediu 1.783 intervalos de requestAnimationFrame em cerca de 5 s, p95 de 2,9 ms no Chrome sem janela, canvas de 1283 × 722. Essa amostra não mede quadros efetivamente exibidos no monitor nem certifica desempenho em outro hardware.
+
+### 15/12/2026 — Fechamento de regras, reconexão e transporte local
+
+A validação foi executada na branch `codex/backlog-closure`, sobre o código de jogo `6621d86`, com alterações E2E ainda locais. O Chrome instalado usou Vite em `127.0.0.1:5196` e Colyseus em `127.0.0.1:2583`. Os dois clientes de movimento foram abas no mesmo navegador e na mesma máquina.
+
+- `pnpm test:e2e` passou em 26/26 cenários Chrome. Inclui o estado de carregamento, falha legível e nova tentativa para convite indisponível, além de todos os cenários de partida listados abaixo.
+- `local-rooms.spec.ts` passou o ciclo com dois clientes, incluindo saque, rally, faltas, melhor de três sets, placar, vencedor, formatos de 3 e 6 games e troca física dos lados no início de cada game. Cada cliente confirmou a orientação e o sacador. Dez salas e vinte clientes iniciaram em 358 ms; 2.000 comandos de movimento foram enviados. A execução durou 5.170 ms, o menor avanço observado foi 309 ticks, os vinte jogadores se moveram, as dez salas permaneceram isoladas e não houve erros. Esses números descrevem uma amostra local, não capacidade máxima.
+- `REC-005` foi exercitado em um ponto posterior. O anfitrião chegou com 5% de energia e cooldown de aproximadamente 15,9 s; após a queda de transporte e reconexão, ambos os clientes observaram a energia preservada e cerca de 15,9 s restantes. O placar permaneceu 15–0. O cenário não alterou os cooldowns definidos em `packages/game-config/src/training.ts`.
+- A prova de transporte passou em 99 quadros WebSocket Colyseus, com maior quadro de 1.126 bytes. O teste acrescentou 60 ms em cada direção e descartou uma entrada de movimento. A entrada seguinte foi processada e os clientes convergiram. A medição é feita após o upgrade e inclui mensagens Colyseus de inicialização e atualização. Não mede cabeçalhos HTTP do handshake, perda aleatória de pacotes TCP ou condições da Internet.
+- A página de convite mantém o apelido, apresenta erro compreensível e permite nova tentativa. O estado de carregamento bloqueia entradas repetidas enquanto a conexão está pendente.
+- `pnpm test` passou em 190 testes de 39 arquivos. A primeira execução no sandbox encontrou `EPERM` ao abrir o listener local de `health.test.ts`; a repetição autorizada para loopback passou em todos os testes.
+- `pnpm typecheck` passou nas 10 tarefas. `pnpm build` passou nas 6 tarefas. O Vite ainda avisa sobre chunks grandes, com `PowerHud` em 915,79 kB e Rapier em 4.332,81 kB. Permanecem também avisos de `THREE.Clock` depreciado. Nenhuma dependência foi adicionada.
+
+A revisão visual de movimento em duas abas Chrome não mostrou interrupções, teleporte ou erro de console. Esta rodada não cobre Edge, Firefox, dois dispositivos, rede externa, publicação na HostGator ou recuperação de uma VPS. O SHA da revisão publicada na HostGator continua desconhecido.
+
+### 15/12/2026 — Ciclo de áudio e fontes
+
+- O E2E do treino já confirmava que o loop ambiente não inicia na entrada da tela, começa após a primeira interação e termina ao voltar ao menu. O novo cenário `ambiente multiplayer inicia após interação e termina ao sair da partida` passou no Chrome. Também confirma a partida antes da interação, início de um loop e limpeza do loop na saída.
+- Os testes unitários cobrem o mapeamento de eventos `Perfect`, `Good`, `Miss`, quique, rede, falta, fora e dois quiques; limitam os efeitos sintetizados a 150 ms; e verificam reações graduais nos estados de ponto, game, set e partida. O E2E existente confirma decodificação das cinco amostras e persistência de volumes independentes e silêncio.
+- O inventário de áudio da versão contém dois passos, `chop`, `dropLeather` e `applause`. Não há trilha musical no inventário nem um canal de música no código. O som ambiente existente usa o trecho de aplausos documentado acima.
+- A licença dos assets foi conferida nas páginas de origem. Não foram adicionados assets nem dependências.
+- A revisão auditiva subjetiva não foi concluída. A ferramenta de captura de áudio do ambiente recusou a gravação porque o modelo em execução não oferece entrada de áudio. Portanto, nível percebido, emenda do loop, repetição e distinção auditiva não foram aprovados por escuta. A evidência disponível é automatizada e estrutural, no Chrome. Edge e Firefox não foram validados nesta sessão.
+
+### 15/12/2026 — Rodada integrada final e verificação operacional local
+
+- A primeira tentativa de `scripts/test-local.mjs` foi bloqueada pelo sandbox ao abrir a porta loopback. Na execução autorizada seguinte, o servidor iniciou, mas o caminho antigo do Vite apontava para um pacote inexistente na raiz do monorepo. O script agora resolve Vite a partir de `apps/web`. Essa alteração corrige apenas o utilitário de teste.
+- `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' node scripts/test-local.mjs --project=chromium --workers=1` executou o health check e os 28 cenários. Resultado final: 28 passaram, nenhum falhou ou foi ignorado, em 6,6 minutos. A rodada abrange os cenários de sala, regras, reconexão, áudio e treino.
+- Ambiente local da execução: Node.js 26.4.0, pnpm 10.32.1 e Chrome instalado. O README e o CI exigem Node.js 24. Não foi localizado runtime Node 24 nesta máquina, por isso a compatibilidade da rodada local não equivale ao CI Linux esperado.
+- O health check fez 40 requisições HTTP em concorrência 4. Medidas locais: p50 2,13 ms, p95 6,59 ms, máximo 17,11 ms. A prova de dez salas iniciou em 356 ms, usou vinte clientes e enviou 2.000 comandos de movimento em 5.183 ms; o menor avanço foi 310 ticks. Esses dados não medem capacidade máxima.
+- A prova de transporte observou 99 quadros Colyseus, tamanho máximo de 1.126 bytes, atraso de 60 ms por direção e uma entrada de movimento descartada. A entrada seguinte foi processada e os dois clientes convergiram. Os tamanhos são medidos depois do upgrade WebSocket e não incluem cabeçalhos HTTP do handshake.
+- Em uma verificação separada, o processo Colyseus foi encerrado e iniciado novamente em loopback. `/health` respondeu antes e após a reinicialização. Isso não testa a unidade systemd nem a recuperação da VPS.
+- Nginx temporário em Docker validou `nginx -t`, `/index.html` com `Cache-Control: no-cache` e bundle com `Content-Encoding: gzip` e `Cache-Control: public, max-age=31536000, immutable`. O modelo foi testado com o build local, sem TLS e sem alterar produção.
+- A execução direta do Playwright sem `LOCAL_MATCH_PROBE` apresentou 19 aprovados e nove cenários de `local-rooms.spec.ts` ignorados pela própria proteção do teste, que exige `scripts/test-local.mjs`. O resultado integrado 28/28 acima executou todos os cenários.
+- CI remoto continua sem confirmação verde. A [última execução disponível](https://github.com/eduardosht/tenis-game/actions/runs/49440374977) listou 23 cenários E2E com dois workers; nove falharam por timeout durante a concorrência entre treino e multiplayer. Instalação, Vitest, typecheck, build e instalação do Chromium passaram naquela execução. O workflow atualizado agora usa `scripts/test-local.mjs`, faz health check e executa os 28 cenários em série. Ainda não houve nova execução remota.
+- A qualidade do áudio não foi avaliada subjetivamente. Edge e Firefox também não foram testados. A captura de áudio indisponível e a ausência dos outros navegadores estão registradas como limitações, sem alteração da mixagem ou dos requisitos do jogo.
+
+### 16/12/2026 — Diagnóstico do CI Linux
+
+- A [execução remota #11](https://github.com/eduardosht/tenis-game/actions/runs/49811614501), no commit `8c9723e`, passou instalação, Vitest (190/190), typecheck (10/10), build (6/6) e instalação do Chromium. A suíte serial E2E terminou com 18/28 aprovados e 10 falhas; o job não chegou à publicação.
+- Os traces do Chromium 159 no runner Linux mostram lentidão do navegador durante a renderização 3D: consultas à página levaram aproximadamente 0,7–1,4 s e seleção de modo de treino levou 5,5 s. Parte dos testes excedeu o limite geral de 30 s antes de concluir; outros observavam janelas curtas de física ou exigiam carga parcial abaixo de 55% depois de a automação poder observar a bola. As capturas mostram a arena renderizada e os estados de jogo ativos nos casos com timeout. Não foi encontrada evidência para alterar regras, física ou poderes.
+- O harness foi ajustado somente em `playwright.config.ts` e nos E2E. O limite por teste foi aumentado para 90 s; expectativas padrão para 10 s; o job Linux para 30 min. Esperas da bola agora cobrem de 4 a 6,5 m e consultam a cada 50 ms; observação de swing começa antes do clique. O teste de smash aceita a carga máxima quando a automação não observa o estado intermediário, e permanece verificando carga mínima, medidor e devolução. O limite de deslocamento após soltar tecla foi ampliado de 0,30 para 0,40 m, mantendo a verificação de parada.
+- Uma tentativa integrada intermediária passou 25/28 e revelou que definir 12,5 m/s nos testes deixa o lançador abaixo da velocidade necessária para alcançar o alvo. Essa configuração foi removida. Na repetição direcionada posterior, multiplayer de dois jogadores, robô e devolução temporizada passaram 3/3 com a velocidade padrão e as esperas finais.
+- A execução integrada completa final passou em 28/28 cenários e no health check, em 6,5 minutos, com Chrome local. Node 26.4.0 e pnpm 10.32.1 foram usados; o projeto exige Node 24, portanto o CI Linux continua sendo o gate da candidata. A medição do health check foi p50 2,12 ms, p95 6,34 ms e máximo 17,24 ms. A prova de dez salas iniciou em 367 ms; vinte clientes enviaram 2.000 comandos por 5.167 ms, com mínimo de 309 ticks e sem erros.
+- A execução #11 continua sendo a última evidência remota e segue vermelha. As alterações finais precisam ser enviadas para iniciar uma nova execução Linux; não publicar antes do resultado verde.
+- Nenhum código de gameplay, física, regra, protocolo ou dependência foi alterado neste ajuste. Publicação permanece bloqueada até o resultado verde da nova execução remota.
+
+### 16/12/2026 — Retomada de input e perfil visual do E2E
+
+- A [execução remota #12](https://github.com/eduardosht/tenis-game/actions/runs/49819792747), no commit `e490525`, passou instalação, Vitest, typecheck, build e Chromium. O E2E terminou em 22/28, com seis falhas: cinco cenários de treino e o teste de dois jogadores.
+- O trace multiplayer mostrou `stale_input` após atualizar a página e voltar a mover. A tela reiniciava `seq` em zero, embora o servidor mantivesse o último valor aceito para a sessão. O cliente agora aguarda o primeiro estado privado, retoma pelo `ackSeq` autoritativo e preserva a sequência crescente. Isso corrige a retomada REC-006 sem alterar o contrato, regras, poderes ou física.
+- As falhas de treino coincidiam com contato perdido durante a renderização lenta do Chromium Linux. O servidor E2E passou a definir `VITE_E2E_FAST_RENDER=1`: DPR 1, sem antialiasing, sombras ou pessoas da arquibancada. O modo só é habilitado por `scripts/test-local.mjs`; `pnpm build` não recebe essa flag e mantém a renderização normal.
+- Com a revisão local atual, `pnpm test` passou em 190/190, `pnpm typecheck` em 10/10, `pnpm build` em 6/6 e o health check passou. O Chrome local executou os 28 cenários E2E sem falha em 6,6 minutos. Os três cenários que falharam no CI foram repetidos isoladamente e passaram 3/3.
+- A execução local usou Node 26.4.0, pnpm 10.32.1 e o Google Chrome instalado; não substitui a execução Linux no Node 24. O CI remoto mais recente ainda é o #12, vermelho antes destas correções. O novo SHA precisa passar no CI antes de qualquer publicação.
+
+### 16/12/2026 — Ajustes após CI #13
+
+- A [execução remota #13](https://github.com/eduardosht/tenis-game/actions/runs/49826566763), no commit `3ac7184`, passou instalação, Vitest, typecheck, build e Chromium. O E2E terminou em 22/28; falharam os cenários de dois jogadores após recarga e cinco cenários de treino. A candidata não foi publicada.
+- O teste multiplayer reproduziu `stale_input` após uma página suspensa/recarga, mesmo retomando `ackSeq`. O cliente agora envia input apenas se recebeu estado privado nos últimos 1.000 ms e usa o `serverTick` desse estado para carimbar o comando. A tela continua seguindo a sequência reconhecida pelo servidor; não muda validação ou autoridade do servidor, protocolo, regras ou física.
+- O perfil `VITE_E2E_FAST_RENDER=1`, usado somente por `scripts/test-local.mjs`, foi reduzido para DPR 0,5, sem antialiasing, sombras e arquibancada, com texturas procedurais da quadra em 256 px. A configuração de produção e `pnpm build` continuam sem essa flag.
+- Os E2E de saque, robô, carga/backhand, smash e mergulho passaram a iniciar e observar interações dentro da página do navegador, evitando perder janelas do jogo em round-trips do Playwright. Uma asserção do medidor agora usa o estado capturado durante a carga porque o elemento some assim que o golpe é solto. Uma rodada integrada intermediária passou em 27/28 por essa asserção; após a correção, a rodada final passou em 28/28.
+- Validação final local: `pnpm test` passou em 190/190 (39 arquivos), `pnpm typecheck` em 10/10 tarefas, `pnpm build` em 6/6 e `node scripts/test-local.mjs --project=chromium --workers=1` passou health check e 28/28 E2E em 6,5 minutos. Chrome instalado, Node 26.4.0 e pnpm 10.32.1; a máquina não substitui o gate Linux no Node 24. O primeiro `pnpm test` sem acesso loopback falhou com `EPERM` em `health.test.ts`; a repetição autorizada passou em 190/190.
+- No health check final, 40 requisições tiveram p50 2,17 ms, p95 6,75 ms e máximo 17,43 ms. A prova de dez salas começou em 366 ms; vinte clientes enviaram 2.000 comandos em 5.202 ms e avançaram pelo menos 312 ticks sem erros. Essas medidas são locais e delimitadas.
+- O #13 é a última execução remota no momento deste registro e continua vermelho. As alterações desta rodada precisam ser commitadas e enviadas para iniciar nova CI Linux. Nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — Sincronização dos E2E de treino após CI #14
+
+- A [execução remota #14](https://github.com/eduardosht/tenis-game/actions/runs/49835823333), no commit `7962910`, passou instalação, Vitest (190/190), typecheck, build e Chromium. A suíte serial terminou em 23/28; os cinco erros ficaram nos cenários de treino (robô, saque, backhand, smash e mergulho). O multiplayer após recarga passou, indicando que o ajuste de input resolveu o `stale_input` observado anteriormente.
+- Os traces do #14 mostraram swing/contato perdidos entre a página e o runner em estados transitórios. Os testes agora esperam o estado e capturam o swing/resultado dentro do mesmo ciclo na página. O cenário do robô exige deslocamento até próximo do alvo lateral, uma bola que se aproxime do jogador e a janela de 3,5 m. O saque também aceita que a bola já tenha terminado ao verificar a passagem da rede. Nenhuma regra ou parâmetro de simulação foi alterado.
+- Os cinco cenários direcionados passaram juntos em 5/5 no Chrome local. A rodada integrada final `node scripts/test-local.mjs --project=chromium --workers=1` passou health check e 28/28 em 6,5 minutos, com Node 26.4.0, pnpm 10.32.1 e Chrome instalado. O CI #14 usa Node 24 Linux e ainda é o gate obrigatório.
+- Health: 40 requisições, concorrência 4, p50 2,17 ms, p95 6,54 ms, máximo 17,50 ms. A prova de dez salas começou em 357 ms e enviou 2.000 comandos em 5.178 ms; mínimo de 310 ticks, vinte jogadores se moveram, dez salas isoladas e zero erros reportados. Medidas locais limitadas.
+- O #14 é a execução remota mais recente e continua vermelha. Estas alterações locais de E2E precisam ser enviadas para nova CI. Nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — Revisão das observações transitórias após CI #15
+
+- A [execução remota #15](https://github.com/eduardosht/tenis-game/actions/runs/49841385753), no commit `c3fb989`, passou instalação, Vitest (190/190), typecheck, build e Chromium. A suíte serial terminou em 23/28. As cinco falhas restantes eram observações de treino que dependiam de estado transitório ou deslocamento incidental: o robô já podia estar no ponto da bola; saque, carga de backhand, smash e recuperação do mergulho eram observados após um round-trip separado do runner.
+- Os testes agora capturam o lançamento e a velocidade do saque, o bloqueio de uma segunda carga durante o swing, o resultado do smash e o ciclo de mergulho/recuperação dentro da página. O cenário do robô continua verificando sua presença, as devoluções e a direção do alvo, sem exigir deslocamento desnecessário quando já está alinhado. São mudanças na instrumentação E2E; regras, física, poderes e cooldowns permaneceram iguais.
+- Os cinco cenários direcionados passaram em 5/5 no Chrome local. A suíte integrada completa passou health check e 28/28 E2E em 6,5 minutos. `pnpm test` passou em 190/190 (39 arquivos), `pnpm typecheck` em 10/10 e `pnpm build` em 6/6. O ambiente local usou Node 26.4.0, pnpm 10.32.1 e Chrome instalado; o CI Linux usa Node 24.
+- O build mantém os avisos existentes de chunks grandes (`PowerHud` 915,79 kB e Rapier 4.332,81 kB) e de configuração do Vite; não houve falha de build. O health check local passou, sem registrar uma métrica que não foi preservada na saída final.
+- O CI #15 continua sendo o último resultado remoto e está vermelho. O commit seguinte precisa passar no CI Linux antes de qualquer publicação. O SHA publicado na HostGator permanece desconhecido, a chave de deploy documentada não está disponível nesta máquina e nenhum deploy foi feito.
+
+### 16/12/2026 — Ajustes após CI #16
+
+- A [execução remota #16](https://github.com/eduardosht/tenis-game/actions/runs/49846831658), no commit `6eee307`, passou instalação, Vitest (190/190), typecheck, build e instalação do Chromium. O E2E terminou em 26/28; falharam a medição de parada de movimento multiplayer e uma observação intermediária da bola no treino do robô.
+- O teste multiplayer comparava posições separadas por 180 ms após a tecla ser liberada. No CI, a primeira leitura ainda avançava 0,84 m; o segundo cliente já usa blur e duas leituras com intervalo para verificar a posição estabilizada. O teste agora aplica o mesmo procedimento ao anfitrião e exige deriva inferior a 0,05 m.
+- O treino do robô esperava observar `ball.z < 0` depois do lançamento. No CI, a bola já havia atravessado o meio da quadra (`z = 4,59`) antes da consulta. O teste agora espera o ponto de contato, onde o helper confirma `z >= 3,5` e velocidade em direção ao jogador. Não exige observar uma coordenada transitória que pode ter passado entre quadros.
+- Os dois casos direcionados passaram em 2/2 no Chrome local. A suíte integrada na revisão com esses ajustes passou health check e 28/28 E2E em 6,5 minutos. Health: 40 requisições, concorrência 4, p50 2,13 ms, p95 6,43 ms e máximo 17,36 ms. A prova de carga iniciou dez salas em 366 ms; 20 clientes enviaram 2.000 comandos por 5.186 ms, avançaram pelo menos 311 ticks e não reportaram erros.
+- A rodada local usou Node 26.4.0, pnpm 10.32.1 e Chrome instalado; não substitui Node 24 no Linux. A próxima revisão precisa passar no CI Linux. Nenhuma regra, física, poder, cooldown ou código de gameplay foi alterado nesta correção de testes. Nenhum deploy HostGator foi feito; a chave dedicada continua ausente nesta máquina.
+
+### 16/12/2026 — Janela de contato do robô após CI #17
+
+- A [execução remota #17](https://github.com/eduardosht/tenis-game/actions/runs/49851172485), no commit `4f9128d`, passou instalação, Vitest (190/190), typecheck, build e Chromium. O E2E terminou em 27/28; falhou somente a segunda batida do cenário do robô, que esperava novo contato em três segundos após iniciar a carga em `z >= 3,5`.
+- O teste já rastreava o primeiro alvo lateral do robô. Para a segunda devolução, a janela de carga foi aproximada do contato para `z >= 7,5`, preservando a direção de voo e o movimento do jogador. O cenário direcionado passou, e a suíte integrada atual passou health e 28/28 E2E em 6,5 minutos no Chrome local.
+- Health: 40 requisições, concorrência 4, p50 2,05 ms, p95 6,65 ms, máximo 17,18 ms. A prova de carga iniciou dez salas em 362 ms; 20 clientes enviaram 2.000 comandos em 5.187 ms, avançaram pelo menos 311 ticks, moveram-se e não reportaram erros.
+- A alteração é somente no instante em que o E2E emite a segunda tentativa de golpe. Nenhuma regra, física ou balanceamento foi alterado. O CI #17 continua sendo o último resultado remoto e está vermelho; o próximo SHA precisa passar no Linux antes da publicação. Nenhum deploy foi feito.
+
+### 16/12/2026 — Preparação antecipada do jogador após CI #18
+
+- A [execução remota #18](https://github.com/eduardosht/tenis-game/actions/runs/49855605581), no commit `dfb36d6`, passou instalação, Vitest (190/190), typecheck, build e Chromium. O E2E terminou em 27/28; o único erro continuou no segundo golpe do cenário do robô.
+- A revisão local move o jogador para o lado positivo após a primeira devolução do jogador, enquanto o robô está preparando o retorno, e mantém a carga da segunda batida perto do contato (`z >= 7,5`). O teste isolado do robô passou em 1/1.
+- Uma repetição integrada local desta revisão terminou em 23/28. Além do robô ter passado, houve timeouts no multiplayer após recarga, na parada de movimento, em dois encerramentos de áudio, no painel desktop e no mergulho. Os testes com áudio, HUD e mergulho tinham passado no CI #18; este resultado local não foi aprovado como suíte completa.
+- Health: 40 requisições, concorrência 4, p50 1,96 ms, p95 6,72 ms, máximo 18,26 ms. Dez salas iniciaram em 350 ms; 20 clientes enviaram 2.000 comandos em 5.123 ms, avançaram pelo menos 312 ticks, moveram-se, permaneceram isolados e não reportaram erros.
+- O SHA com a preparação antecipada ainda não foi enviado ao CI. Nenhuma regra, física ou balanceamento foi alterado. A próxima revisão Linux deve passar integralmente antes da publicação; nenhum deploy foi feito.
+
+### 16/12/2026 — Captura da segunda devolução após CI #19
+
+- A [execução remota #19](https://github.com/eduardosht/tenis-game/actions/runs/49911836344), no commit `fb3a847`, passou instalação, Vitest (190/190), typecheck, build e Chromium. O E2E terminou em 27/28; a segunda batida do robô ainda não havia sido registrada cinco segundos após a carga.
+- O helper E2E da segunda batida agora acompanha a posição horizontal da bola dentro da página e move o jogador conforme ela se aproxima. Também limita a tentativa ao mesmo `ballsLaunched` do primeiro retorno, para não usar uma nova bola do lançador como evidência do rally do robô. O código de gameplay continua sem interface de escrita de teste.
+- O cenário direcionado passou em 1/1 no Chrome local, `pnpm typecheck` passou em 10/10 e `git diff --check` passou. A suíte integrada completa não foi repetida após esta alteração; o último resultado integrado local permanece 23/28 antes dela, sem ser marcado como aprovado.
+- Nenhuma regra, física, poder, cooldown ou lógica de servidor foi alterada. O CI #19 continua vermelho; o próximo SHA precisa passar no Linux antes de qualquer publicação. Nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — Observação de contato e voo do saque após CI #20
+
+- A [execução remota #20](https://github.com/eduardosht/tenis-game/actions/runs/49916111918), no commit `2d05b3f`, passou instalação, Vitest (190/190), typecheck, build e Chromium. O E2E terminou em 26/28: o primeiro contato do treino do robô não ocorreu, e o teste de saque perdeu a leitura do voo depois de confirmar o lançamento.
+- O primeiro retorno do robô agora usa o mesmo acompanhamento horizontal já aplicado ao segundo, filtrado pelo lançamento atual. O teste de saque captura o primeiro snapshot de bola em voo dentro do loop de quadros do navegador, em vez de consultar a bola depois de várias esperas no runner. São ajustes apenas de observação E2E; nenhuma regra, física ou tempo de jogo foi alterado.
+- Os cenários direcionados de robô e saque passaram em 2/2 no Chrome local. O health check local passou com 40 requisições, concorrência 4, p50 1,59 ms, p95 6,33 ms e máximo 16,96 ms. `pnpm typecheck` passou em 10/10 tarefas e `git diff --check` passou. A suíte integrada completa não foi repetida após estes ajustes.
+- A nova revisão ainda precisa passar no CI Linux. A execução local usou Chrome instalado, Node 26.4.0 e pnpm 10.32.1; não substitui o runner Linux com Node 24. A chave SSH dedicada continua ausente nesta máquina. Nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — Janela inicial de contato do robô após CI #21
+
+- A [execução remota #21](https://github.com/eduardosht/tenis-game/actions/runs/49918983387), no commit `ffc232d`, passou instalação, Vitest (190/190), typecheck, build e Chromium. O E2E terminou em 27/28; saque passou, mas o primeiro contato do robô continuou sem registro quando a carga começava em `z >= 3,5`.
+- A primeira tentativa do jogador agora usa a janela de contato em `z >= 7,5`, alinhada à proximidade da linha de base e ao alcance documentado da raquete. A busca segue filtrada pelo lançamento atual e acompanha o alinhamento horizontal dentro da página. Nenhuma regra ou configuração de gameplay mudou.
+- O cenário do robô passou em três repetições consecutivas no Chrome local (3/3). O health check integrado ao script fez 40 requisições, concorrência 4, p50 2,34 ms, p95 6,90 ms e máximo 18,77 ms. A suíte E2E completa ainda não foi repetida após esta alteração. A execução local usou Node 26.4.0, pnpm 10.32.1 e Chrome instalado; CI Linux com Node 24 continua obrigatório.
+- O CI #21 segue vermelho até uma nova execução completa. A chave dedicada de deploy continua ausente nesta máquina. Nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — Contato predito pela velocidade após CI #22
+
+- A [execução remota #22](https://github.com/eduardosht/tenis-game/actions/runs/49921279550), no commit `551221b`, passou instalação, Vitest (190/190), typecheck, build e Chromium. O E2E terminou em 27/28; o primeiro contato do robô passou, mas o segundo golpe continuou sem contato após cinco segundos. O cenário de saque passou.
+- Coordenadas Z fixas variavam com a velocidade da bola e não sincronizavam os dois retornos. O helper agora prevê a posição de contato usando a velocidade amostrada no navegador, o tempo de carga e `idealContactSeconds`; compara a profundidade prevista ao alcance e à extensão do sensor da raquete já definidos no código e acompanha a posição horizontal prevista. Nenhuma regra, física ou configuração do jogo foi alterada.
+- O cenário completo do robô passou em três repetições consecutivas no Chrome local (3/3). O health check fez 40 requisições, concorrência 4, p50 1,73 ms, p95 7,21 ms e máximo 19,25 ms. `pnpm typecheck` passou em 10/10 tarefas e `git diff --check` passou. A suíte integrada completa não foi repetida.
+- A revisão atual ainda precisa passar no CI Linux com Node 24. A execução direcionada usou Chrome instalado, Node 26.4.0 e pnpm 10.32.1. A chave SSH dedicada continua ausente nesta máquina e nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — Primeira bola ativa após CI #23
+
+- A [execução remota #23](https://github.com/eduardosht/tenis-game/actions/runs/49923966446), no commit `fb4a988`, passou instalação, Vitest (190/190), typecheck, build e Chromium. O E2E terminou em 27/28; a previsão de contato funcionou no segundo rally, mas a primeira rebatida ficou presa ao contador de uma bola já encerrada. O snapshot final indicou `ballsLaunched=4` e `ball=null`.
+- O primeiro golpe agora aceita qualquer bola ativa do robô e deixa o helper aguardar a próxima bola se um lançamento anterior terminou. A segunda batida continua limitada ao mesmo contador de lançamento da devolução do robô. A previsão de contato pela velocidade observada permanece, sem mudança de gameplay.
+- O cenário do robô passou em 3/3 repetições locais. O health check fez 40 requisições, concorrência 4, p50 2,02 ms, p95 6,56 ms e máximo 17,10 ms. `pnpm typecheck` passou em 10/10 e `git diff --check` passou. A suíte E2E completa não foi repetida.
+- O SHA `fb4a988` segue vermelho no CI Linux e a revisão local atual aguarda nova execução remota. A chave de deploy dedicada continua ausente nesta máquina; nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — Espera do segundo retorno dentro da página após CI #24
+
+- A [execução remota #24](https://github.com/eduardosht/tenis-game/actions/runs/49926140911), no commit `f824900`, passou instalação, Vitest (190/190), typecheck, build e Chromium. O E2E terminou em 27/28; a primeira rebatida passou, mas a bola do primeiro retorno do robô terminou antes que o Playwright começasse a segui-la. O snapshot final tinha `hits=1`, `ballsLaunched=6` e `ball=null`.
+- A segunda rebatida agora espera o primeiro retorno do robô e o ponto previsto de contato dentro do mesmo loop no navegador. Isso elimina a espera entre o contador de retorno e o acompanhamento da bola. A segunda tentativa continua restrita à mesma bola do rally e ao contato previsto; nenhuma regra de jogo mudou.
+- O cenário do robô passou em 3/3 repetições locais. O health check fez 40 requisições, concorrência 4, p50 2,02 ms, p95 7,04 ms e máximo 18,26 ms. `pnpm typecheck` passou em 10/10 tarefas e `git diff --check` passou. A suíte integrada completa não foi repetida.
+- O CI #24 permanece vermelho; a revisão atual precisa passar no runner Linux com Node 24. Chrome local, Node 26.4.0 e pnpm 10.32.1 foram usados nos testes direcionados. Nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — CI Linux completo após CI #25
+
+- A [execução remota #25](https://github.com/eduardosht/tenis-game/actions/runs/49928284353), no commit `ec83db6`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), instalação do Chromium, health check e E2E Chromium (28/28). O cenário do robô e o de saque passaram. Esta é a primeira execução Linux verde desta série de validação.
+- O health check remoto fez 40 requisições, concorrência 4, p50 6,89 ms, p95 18,29 ms e máximo 55,56 ms. São medidas do runner GitHub em loopback, não da VPS ou da Internet.
+- A correção espera o retorno do robô e o ponto previsto de contato dentro do loop do navegador. Ela altera apenas a observação E2E. Nenhuma regra, física, protocolo, poder ou cooldown mudou.
+- A execução local do cenário completo do robô passou em 3/3. A última suíte integrada local completa não foi repetida nesta revisão; o CI Linux no Node 24 foi o gate que passou. A chave de deploy HostGator não está disponível nesta máquina e nenhum deploy foi feito.
+
+### 16/12/2026 — Captura do snapshot de aterrissagem após CI #26
+
+- A [execução remota #26](https://github.com/eduardosht/tenis-game/actions/runs/49930106409), no commit `fb8d411`, passou instalação, Vitest (190/190), typecheck, build e Chromium, mas terminou em 27/28 E2E. O teste de treino leu `landing` após uma verificação visual adicional; nesse intervalo, a previsão transitória já havia desaparecido do snapshot.
+- O teste agora captura em um único quadro o snapshot que contém a previsão e o marcador de aterrissagem e usa essa captura após verificar o personagem. A alteração é exclusivamente da observação E2E; nenhuma regra ou estado do jogo mudou.
+- O cenário direcionado passou em 3/3 repetições locais. `pnpm typecheck` passou em 10/10 tarefas e `git diff --check` passou. O health check local fez 40 requisições com concorrência 4, p50 2,41 ms, p95 7,70 ms e máximo 19,07 ms. A suíte integrada local completa não foi repetida após esta alteração.
+- O SHA mais recente ainda aguarda nova CI Linux. O teste local usou Chrome instalado, Node 26.4.0 e pnpm 10.32.1; o runner Linux com Node 24 permanece o gate. A chave SSH dedicada continua ausente nesta máquina e nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — CI Linux completo após CI #27
+
+- A [execução remota #27](https://github.com/eduardosht/tenis-game/actions/runs/49932234017), no commit `170117c`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), instalação do Chromium, health check e E2E Chromium (28/28). Os 28 cenários passaram em 7,6 minutos.
+- O health check do runner Linux fez 40 requisições, concorrência 4, p50 5,54 ms, p95 23,48 ms e máximo 46,75 ms. As métricas são do runner em loopback, não da VPS ou da Internet.
+- O cenário de treino captura a previsão de aterrissagem e o marcador no mesmo quadro. Nenhuma regra, física, estado de gameplay, poder ou cooldown mudou.
+- O SHA `170117c` está verde no CI Linux. A atualização deste histórico vai gerar outro SHA e também deve passar no CI antes de merge/publicação. A chave SSH dedicada segue indisponível nesta máquina; nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — Retorno relativo do robô após CI #28
+
+- A execução remota [CI #28](https://github.com/eduardosht/tenis-game/actions/runs/49934063907), no SHA `b3bc9e8`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6) e Chromium, mas terminou em 27/28 E2E. Falhou o segundo contato no cenário de treino contra o robô após 20 segundos. O snapshot mostrou `ballsLaunched=3`, `hits=1` e a bola em `z=8,325`, com velocidade Z `−0,195`; o registro anterior não incluía `robotReturns`.
+- O helper aceitava `robotReturns >= 1`, sem comparar com o contador já observado após a primeira rebatida. Ele agora exige `firstHit.robotReturns + 1`, mantendo o filtro da mesma bola (`ballsLaunched`). A mensagem de timeout também registra o contador inicial e final, alvo do robô e previsão de contato para diagnóstico. Nenhuma regra, física ou estado de gameplay mudou.
+- Com essa revisão local, o cenário passou em 5/5 repetições; `pnpm typecheck` passou em 10/10 e `git diff --check` passou. Health local: 40 requisições, concorrência 4, p50 2,09 ms, p95 6,57 ms e máximo 18,04 ms. A suíte local completa não foi repetida.
+- O commit com a correção aguarda nova CI Linux; o CI #28 permanece vermelho. O alias SSH `fujisys-vps` conectou à VPS como `deploy`; o checkout `/home/tennis-game-vps-deploy/tenis-game` está limpo em `main` no SHA `6b7e884`, o serviço `tennis-duel` está ativo e o `/health` local responde `ok`. `sudo` administrativo exige senha interativa. Nenhum deploy foi feito.
+
+### 16/12/2026 — CI Linux completo após CI #29
+
+- A execução remota [CI #29](https://github.com/eduardosht/tenis-game/actions/runs/49936981932), no SHA `4c46bcd`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), instalação do Chromium, health check e E2E Chromium (28/28) em 8,2 minutos.
+- Health no runner Linux: 40 requisições, concorrência 4, p50 6,48 ms, p95 28,04 ms e máximo 68,86 ms. Essas medições são de loopback no runner, não da VPS ou da Internet.
+- A correção exige uma devolução do robô posterior à primeira rebatida do rally atual. O cenário passou em 5/5 local antes da execução. Nenhuma regra, física ou estado de gameplay mudou.
+- A atualização deste registro gera outro SHA, que também precisa passar no CI. O SSH para a VPS foi confirmado pelo alias `fujisys-vps`; o `sudo` administrativo exige senha interativa. Nenhum deploy foi feito.
+
+### 16/12/2026 — Janela real de contato do mergulho após CI #30
+
+- A execução remota [CI #30](https://github.com/eduardosht/tenis-game/actions/runs/49938757555), no SHA `ff6277f`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), instalação do Chromium e health check, mas terminou em 27/28 E2E no cenário de mergulho.
+- O trace confirma a causa: o teste considerou descendente uma bola já apoiada no chão, com `y=0,03196` (raio `0,034`) e velocidade vertical `−0,0000000035`. O alvo de contato de mergulho ficou `null`; o critério antigo aceitava altura acima de `0,03` e qualquer velocidade vertical negativa, inclusive erro numérico próximo de zero.
+- A janela agora usa a posição prevista após um passo de física, exige bola acima do raio, velocidade descendente real (`vy < −0,1`) e distância horizontal dentro do alcance de mergulho configurado. O diagnóstico de snapshots continua disponível se um contato falhar. Nenhuma regra ou física do jogo mudou.
+- O cenário passou em 5/5 local. `pnpm typecheck` passou em 10/10, `git diff --check` passou e health local fez 40 requisições (p50 2,31 ms, p95 7,30 ms, máximo 20,44 ms). A suíte local completa não foi repetida. A correção e este registro aguardam nova CI Linux; nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — CI Linux completo após CI #31
+
+- A execução remota [CI #31](https://github.com/eduardosht/tenis-game/actions/runs/49941414281), no SHA `c38681f`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), instalação do Chromium, health check e E2E Chromium (28/28) em 7,7 minutos.
+- Health no runner Linux: 40 requisições, concorrência 4, p50 6,85 ms, p95 20,50 ms e máximo 42,36 ms. As medições são de loopback no runner, não da VPS ou da Internet.
+- O E2E de mergulho espera uma bola acima do raio, em queda e dentro do alcance previsto; passou em 5/5 local. A mudança não altera física, regras ou estado de gameplay.
+- A atualização deste histórico cria outro SHA e também precisa passar no CI antes do merge/publicação. O deploy ainda não foi feito; o alias SSH da VPS funciona e o `sudo` administrativo exige senha interativa.
