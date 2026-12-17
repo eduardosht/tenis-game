@@ -311,3 +311,10 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - O trace confirma a causa: o teste considerou descendente uma bola já apoiada no chão, com `y=0,03196` (raio `0,034`) e velocidade vertical `−0,0000000035`. O alvo de contato de mergulho ficou `null`; o critério antigo aceitava altura acima de `0,03` e qualquer velocidade vertical negativa, inclusive erro numérico próximo de zero.
 - A janela agora usa a posição prevista após um passo de física, exige bola acima do raio, velocidade descendente real (`vy < −0,1`) e distância horizontal dentro do alcance de mergulho configurado. O diagnóstico de snapshots continua disponível se um contato falhar. Nenhuma regra ou física do jogo mudou.
 - O cenário passou em 5/5 local. `pnpm typecheck` passou em 10/10, `git diff --check` passou e health local fez 40 requisições (p50 2,31 ms, p95 7,30 ms, máximo 20,44 ms). A suíte local completa não foi repetida. A correção e este registro aguardam nova CI Linux; nenhum deploy HostGator foi feito.
+
+### 16/12/2026 — CI Linux completo após CI #31
+
+- A execução remota [CI #31](https://github.com/eduardosht/tenis-game/actions/runs/49941414281), no SHA `c38681f`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), instalação do Chromium, health check e E2E Chromium (28/28) em 7,7 minutos.
+- Health no runner Linux: 40 requisições, concorrência 4, p50 6,85 ms, p95 20,50 ms e máximo 42,36 ms. As medições são de loopback no runner, não da VPS ou da Internet.
+- O E2E de mergulho espera uma bola acima do raio, em queda e dentro do alcance previsto; passou em 5/5 local. A mudança não altera física, regras ou estado de gameplay.
+- A atualização deste histórico cria outro SHA e também precisa passar no CI antes do merge/publicação. O deploy ainda não foi feito; o alias SSH da VPS funciona e o `sudo` administrativo exige senha interativa.
