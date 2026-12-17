@@ -40,6 +40,25 @@ describe("MovementPredictor", () => {
     expect(result.position.z).toBeCloseTo(9.4 - trainingDefaults.player.walkSpeed * dt);
   });
 
+  it("replays display-frame movement samples until their transmitted sequence is acknowledged", () => {
+    const predictor = new MovementPredictor({ x: 0, z: 9.4 });
+    const dt = 1 / 60;
+    const seq = 5;
+    predictor.predict(seq, { x: 1, z: 0, sprint: false }, dt);
+    predictor.predict(seq, { x: 1, z: 0, sprint: false }, dt);
+
+    const pending = predictor.reconcile({ x: 0, z: 9.4 }, 100, seq - 1, 10);
+    expect(pending.position.x).toBeCloseTo(trainingDefaults.player.walkSpeed / 30);
+
+    const acknowledged = predictor.reconcile(
+      { x: trainingDefaults.player.walkSpeed / 30, z: 9.4 },
+      100,
+      seq,
+      11,
+    );
+    expect(acknowledged.position.x).toBeCloseTo(trainingDefaults.player.walkSpeed / 30);
+  });
+
   it("removes all predicted samples already covered by the server ack", () => {
     const predictor = new MovementPredictor({ x: 0, z: 9.4 });
     predictor.predict(1, { x: 1, z: 0, sprint: false }, 1 / 30);
