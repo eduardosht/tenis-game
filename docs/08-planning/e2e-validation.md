@@ -318,3 +318,13 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - Health no runner Linux: 40 requisições, concorrência 4, p50 6,85 ms, p95 20,50 ms e máximo 42,36 ms. As medições são de loopback no runner, não da VPS ou da Internet.
 - O E2E de mergulho espera uma bola acima do raio, em queda e dentro do alcance previsto; passou em 5/5 local. A mudança não altera física, regras ou estado de gameplay.
 - A atualização deste histórico cria outro SHA e também precisa passar no CI antes do merge/publicação. O deploy ainda não foi feito; o alias SSH da VPS funciona e o `sudo` administrativo exige senha interativa.
+
+### 17/12/2026 — CI final e smoke público do release HostGator
+
+- O [CI #32](https://github.com/eduardosht/tenis-game/actions/runs/49943068356), no commit da PR `b7db63d9e78d52bc714d14a3b9c73029ac49ec11`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), health e E2E Chromium (28/28).
+- O [CI #33](https://github.com/eduardosht/tenis-game/actions/runs/49944603687), acionado após merge, passou os mesmos gates no SHA `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b`. Health no runner: 40 requisições, concorrência 4, p50 4,01 ms, p95 13,28 ms, máximo 39,48 ms. São medições do runner, não da VPS.
+- Publicação: release `20261217011459`; checkout remoto limpo em `main` no SHA do merge; serviço `tennis-duel` ativo; health de loopback e HTTPS respondeu `{"status":"ok"}`. A landing pública respondeu HTTP 200.
+- Em duas sessões Chrome, criei uma sala, entrei pelo convite na segunda sessão, confirmei prontidão dos dois jogadores e iniciei a partida em ambas. O fluxo real confirmou matchmaking, upgrade WSS e sincronização do estado inicial; as duas sessões foram encerradas ao final.
+- Durante o restart, a primeira chamada de health em loopback recebeu `Connection refused`; o script repetiu por até 30 segundos, recebeu `{"status":"ok"}` e imprimiu o release publicado.
+- A consulta exploratória `GET /matchmake/available/match` retornou 404; o cliente usa `create("match")` e `joinById`, que passaram no fluxo real. Na limpeza, após um cliente sair antes do outro em partida ativa, o cliente remanescente recebeu `invalid_phase` enquanto também encerrava. Registro como observação de teardown, não como falha do deploy.
+- Smoke limitado a duas sessões Chrome na mesma máquina e rede. Rollback integral, carga de produção e testes de navegadores adicionais não foram executados. Nenhuma regra, física, poder, cooldown ou dependência foi alterada para este deploy.

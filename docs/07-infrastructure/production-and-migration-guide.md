@@ -1,12 +1,12 @@
 # Infraestrutura de produção e guia de migração
 
-**Última atualização:** 15/12/2026
-**Estado:** primeira versão implantada e validada na VPS HostGator. O código mais recente do repositório ainda não foi publicado.
+**Última atualização:** 17/12/2026
+**Estado:** revisão `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b` publicada na VPS HostGator, release `20261217011459`.
 **Escopo:** hospedagem do frontend e do servidor de partidas do Tennis Duel.
 
 Este documento registra a infraestrutura atualmente em uso, os caminhos e comandos operacionais e o procedimento para reconstruí-la ou migrá-la. Ele descreve o que foi efetivamente configurado e separa os itens ainda não implantados.
 
-Em 14/12/2026, o responsável confirmou que a HostGator recebeu a primeira versão e não recebeu o código atual de `main`. A revisão publicada não consta nos registros disponíveis. Consulte [Estado da versão atual](../00-governance/current-release.md) para distinguir a implantação do código-fonte.
+A primeira publicação da HostGator precedeu o código atual. Em 17/12/2026, a `main` no SHA `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b` foi publicada como release `20261217011459`. Consulte [Estado da versão atual](../00-governance/current-release.md) para o estado de CI e a evidência funcional.
 
 ## 1. Estado atual
 
@@ -21,6 +21,7 @@ Em 14/12/2026, o responsável confirmou que a HostGator recebeu a primeira vers�
 | Usuário de implantação | `tennis-game-vps-deploy` (UID 1001, grupo `sudo`) |
 | Acesso remoto | SSH na porta `22022`, autenticação por chave Ed25519 |
 | Frontend | `https://tennis.wezoa.com.br` |
+| Release ativo | `20261217011459` (`b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b`) |
 | API de salas e WebSocket | `https://matches.wezoa.com.br` e `wss://matches.wezoa.com.br` |
 | Proxy e arquivos estáticos | Nginx; frontend em `/var/www/tennis-duel/current` |
 | Processo do jogo | Node.js/Colyseus gerenciado por `systemd`, porta `2567` apenas em loopback |
@@ -30,7 +31,14 @@ O apex `wezoa.com.br` e os demais serviços/domínios existentes foram mantidos 
 
 ### Evidência funcional
 
-Em 11/12/2026, os endereços HTTPS responderam, o endpoint `/health` do servidor ficou acessível através do domínio `matches`, e o smoke test público da primeira versão foi concluído com duas sessões de navegador: criação da sala, entrada pelo convite, confirmação de prontidão dos dois jogadores e início da partida em ambos os clientes. Esse registro não representa um deploy do código atual de `main`.
+Em 11/12/2026, o smoke público da primeira versão comprovou, em duas sessões, criação da sala, entrada pelo convite, prontidão e início da partida. Esse registro é histórico e não se refere à revisão atual.
+
+Em 17/12/2026, o release `20261217011459` foi publicado a partir da `main`, SHA `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b`. O checkout remoto ficou limpo no SHA publicado, `tennis-duel` ficou `active` e o health local respondeu `{"status":"ok"}`. Pela Internet, a página principal respondeu HTTP 200 e `https://matches.wezoa.com.br/health` respondeu `{"status":"ok"}`.
+
+O teste funcional em duas sessões Chrome criou uma sala com convite, entrou pela segunda sessão, confirmou os dois jogadores e iniciou a partida em ambos os clientes. Isso verificou o fluxo real de matchmaking, WebSocket seguro e início de partida. As sessões foram encerradas após o teste. A primeira chamada de health local durante o restart recebeu `Connection refused`; o retry automático do script recuperou e o script concluiu com `Publicado release 20261217011459`.
+
+Uma sondagem de leitura `GET /matchmake/available/match` respondeu 404. O cliente do jogo usa `create("match")` e `joinById`; esse fluxo real passou. Na limpeza manual do smoke, a saída da segunda sessão antes da primeira fez a sessão remanescente receber `invalid_phase` enquanto também encerrava. Esse aviso foi observado no encerramento, depois de criação, convite e início concluídos, e não foi tratado como falha do deploy.
+
 
 ## 2. Arquitetura e fluxo de tráfego
 
@@ -301,7 +309,7 @@ Os itens desta seção descrevem a operação existente e possíveis melhorias f
 - Logs locais do jogo ficam no journal e logs Nginx em `/var/log/nginx`. Retenção, rotação externa, alertas e Sentry não foram configurados.
 - Não há snapshot/backup automatizado documentado para o disco da VPS. O código está no GitHub, mas isso não protege configurações do servidor, certificados ou artefatos de outros serviços.
 - Não há banco de dados, Redis, balanceador, autoscaling ou múltiplos processos Colyseus. A escalabilidade horizontal requer uma estratégia compartilhada de presence/driver e coordenação de salas; não basta aumentar a quantidade de processos.
-- O requisito `INF-002` mantém Hostinger VPS como escolha do planejamento original. A implantação efetiva da primeira versão foi feita na HostGator. O código mais recente do repositório ainda não foi publicado e a revisão em produção não está registrada. Consulte [current-release.md](../00-governance/current-release.md).
+- O requisito `INF-002` mantém Hostinger VPS como escolha do planejamento original. A implantação operacional é na HostGator; a revisão `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b` está publicada como release `20261217011459`. Consulte [current-release.md](../00-governance/current-release.md).
 - O pipeline continua manual via SSH. Configurar deploy automático exige uma identidade de CI com acesso limitado, armazenamento protegido da chave e aprovação explícita no ambiente de produção.
 - O firewall e o estado de `ufw` não foram alterados nesta publicação; audite as regras atuais do painel e do Ubuntu antes de uma migração ou endurecimento.
 

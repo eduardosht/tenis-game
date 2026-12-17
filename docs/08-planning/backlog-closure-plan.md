@@ -155,7 +155,7 @@ Há cobertura para movimento em dois clientes, início e saída de sala, regras 
 - [x] **Step 4** Registrar o estado da preparação. A execução #31 passou 28/28 E2E, health (40 requisições: p50 6,85 ms, p95 20,50 ms, máximo 42,36 ms), Vitest (190/190), typecheck (10/10) e build (6/6). O cenário de mergulho passou em 5/5 local, typecheck em 10/10 e `git diff --check`. A suíte integrada local completa não foi repetida após esse ajuste. Nenhum pacote de publicação foi criado.
 - [x] **Step 5** Registrar o gate da publicação autorizada. A #31 está verde para `c38681f`. O novo SHA documental precisa passar no CI antes da PR ser mesclada. O acesso SSH foi confirmado pelo alias `fujisys-vps`; o clone `/home/tennis-game-vps-deploy/tenis-game` está limpo em `main` no SHA `6b7e884`, serviço ativo e health local OK. `sudo` administrativo exige senha interativa. Deploy e smoke HTTPS/WebSocket seguem pendentes.
 
-**Verification** Health local e smoke registrados. Sintaxe e diretivas estáticas do Nginx foram testadas. A execução #31 passou instalação, Vitest (190/190), typecheck (10/10), build (6/6), Chromium, health e 28/28 E2E. O health fez 40 requisições (p50 6,85 ms, p95 20,50 ms e máximo 42,36 ms). O cenário de mergulho passou em 5/5 local e `git diff --check`; health local: 40 requisições, p50 2,31 ms, p95 7,30 ms e máximo 20,44 ms. A suíte integral local não foi repetida após esse ajuste. A checagem somente de leitura da VPS confirmou serviço ativo e `/health` local OK. Deploy, TLS público e rollback ainda não foram verificados.
+**Verification** Health local e smoke registrados. Sintaxe e diretivas estáticas do Nginx foram testadas. A execução #31 passou instalação, Vitest (190/190), typecheck (10/10), build (6/6), Chromium, health e 28/28 E2E. O health fez 40 requisições (p50 6,85 ms, p95 20,50 ms e máximo 42,36 ms). O cenário de mergulho passou em 5/5 local e `git diff --check`; health local: 40 requisições, p50 2,31 ms, p95 7,30 ms e máximo 20,44 ms. A suíte integral local não foi repetida após esse ajuste. A checagem somente de leitura da VPS confirmou serviço ativo e `/health` local OK. Naquele registro de 16/12, deploy e TLS público estavam pendentes; os gates foram concluídos em 17/12 conforme o estado final ao fim deste documento. Rollback integral continua sem exercício na VPS.
 
 ### Task 5 — encerrar os itens adiados
 
@@ -175,12 +175,14 @@ Há cobertura para movimento em dois clientes, início e saída de sala, regras 
 
 ## Critério de conclusão
 
-O encerramento exige uma disposição registrada para cada item aberto, resultados reais para todas as validações executadas, nenhum requisito aprovado descartado e nenhuma mudança de gameplay ou protocolo sem revisão. A publicação atual da HostGator só será considerada alinhada depois que o SHA da release for identificado e o smoke test remoto for registrado.
+O encerramento exige uma disposição registrada para cada item aberto, resultados reais para todas as validações executadas, nenhum requisito aprovado descartado e nenhuma mudança de gameplay ou protocolo sem revisão. O critério de publicação foi satisfeito em 17/12/2026: SHA e release estão identificados e o smoke público foi registrado abaixo.
 
-## Gates preservados para um ciclo futuro
+## Estado final e pendências futuras — 17/12/2026
 
-- O CI remoto deve ficar verde para um SHA imutável antes de publicar. O workflow usa o script integrado com um worker. A #31 passou para `c38681f`; o próximo SHA documental precisa também passar na CI Linux.
-- O SHA efetivamente publicado na HostGator continua desconhecido. O checkout remoto limpo está em `6b7e884` e o serviço responde em loopback. Publicar a revisão atual requer CI verde e smoke HTTPS/WebSocket com dois clientes. O alias `fujisys-vps` acessa a VPS; `sudo` administrativo requer senha interativa.
-- A restauração completa de release e rollback não foi executada na VPS. O procedimento manual está documentado. Reverter apenas o frontend pode torná-lo incompatível com o servidor atual.
-- A escuta subjetiva do áudio e a matriz Firefox/Edge foram adiadas por limitações deste ambiente. Os critérios automatizados no Chrome passaram.
-- Se uma reprodução futura contrariar requisito aprovado, criar uma proposta de correção separada. Esta execução não alterou regras, física, poderes, cooldowns ou dependências.
+- As 33 tarefas do backlog receberam disposição e nenhuma ficou ativa para esta versão.
+- O CI #32 passou na PR e o CI #33 passou após o merge na `main`, incluindo 190/190 testes, typecheck 10/10, build 6/6, health e E2E Chromium 28/28.
+- A revisão `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b` está publicada na VPS HostGator como release `20261217011459`; a validação de serviço, HTTPS e partida com duas sessões foi registrada em `docs/07-infrastructure/production-and-migration-guide.md` e `docs/08-planning/e2e-validation.md`.
+- O rollback integral na VPS ainda não foi exercido. O procedimento está documentado; reverter apenas o frontend pode torná-lo incompatível com o servidor.
+- Escuta subjetiva de áudio e validação em Edge/Firefox continuam adiadas. O smoke público usou duas sessões na mesma máquina/rede. A sondagem `GET /matchmake/available/match` retornou 404, mas o caminho efetivo de criação e entrada por convite passou.
+- Na limpeza da sessão de smoke, o jogador remanescente recebeu `invalid_phase` ao encerrar depois da saída do adversário. Foi registrado como observação, sem alteração em gameplay, física, poderes, cooldowns ou dependências.
+- Melhorias futuras de produto devem ser planejadas em outra etapa, como definido pelo responsável.
