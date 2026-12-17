@@ -304,3 +304,10 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - Health no runner Linux: 40 requisições, concorrência 4, p50 6,48 ms, p95 28,04 ms e máximo 68,86 ms. Essas medições são de loopback no runner, não da VPS ou da Internet.
 - A correção exige uma devolução do robô posterior à primeira rebatida do rally atual. O cenário passou em 5/5 local antes da execução. Nenhuma regra, física ou estado de gameplay mudou.
 - A atualização deste registro gera outro SHA, que também precisa passar no CI. O SSH para a VPS foi confirmado pelo alias `fujisys-vps`; o `sudo` administrativo exige senha interativa. Nenhum deploy foi feito.
+
+### 16/12/2026 — Janela real de contato do mergulho após CI #30
+
+- A execução remota [CI #30](https://github.com/eduardosht/tenis-game/actions/runs/49938757555), no SHA `ff6277f`, passou instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), instalação do Chromium e health check, mas terminou em 27/28 E2E no cenário de mergulho.
+- O trace confirma a causa: o teste considerou descendente uma bola já apoiada no chão, com `y=0,03196` (raio `0,034`) e velocidade vertical `−0,0000000035`. O alvo de contato de mergulho ficou `null`; o critério antigo aceitava altura acima de `0,03` e qualquer velocidade vertical negativa, inclusive erro numérico próximo de zero.
+- A janela agora usa a posição prevista após um passo de física, exige bola acima do raio, velocidade descendente real (`vy < −0,1`) e distância horizontal dentro do alcance de mergulho configurado. O diagnóstico de snapshots continua disponível se um contato falhar. Nenhuma regra ou física do jogo mudou.
+- O cenário passou em 5/5 local. `pnpm typecheck` passou em 10/10, `git diff --check` passou e health local fez 40 requisições (p50 2,31 ms, p95 7,30 ms, máximo 20,44 ms). A suíte local completa não foi repetida. A correção e este registro aguardam nova CI Linux; nenhum deploy HostGator foi feito.

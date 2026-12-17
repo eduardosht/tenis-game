@@ -922,7 +922,7 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
     .poll(async () => (await readTrainingSnapshot(page))?.playerMotion?.phase)
     .toBe("grounded");
 
-  const diveState = await page.evaluate(async (maxContactHeight) => {
+  const diveState = await page.evaluate(async ({ maxContactHeight, ballRadius, maxRacketReach, fixedStepSeconds, gravityY }) => {
     const testWindow = window as typeof window & {
       __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
     };
@@ -931,13 +931,20 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
     const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const contactDeadline = performance.now() + 12_000;
     let beforeDive = training.snapshot();
-    const isContactWindow = (snapshot: TrainingSnapshot) => snapshot.ball !== null &&
-      snapshot.ball !== undefined &&
-      snapshot.ball.y <= maxContactHeight &&
-      snapshot.ball.y > 0.03 &&
-      snapshot.ball.z > 5.5 &&
-      snapshot.ball.z < 9.2 &&
-      (snapshot.ballVelocity?.y ?? 0) < 0;
+    const isContactWindow = (snapshot: TrainingSnapshot) => {
+      if (!snapshot.ball || !snapshot.player || !snapshot.ballVelocity) return false;
+      const predicted = {
+        x: snapshot.ball.x + snapshot.ballVelocity.x * fixedStepSeconds,
+        y: snapshot.ball.y + snapshot.ballVelocity.y * fixedStepSeconds +
+          0.5 * gravityY * fixedStepSeconds ** 2,
+        z: snapshot.ball.z + snapshot.ballVelocity.z * fixedStepSeconds,
+      };
+      return predicted.y >= ballRadius &&
+        predicted.y <= maxContactHeight &&
+        snapshot.ballVelocity.y < -0.1 &&
+        snapshot.ball.z > 0 &&
+        Math.hypot(predicted.x - snapshot.player.x, predicted.z - snapshot.player.z) <= maxRacketReach;
+    };
     while (!isContactWindow(beforeDive) && performance.now() < contactDeadline) {
       await nextFrame();
       beforeDive = training.snapshot();
@@ -995,8 +1002,31 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
       groundedSnapshot = training.snapshot();
     }
     return { beforeDive, movingDive, hitSnapshot, recoveryPosition, afterRecoveryDelay, groundedSnapshot };
-  }, trainingDefaults.player.dive.maxContactHeightMeters);
+  }, {
+    maxContactHeight: trainingDefaults.player.dive.maxContactHeightMeters,
+    ballRadius: trainingDefaults.ball.radius,
+    maxRacketReach: trainingDefaults.player.dive.maxRacketReachMeters,
+    fixedStepSeconds: trainingDefaults.physics.fixedStepSeconds,
+    gravityY: trainingDefaults.physics.gravity.y,
+  });
   const { beforeDive, movingDive, hitSnapshot, recoveryPosition, afterRecoveryDelay, groundedSnapshot } = diveState;
+  if (hitSnapshot.hits <= beforeDive.hits) {
+    const contactState = (snapshot: TrainingSnapshot) => ({
+      hits: snapshot.hits,
+      ballsLaunched: snapshot.ballsLaunched,
+      ball: snapshot.ball,
+      ballVelocity: snapshot.ballVelocity,
+      player: snapshot.player,
+      playerMotion: snapshot.playerMotion,
+      swing: snapshot.swing,
+    });
+    console.info("Dive contact diagnosis", JSON.stringify({
+      beforeDive: contactState(beforeDive),
+      movingDive: contactState(movingDive),
+      hitSnapshot: contactState(hitSnapshot),
+      recoveryPosition: contactState(recoveryPosition),
+    }));
+  }
   expect(movingDive.swing?.kind).toBe("dive");
   expect(movingDive.player?.z).toBeLessThan((beforeDive.player?.z ?? 0) - 0.2);
   expect(movingDive.playerRootRotationX).toBeLessThan(-0.2);
