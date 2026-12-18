@@ -9,10 +9,14 @@ type PlayerSnapshot = Readonly<{
 const MAX_SNAPSHOTS = 4;
 const SERVER_TICK_RATE = 60;
 const MAX_EXTRAPOLATION_TICKS = 6;
+const MAX_FRAME_ADVANCE_MS = MAX_EXTRAPOLATION_TICKS * 1_000 / SERVER_TICK_RATE;
+const MAX_BUFFER_LAG_TICKS = 2;
 
-/** Renders remote player snapshots on display frames without changing server movement authority. */
+/** Keeps a local 60 Hz playback clock so network jitter cannot rewind remote snapshots. */
 export class OnlinePlayerInterpolator {
   private snapshots: PlayerSnapshot[] = [];
+  private renderTick: number | undefined;
+  private lastSampleAtMs: number | undefined;
 
   push(serverTick: number, position: PlayerPosition, receivedAtMs: number): boolean {
     if (!isValidSnapshot(serverTick, position, receivedAtMs)) return false;
@@ -40,11 +44,22 @@ export class OnlinePlayerInterpolator {
     if (!latest) return undefined;
     if (!Number.isFinite(nowMs)) return { ...latest.position };
 
-    const targetTick = latest.serverTick +
-      Math.max(0, nowMs - latest.receivedAtMs) * SERVER_TICK_RATE / 1_000 -
-      Math.max(0, Number.isFinite(interpolationDelayTicks) ? interpolationDelayTicks : 2);
+    const delayTicks = Math.max(0, Number.isFinite(interpolationDelayTicks) ? interpolationDelayTicks : 2);
+    if (this.renderTick === undefined) {
+      this.renderTick = latest.serverTick +
+        Math.max(0, nowMs - latest.receivedAtMs) * SERVER_TICK_RATE / 1_000 - delayTicks;
+    } else if (this.lastSampleAtMs !== undefined) {
+      const elapsedMs = Math.min(MAX_FRAME_ADVANCE_MS, Math.max(0, nowMs - this.lastSampleAtMs));
+      this.renderTick += elapsedMs * SERVER_TICK_RATE / 1_000;
+    }
+    this.lastSampleAtMs = nowMs;
+
     const first = this.snapshots[0];
     if (!first) return undefined;
+    if (this.renderTick < first.serverTick - MAX_BUFFER_LAG_TICKS) {
+      this.renderTick = Math.max(first.serverTick, latest.serverTick - delayTicks);
+    }
+    const targetTick = this.renderTick;
     if (targetTick <= first.serverTick) return { ...first.position };
 
     for (let index = 1; index < this.snapshots.length; index += 1) {
