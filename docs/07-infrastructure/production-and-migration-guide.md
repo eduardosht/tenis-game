@@ -1,12 +1,12 @@
 # Infraestrutura de produção e guia de migração
 
-**Última atualização:** 17/12/2026
-**Estado:** revisão `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b` publicada na VPS HostGator, release `20261217011459`.
+**Última atualização:** 18/12/2026
+**Estado:** revisão `ad6bba82b1bc0e48ea64adec7e98ba350b206f01` publicada na VPS HostGator, release `20261218114241`.
 **Escopo:** hospedagem do frontend e do servidor de partidas do Tennis Duel.
 
 Este documento registra a infraestrutura atualmente em uso, os caminhos e comandos operacionais e o procedimento para reconstruí-la ou migrá-la. Ele descreve o que foi efetivamente configurado e separa os itens ainda não implantados.
 
-A primeira publicação da HostGator precedeu o código atual. Em 17/12/2026, a `main` no SHA `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b` foi publicada como release `20261217011459`. Consulte [Estado da versão atual](../00-governance/current-release.md) para o estado de CI e a evidência funcional.
+A primeira publicação da HostGator precedeu o código atual. A revisão atual da `main`, SHA `ad6bba82b1bc0e48ea64adec7e98ba350b206f01`, foi publicada em 18/12/2026 como release `20261218114241`. Consulte [Estado da versão atual](../00-governance/current-release.md) para o estado de CI e a evidência funcional.
 
 ## 1. Estado atual
 
@@ -21,7 +21,7 @@ A primeira publicação da HostGator precedeu o código atual. Em 17/12/2026, a 
 | Usuário de implantação | `tennis-game-vps-deploy` (UID 1001, grupo `sudo`) |
 | Acesso remoto | SSH na porta `22022`, autenticação por chave Ed25519 |
 | Frontend | `https://tennis.wezoa.com.br` |
-| Release ativo | `20261217011459` (`b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b`) |
+| Release ativo | `20261218114241` (`ad6bba82b1bc0e48ea64adec7e98ba350b206f01`) |
 | API de salas e WebSocket | `https://matches.wezoa.com.br` e `wss://matches.wezoa.com.br` |
 | Proxy e arquivos estáticos | Nginx; frontend em `/var/www/tennis-duel/current` |
 | Processo do jogo | Node.js/Colyseus gerenciado por `systemd`, porta `2567` apenas em loopback |
@@ -38,6 +38,10 @@ Em 17/12/2026, o release `20261217011459` foi publicado a partir da `main`, SHA 
 O teste funcional em duas sessões Chrome criou uma sala com convite, entrou pela segunda sessão, confirmou os dois jogadores e iniciou a partida em ambos os clientes. Isso verificou o fluxo real de matchmaking, WebSocket seguro e início de partida. As sessões foram encerradas após o teste. A primeira chamada de health local durante o restart recebeu `Connection refused`; o retry automático do script recuperou e o script concluiu com `Publicado release 20261217011459`.
 
 Uma sondagem de leitura `GET /matchmake/available/match` respondeu 404. O cliente do jogo usa `create("match")` e `joinById`; esse fluxo real passou. Na limpeza manual do smoke, a saída da segunda sessão antes da primeira fez a sessão remanescente receber `invalid_phase` enquanto também encerrava. Esse aviso foi observado no encerramento, depois de criação, convite e início concluídos, e não foi tratado como falha do deploy.
+
+Em 17/12/2026, a revisão `35c7a0b8e9037bb4f657ab88de766d0598d37c2f` foi publicada como release `20261218001545` (timestamp UTC). CI #38 da PR e CI #39 da `main` passaram. O smoke público confirmou HTTP 200, health OK e E2E em dois clientes para criar sala, entrar por convite, iniciar, movimentar e sair. A sondagem local de health foi recusada durante o restart inicial e passou no retry automático.
+
+Em 18/12/2026, a revisão `ad6bba82b1bc0e48ea64adec7e98ba350b206f01` foi publicada como release `20261218114241` (timestamp UTC). CI #41 da PR e CI #42 da `main` passaram. O smoke público confirmou HTTP 200, health OK e E2E em dois clientes para criar sala, entrar por convite, iniciar, movimentar e sair; o teste direcionado de movimento remoto sob atraso de snapshots também passou.
 
 
 ## 2. Arquitetura e fluxo de tráfego
@@ -309,7 +313,7 @@ Os itens desta seção descrevem a operação existente e possíveis melhorias f
 - Logs locais do jogo ficam no journal e logs Nginx em `/var/log/nginx`. Retenção, rotação externa, alertas e Sentry não foram configurados.
 - Não há snapshot/backup automatizado documentado para o disco da VPS. O código está no GitHub, mas isso não protege configurações do servidor, certificados ou artefatos de outros serviços.
 - Não há banco de dados, Redis, balanceador, autoscaling ou múltiplos processos Colyseus. A escalabilidade horizontal requer uma estratégia compartilhada de presence/driver e coordenação de salas; não basta aumentar a quantidade de processos.
-- O requisito `INF-002` mantém Hostinger VPS como escolha do planejamento original. A implantação operacional é na HostGator; a revisão `b3a02549b35b0e819cbdf5982a2c6a8067ed7d7b` está publicada como release `20261217011459`. Consulte [current-release.md](../00-governance/current-release.md).
+- O requisito `INF-002` mantém Hostinger VPS como escolha do planejamento original. A implantação operacional é na HostGator; o release atual e sua evidência estão em [current-release.md](../00-governance/current-release.md).
 - O pipeline continua manual via SSH. Configurar deploy automático exige uma identidade de CI com acesso limitado, armazenamento protegido da chave e aprovação explícita no ambiente de produção.
 - O firewall e o estado de `ufw` não foram alterados nesta publicação; audite as regras atuais do painel e do Ubuntu antes de uma migração ou endurecimento.
 

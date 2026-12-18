@@ -2,7 +2,7 @@
 
 Status: APPROVED — requisitos da entrevista v1.0.
 
-Esta especificação registra o plano original. A primeira versão foi implantada na VPS HostGator e ainda não recebeu o código atual de `main`. O estado operacional está descrito em [current-release.md](../00-governance/current-release.md) e no [guia de produção](production-and-migration-guide.md).
+Esta especificação registra o plano original. A versão atual da `main` foi implantada na VPS HostGator. O estado operacional está descrito em [current-release.md](../00-governance/current-release.md) e no [guia de produção](production-and-migration-guide.md).
 
 ## INF-001
 Frontend Hostinger

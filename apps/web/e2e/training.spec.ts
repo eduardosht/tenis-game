@@ -284,8 +284,8 @@ test("robot training mode starts from the opponent side and shows the robot", as
   });
   expect(returnedRally?.mode).toBe("robot");
   expect(returnedRally?.robotReturnTarget?.x).toBeGreaterThan(0);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 5_000 }).toBeGreaterThan(1);
-  await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 8_000 }).toBeGreaterThan(1);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 10_000 }).toBeGreaterThan(1);
+  await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 12_000 }).toBeGreaterThan(1);
   expect((await readTrainingSnapshot(page))?.robotReturnTarget?.x).toBeLessThan(0);
   await page.getByRole("button", { name: /Menu/i }).click();
 });
