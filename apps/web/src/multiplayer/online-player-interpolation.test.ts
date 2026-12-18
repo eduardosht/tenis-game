@@ -30,4 +30,20 @@ describe("OnlinePlayerInterpolator", () => {
     expect(interpolation.sample(1_000 / 30 + 3_000 / 60)).toEqual({ x: 1.5, z: 0 });
     expect(interpolation.sample(1_000 / 30 + 20_000 / 60)).toEqual({ x: 4, z: 0 });
   });
+
+  it("does not rewind remote movement when a delayed snapshot arrives", () => {
+    const interpolation = new OnlinePlayerInterpolator();
+    const firstReceivedAt = 0;
+    const secondReceivedAt = 1_000 / 30;
+    const delayedReceivedAt = secondReceivedAt + 50;
+    interpolation.push(30, { x: 0, z: 0 }, firstReceivedAt);
+    interpolation.push(32, { x: 0.24, z: 0 }, secondReceivedAt);
+
+    const beforeDelayedSnapshot = interpolation.sample(delayedReceivedAt);
+    interpolation.push(34, { x: 0.48, z: 0 }, delayedReceivedAt);
+    const afterDelayedSnapshot = interpolation.sample(delayedReceivedAt);
+
+    expect(afterDelayedSnapshot).toEqual(beforeDelayedSnapshot);
+    expect(interpolation.sample(delayedReceivedAt + 1_000 / 60)?.x).toBeCloseTo(0.48, 6);
+  });
 });
