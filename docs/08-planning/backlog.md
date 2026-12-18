@@ -1,12 +1,14 @@
 # Backlog rastreável
 
-## Estado do backlog - 2026-12-17
+## Estado do backlog - 2026-12-18
 
 O responsável declarou concluída a versão atual do jogo e do rebrand. As 33 caixas desmarcadas identificadas no plano receberam disposição final como concluídas, consolidadas, descartadas ou adiadas. Não há tarefas de melhoria ativas neste backlog. Uma caixa marcada indica que a disposição foi registrada, enquanto o texto descreve se houve validação ou adiamento. Os gates para uma publicação futura estão em [backlog-closure-plan.md](backlog-closure-plan.md). O estado central está em [current-release.md](../00-governance/current-release.md).
 
 **Correção direcionada de fluidez multiplayer — concluída em 17/12/2026:** PR [#4](https://github.com/eduardosht/tenis-game/pull/4) integrada como `35c7a0b8e9037bb4f657ab88de766d0598d37c2f`; CI PR #38 e `main` #39 passaram (Vitest 194/194, typecheck 10/10, build 6/6, health e 28/28 E2E). Publicada na HostGator como release `20261218001545`; smoke público de sala e movimento com dois clientes passou. O registro detalhado está em [manual-playtest.md](manual-playtest.md). Sem alteração de autoridade, velocidade, física, regras, poderes ou cooldowns.
 
-**Gates preservados fora do backlog de melhorias:** a execução CI #31 passou todos os gates no SHA `c38681f`: instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), Chromium, health e 28/28 E2E. O E2E de mergulho corrigido espera uma bola em queda real dentro do alcance; nenhuma regra ou física foi alterada. A publicação mais recente passou nos CI #38/#39 e está documentada em [current-release.md](../00-governance/current-release.md). Revisão auditiva subjetiva e matriz Firefox/Edge seguem adiadas.
+**Correção da fluidez do oponente — concluída em 18/12/2026:** após novo relato de movimento remoto travado, PR [#6](https://github.com/eduardosht/tenis-game/pull/6) integrou `ad6bba82b1bc0e48ea64adec7e98ba350b206f01`. O cursor de reprodução monotônico evita que um snapshot atrasado faça a posição renderizada recuar. CI #41/#42 passaram (Vitest 195/195, typecheck 10/10, build 6/6, health e 28/28 E2E); release HostGator `20261218114241` e teste de dois clientes em produção passaram. Ver [current-release.md](../00-governance/current-release.md) e [manual-playtest.md](manual-playtest.md). Não altera autoridade, velocidade, física, regras, poderes ou cooldowns.
+
+**Gates preservados fora do backlog de melhorias:** a execução CI #31 passou todos os gates no SHA `c38681f`: instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), Chromium, health e 28/28 E2E. O E2E de mergulho corrigido espera uma bola em queda real dentro do alcance; nenhuma regra ou física foi alterada. A publicação mais recente passou nos CI #41/#42 e está documentada em [current-release.md](../00-governance/current-release.md). Revisão auditiva subjetiva e matriz Firefox/Edge seguem adiadas.
 
 ## Repriorização registrada em 2026-12-11 — referência histórica
 
@@ -40,7 +42,8 @@ Menu principal, fluxo separado de anfitrião, tela de convidado por link e fundo
 - [x] **NET-E2E-002:** concluído em `apps/web/e2e/multiplayer.spec.ts`: ambos se movem, soltar a tecla interrompe o deslocamento e os dois clientes convergem. A revisão visual de continuidade foi feita em duas abas Chrome locais em 15/12; veja NET-BUG-002 e [manual-playtest.md](manual-playtest.md).
 - [x] **NET-E2E-003:** validar sincronização da transição de lobby para partida, placar e posição inicial a partir dos dois clientes.
 - [x] **NET-BUG-001:** encerrado sem correção porque não foi reproduzido em 13/12. O E2E mantém regressão para lados opostos e parada por perda de foco. Ver [e2e-validation.md](e2e-validation.md).
-- [x] **NET-BUG-002:** falta de fluidez não reproduzida em 15/12. Em duas abas, quatro amostras a cada 300 ms mostraram avanço contínuo e posições idênticas nos dois clientes; o E2E confirmou convergência. Nenhuma alteração de movimento foi necessária. Limitação: Chrome local, duas abas e uma máquina, sem latência de internet.
+- [x] **NET-BUG-002:** primeiro relato de falta de fluidez não reproduzido em 15/12. A correção posterior de resposta e interpolação foi registrada em 17/12; o novo relato de travamento do oponente foi corrigido em 18/12 e está rastreado em NET-BUG-004.
+- [x] **NET-BUG-004:** snapshots remotos atrasados podiam fazer o tick-alvo de renderização andar para trás quando recalculado com base no snapshot mais recente. Mantido um cursor de reprodução monotônico a 60 Hz, com limite de delta por frame e ressincronização quando o cursor fica para trás dos snapshots retidos. Teste de regressão cobriu snapshot atrasado 50 ms sem recuo de posição. Integrado na PR #6, CI #41/#42 verde e publicado na HostGator como `20261218114241`.
 - [x] **NET-BUG-003:** saída voluntária não deve exibir encerramento inesperado (`4000`) como erro; distinguir encerramento normal de falha/reconexão.
 - [x] **NET-E2E-004:** salvar rastros/screenshot em falhas e repetir a suíte depois das correções; registrar resultados em [validação E2E online](e2e-validation.md). A execução Chromium de 2026-12-12 passou em 9/9.
 

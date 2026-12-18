@@ -1,12 +1,12 @@
 # Infraestrutura de produção e guia de migração
 
-**Última atualização:** 17/12/2026
-**Estado:** revisão `35c7a0b8e9037bb4f657ab88de766d0598d37c2f` publicada na VPS HostGator, release `20261218001545`.
+**Última atualização:** 18/12/2026
+**Estado:** revisão `ad6bba82b1bc0e48ea64adec7e98ba350b206f01` publicada na VPS HostGator, release `20261218114241`.
 **Escopo:** hospedagem do frontend e do servidor de partidas do Tennis Duel.
 
 Este documento registra a infraestrutura atualmente em uso, os caminhos e comandos operacionais e o procedimento para reconstruí-la ou migrá-la. Ele descreve o que foi efetivamente configurado e separa os itens ainda não implantados.
 
-A primeira publicação da HostGator precedeu o código atual. Em 17/12/2026, a `main` no SHA `35c7a0b8e9037bb4f657ab88de766d0598d37c2f` foi publicada como release `20261218001545`. Consulte [Estado da versão atual](../00-governance/current-release.md) para o estado de CI e a evidência funcional.
+A primeira publicação da HostGator precedeu o código atual. A revisão atual da `main`, SHA `ad6bba82b1bc0e48ea64adec7e98ba350b206f01`, foi publicada em 18/12/2026 como release `20261218114241`. Consulte [Estado da versão atual](../00-governance/current-release.md) para o estado de CI e a evidência funcional.
 
 ## 1. Estado atual
 
@@ -21,7 +21,7 @@ A primeira publicação da HostGator precedeu o código atual. Em 17/12/2026, a 
 | Usuário de implantação | `tennis-game-vps-deploy` (UID 1001, grupo `sudo`) |
 | Acesso remoto | SSH na porta `22022`, autenticação por chave Ed25519 |
 | Frontend | `https://tennis.wezoa.com.br` |
-| Release ativo | `20261218001545` (`35c7a0b8e9037bb4f657ab88de766d0598d37c2f`) |
+| Release ativo | `20261218114241` (`ad6bba82b1bc0e48ea64adec7e98ba350b206f01`) |
 | API de salas e WebSocket | `https://matches.wezoa.com.br` e `wss://matches.wezoa.com.br` |
 | Proxy e arquivos estáticos | Nginx; frontend em `/var/www/tennis-duel/current` |
 | Processo do jogo | Node.js/Colyseus gerenciado por `systemd`, porta `2567` apenas em loopback |
@@ -40,6 +40,8 @@ O teste funcional em duas sessões Chrome criou uma sala com convite, entrou pel
 Uma sondagem de leitura `GET /matchmake/available/match` respondeu 404. O cliente do jogo usa `create("match")` e `joinById`; esse fluxo real passou. Na limpeza manual do smoke, a saída da segunda sessão antes da primeira fez a sessão remanescente receber `invalid_phase` enquanto também encerrava. Esse aviso foi observado no encerramento, depois de criação, convite e início concluídos, e não foi tratado como falha do deploy.
 
 Em 17/12/2026, a revisão `35c7a0b8e9037bb4f657ab88de766d0598d37c2f` foi publicada como release `20261218001545` (timestamp UTC). CI #38 da PR e CI #39 da `main` passaram. O smoke público confirmou HTTP 200, health OK e E2E em dois clientes para criar sala, entrar por convite, iniciar, movimentar e sair. A sondagem local de health foi recusada durante o restart inicial e passou no retry automático.
+
+Em 18/12/2026, a revisão `ad6bba82b1bc0e48ea64adec7e98ba350b206f01` foi publicada como release `20261218114241` (timestamp UTC). CI #41 da PR e CI #42 da `main` passaram. O smoke público confirmou HTTP 200, health OK e E2E em dois clientes para criar sala, entrar por convite, iniciar, movimentar e sair; o teste direcionado de movimento remoto sob atraso de snapshots também passou.
 
 
 ## 2. Arquitetura e fluxo de tráfego
