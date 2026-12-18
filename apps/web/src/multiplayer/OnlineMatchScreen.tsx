@@ -20,11 +20,13 @@ import { isProjectedPointVisible, projectToViewport } from "./online-charge-indi
 import { calculateCharacterPose } from "../game/character-animation";
 import {
   enterArenaAudio,
+  getAbilitySoundCue,
   playCrowd,
   stopCrowd,
   playStep,
   getHitQualitySoundCue,
   getOnlineBallSoundCue,
+  getScoreSoundCue,
   playGameSound,
   unlockGameAudio,
   setGameAudioTimeScale,
@@ -310,6 +312,8 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
     const removeAbilityListener = room.onMessage("abilityActivated", (message) => {
       const id = getAbilityId(message);
       if (!id) return;
+      const abilitySoundCue = getAbilitySoundCue(id);
+      if (id !== "timeSlow" && abilitySoundCue) playGameSound(abilitySoundCue);
       const labels: Record<string, string> = { curveShot: "CURVE SHOT", timeSlow: "TIME SLOW", recovery: "RECOVERY", flashDash: "FLASH DASH", poisonShot: "POISON SHOT" };
       const owner = (message as { playerId?: string }).playerId ?? "";
       setAbilityNotice({id, label: labels[id]!, owner});
@@ -387,6 +391,8 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
       stopCrowd();
     }
     if (score.phase !== lastScorePhase.current && score.phase !== "playing") {
+      const scoreCue = getScoreSoundCue(score.phase);
+      if (scoreCue) playGameSound(scoreCue);
       playCrowd(score.phase, rallyBounces.current);
       rallyBounces.current = 0;
     }

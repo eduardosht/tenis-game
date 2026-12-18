@@ -2,7 +2,7 @@
 
 ## Estado do backlog - 2026-12-18
 
-O responsável declarou concluída a versão atual do jogo e do rebrand. As 33 caixas desmarcadas identificadas no plano receberam disposição final como concluídas, consolidadas, descartadas ou adiadas. Não há tarefas de melhoria ativas neste backlog. Uma caixa marcada indica que a disposição foi registrada, enquanto o texto descreve se houve validação ou adiamento. Os gates para uma publicação futura estão em [backlog-closure-plan.md](backlog-closure-plan.md). O estado central está em [current-release.md](../00-governance/current-release.md).
+O responsável declarou concluída a versão atual do jogo e do rebrand. As 33 caixas desmarcadas identificadas no plano receberam disposição final como concluídas, consolidadas, descartadas ou adiadas. Em 18/12/2026, o responsável abriu uma nova revisão de áudio (AUD-010); os itens antigos continuam fechados. Uma caixa marcada indica que a disposição foi registrada, enquanto o texto descreve se houve validação ou adiamento. Os gates para uma publicação futura estão em [backlog-closure-plan.md](backlog-closure-plan.md). O estado central está em [current-release.md](../00-governance/current-release.md).
 
 **Correção direcionada de fluidez multiplayer — concluída em 17/12/2026:** PR [#4](https://github.com/eduardosht/tenis-game/pull/4) integrada como `35c7a0b8e9037bb4f657ab88de766d0598d37c2f`; CI PR #38 e `main` #39 passaram (Vitest 194/194, typecheck 10/10, build 6/6, health e 28/28 E2E). Publicada na HostGator como release `20261218001545`; smoke público de sala e movimento com dois clientes passou. O registro detalhado está em [manual-playtest.md](manual-playtest.md). Sem alteração de autoridade, velocidade, física, regras, poderes ou cooldowns.
 
@@ -2433,7 +2433,7 @@ A versão atual inclui publicidade na arena. Os itens abaixo são possibilidades
 
 ## EP-19 - Áudio e ambientação sonora
 
-A versão atual inclui efeitos e torcida com volumes separados, silêncio global persistente, variação por golpe e sons de partida documentados em [e2e-validation.md](e2e-validation.md). Avaliações e alterações de áudio ficam para planejamento futuro.
+A versão atual inclui efeitos e torcida com volumes separados, silêncio global persistente, variação por golpe e sons de partida documentados em [e2e-validation.md](e2e-validation.md). Em 18/12/2026, o responsável autorizou uma revisão curta dos cues de poderes e pontuação, mantendo o ambiente atual e sem alterar gameplay.
 
 - [x] **US-AUD-001 consolidado em 15/12/2026:** `playStep()` acompanha mudanças de passada no treino e no online. E2E Chrome observou o início de uma amostra após movimento. Áudio dedicado ao mergulho não foi incluído nesta versão final.
 - [x] **US-AUD-002 consolidado em 15/12/2026:** o código mapeia qualidade do golpe, eventos de bola e timbre por tipo de swing. `game-audio.test.ts` cobre os cues e a suíte completa segue registrada em [e2e-validation.md](e2e-validation.md). Novas amostras ficam fora do escopo.
@@ -2444,6 +2444,10 @@ A versão atual inclui efeitos e torcida com volumes separados, silêncio global
 - [x] **US-AUD-007 consolidado em 15/12/2026:** o desbloqueio espera gesto, os controles independentes e mute persistem, e o áudio termina ao sair da arena. Redução de movimento pertence à animação visual. Chrome verificado; Edge e Firefox permanecem sem validação nesta sessão.
 - [x] **US-AUD-008 concluído em 15/12/2026:** inventário e licenças dos cinco OGG registrados em [e2e-validation.md](e2e-validation.md). Kenney RPG Audio consta como CC0 e Applause ii como domínio público. Nenhuma biblioteca ou asset novo foi incluído.
 - [x] **US-AUD-009 adiado em 15/12/2026:** E2E confirma ciclo e início das amostras no Chrome. Avaliação de mixagem, repetição e qualidade auditiva depende de escuta em navegador, indisponível nesta sessão. Reabrir somente no próximo planejamento com navegador e critério de audição definidos.
+- [ ] **AUD-010 em andamento desde 18/12/2026:** revisão de áudio solicitada pelo responsável, sem alterar gameplay.
+  - [x] Cues Web Audio distintos adicionados para os cinco poderes e para ponto/game/set/partida; mapeamento e limites de duração/ganho cobertos por `game-audio.test.ts`.
+  - [x] Mantidos os sons existentes de Perfect/Good/Miss e a ambiência de torcida. Nenhum asset ou dependência nova.
+  - [ ] Escuta manual para aprovar volume, distinção dos cues e emenda do loop antes de concluir/publicar.
 
 ### Tarefas de pesquisa e integracao
 

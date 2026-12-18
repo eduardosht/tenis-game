@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   crowdReaction,
+  getAbilitySoundCue,
   getGameSoundSpec,
   getHitQualitySoundCue,
   getOnlineBallSoundCue,
+  getScoreSoundCue,
   type GameSoundCue,
 } from "./game-audio.js";
 
@@ -36,9 +38,29 @@ describe("online game sound feedback", () => {
     expect(getHitQualitySoundCue("unknown")).toBeUndefined();
   });
 
+  it("maps every ability to a distinct local cue", () => {
+    const cues = ["curveShot", "timeSlow", "recovery", "flashDash", "poisonShot"]
+      .map(getAbilitySoundCue);
+    expect(cues).toEqual([
+      "power-curve-shot", "time-slow", "power-recovery", "power-flash-dash", "power-poison-shot",
+    ]);
+    expect(new Set(cues).size).toBe(cues.length);
+    expect(getAbilitySoundCue("unknown")).toBeUndefined();
+  });
+
+  it("maps each score interval to a short, distinct cue", () => {
+    const cues = ["between-points", "between-games", "between-sets", "match-over"]
+      .map(getScoreSoundCue);
+    expect(cues).toEqual(["score-point", "score-game", "score-set", "score-match"]);
+    expect(new Set(cues).size).toBe(cues.length);
+    expect(getScoreSoundCue("playing")).toBeUndefined();
+  });
+
   it("keeps every synthesized cue short, audible and within its intended gain cap", () => {
     const cues: GameSoundCue[] = [
       "perfect", "good", "miss", "bounce", "net", "fault", "out", "double-bounce",
+      "power-curve-shot", "power-recovery", "power-flash-dash", "power-poison-shot",
+      "score-point", "score-game", "score-set", "score-match",
     ];
     for (const cue of cues) {
       const spec = getGameSoundSpec(cue);

@@ -4,7 +4,7 @@ Jogo web arcade de tênis 3D para desktop, com treino local e partidas privadas 
 
 ## Estado da versão atual
 
-A versão atual do jogo está concluída e o rebrand está aceito. O código contém home, criação e entrada de salas, lobby, treino, partida multiplayer autoritativa, cinco poderes, áudio e publicidade da arena. Melhorias adicionais serão planejadas depois.
+A versão atual do jogo está concluída e o rebrand está aceito. O código contém home, criação e entrada de salas, lobby, treino, partida multiplayer autoritativa, cinco poderes, áudio e publicidade da arena. Uma revisão de áudio solicitada para poderes e pontuação está em andamento no backlog; ela não altera as regras aceitas.
 
 A versão atual da `main` foi publicada na HostGator. Consulte o [estado da versão atual](docs/00-governance/current-release.md) para o commit, release e validações da implantação.
 

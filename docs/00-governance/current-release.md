@@ -45,7 +45,7 @@ O cooldown de 20 segundos que aparece na decisão histórica `DEC-ABL-004` foi s
 
 ## Backlog e validação
 
-O backlog preserva o histórico e as ideias de melhoria. As 33 tarefas identificadas no plano receberam disposição final; nenhuma está ativa para a versão atual. O CI remoto e a publicação HostGator passaram pelos gates operacionais. O rollback integral e a avaliação subjetiva de áudio e nos navegadores Edge/Firefox continuam sem validação.
+O backlog preserva o histórico e as ideias de melhoria. As 33 tarefas do plano original receberam disposição final. Uma revisão de áudio solicitada em 18/12/2026 está ativa como AUD-010 e ainda não faz parte desta versão publicada. O CI remoto e a publicação HostGator passaram pelos gates operacionais. O rollback integral e a avaliação subjetiva de áudio e nos navegadores Edge/Firefox continuam sem validação.
 
 Os roteiros de playtest e os relatórios E2E são registros datados. Seus resultados se referem aos comandos, ambientes e revisões indicados em cada entrada.
 

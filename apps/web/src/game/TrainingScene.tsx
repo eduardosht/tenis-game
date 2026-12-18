@@ -1,4 +1,4 @@
-import { enterArenaAudio, playStep, playGameSound, setGameAudioTimeScale, unlockGameAudio } from "./game-audio";
+import { enterArenaAudio, getAbilitySoundCue, playStep, playGameSound, setGameAudioTimeScale, unlockGameAudio } from "./game-audio";
 import { RenderStats, showStats } from "./RenderStats";
 import { abilityRules } from "@tennis-duel/game-config";
 import { PowerHud, PowerIcon, PowerPicker, RecoveryPulse } from "./PowerHud";
@@ -218,6 +218,8 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
     const onAbilityActivated = (event: Event) => {
       const ability = (event as CustomEvent<AbilityId>).detail;
       if (!TRAINING_ABILITY_IDS.includes(ability)) return;
+      const soundCue = getAbilitySoundCue(ability);
+      if (ability !== "timeSlow" && soundCue) playGameSound(soundCue);
       setDashHint("");
       setAbilityNotice(ability);
       window.clearTimeout(timeout);
