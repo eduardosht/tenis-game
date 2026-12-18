@@ -4,9 +4,9 @@
 
 O responsável declarou concluída a versão atual do jogo e do rebrand. As 33 caixas desmarcadas identificadas no plano receberam disposição final como concluídas, consolidadas, descartadas ou adiadas. Não há tarefas de melhoria ativas neste backlog. Uma caixa marcada indica que a disposição foi registrada, enquanto o texto descreve se houve validação ou adiamento. Os gates para uma publicação futura estão em [backlog-closure-plan.md](backlog-closure-plan.md). O estado central está em [current-release.md](../00-governance/current-release.md).
 
-**Correção direcionada de fluidez multiplayer — 17/12/2026:** a resposta local agora é predita a cada frame renderizado, mudanças de direção/velocidade são enviadas imediatamente e o rival é renderizado por interpolação de snapshots do servidor. A autoridade, velocidade de movimento, frequência de simulação e limite de mensagens permanecem os atuais. Vitest (194/194), typecheck (10/10), build (6/6), E2E multiplayer específico e medição local de renderização passaram; o registro detalhado está em [manual-playtest.md](manual-playtest.md). A candidata ainda depende de CI remoto e publicação para atualizar a HostGator.
+**Correção direcionada de fluidez multiplayer — concluída em 17/12/2026:** PR [#4](https://github.com/eduardosht/tenis-game/pull/4) integrada como `35c7a0b8e9037bb4f657ab88de766d0598d37c2f`; CI PR #38 e `main` #39 passaram (Vitest 194/194, typecheck 10/10, build 6/6, health e 28/28 E2E). Publicada na HostGator como release `20261218001545`; smoke público de sala e movimento com dois clientes passou. O registro detalhado está em [manual-playtest.md](manual-playtest.md). Sem alteração de autoridade, velocidade, física, regras, poderes ou cooldowns.
 
-**Gates preservados fora do backlog de melhorias:** a execução CI #31 passou todos os gates no SHA `c38681f`: instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), Chromium, health e 28/28 E2E. O E2E de mergulho corrigido espera uma bola em queda real dentro do alcance; nenhuma regra ou física foi alterada. O registro documental desta execução cria um novo SHA, que também precisa passar no CI antes do merge. O acesso à VPS foi confirmado pelo alias `fujisys-vps`; serviço ativo e `/health` local OK. O deploy exige senha administrativa digitada interativamente e smoke HTTPS/WebSocket após CI verde. Revisão auditiva subjetiva e matriz Firefox/Edge seguem adiadas. Nenhum resultado remoto foi inferido a partir dos testes locais.
+**Gates preservados fora do backlog de melhorias:** a execução CI #31 passou todos os gates no SHA `c38681f`: instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), Chromium, health e 28/28 E2E. O E2E de mergulho corrigido espera uma bola em queda real dentro do alcance; nenhuma regra ou física foi alterada. A publicação mais recente passou nos CI #38/#39 e está documentada em [current-release.md](../00-governance/current-release.md). Revisão auditiva subjetiva e matriz Firefox/Edge seguem adiadas.
 
 ## Repriorização registrada em 2026-12-11 — referência histórica
 
@@ -71,7 +71,7 @@ Itens sem atualização de estado são referências históricas. Os estados abai
 
 ## Diagnóstico pós-merge e primeira implantação HostGator - 2026-12-11
 
-O registro abaixo foi atualizado com a informação de que a primeira versão chegou à HostGator. A implantação ainda não recebeu o código mais recente do repositório. Consulte [current-release.md](../00-governance/current-release.md).
+Registro histórico de 11/12/2026: naquela data, a primeira versão havia chegado à HostGator e a implantação ainda não incluía o código posterior. A revisão atual foi publicada em 17/12/2026; veja [current-release.md](../00-governance/current-release.md).
 
 - [x] Corrigida regressão no merge `8b6b34c`: `packages/game-physics/src/index.ts` retornava `PhysicsWorld`, mas a declaração do tipo tinha sido removida. A declaração agora é derivada do retorno de `loadRapier()`.
 - [x] Verificações locais após a correção: `pnpm build` (6 tarefas), `pnpm typecheck` (10 tarefas) e `pnpm test` (164 testes em 35 arquivos) passaram. O build ainda reporta chunks 3D acima de 500 kB.
