@@ -11,6 +11,7 @@ import { CourtNet } from "../game/CourtNet";
 import { applyGameplayCamera, GAMEPLAY_CAMERA } from "../game/gameplay-camera";
 import { getMovementCommand } from "./movement-input";
 import { MovementPredictor } from "./movement-predictor";
+import { OnlinePlayerInterpolator } from "./online-player-interpolation";
 import { BallInterpolator } from "./ball-interpolation";
 import { predictOnlineBallLanding } from "./online-ball-landing";
 import { getSwingAnimationProgress } from "./swing-animation";
@@ -156,6 +157,19 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
     return sequence.current;
   }, [isInputStateFresh, room]);
 
+  const advanceLocalPrediction = useCallback((deltaSeconds: number) => {
+    if (!isInputStateFresh() || room.state.phase !== "in_progress" || room.state.scorePhase === "match-over") return;
+    const movement = getMovementCommand(pressedKeys.current);
+    movementPredictor.current.predict(sequence.current, {
+      x: movement.direction.x,
+      z: movement.direction.z,
+      sprint: movement.sprint,
+      poisoned: room.state.players.get(room.sessionId)?.poisoned ?? false,
+      slowed: !!room.state.timeSlowOwner && room.state.timeSlowOwner !== localPlayerId,
+      timeSlow: !!room.state.timeSlowOwner,
+    }, Math.min(Math.max(0, deltaSeconds), 1 / 30));
+  }, [isInputStateFresh, localPlayerId, room]);
+
   const updateAim = useCallback((point: THREE.Vector3) => {
     const localX = point.x;
     const localZ = point.z;
@@ -180,12 +194,28 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
       setAbilityCooldowns(message.abilityCooldowns ?? {});
     });
 
+    const sendMovementInput = () => {
+      if (room.state.phase !== "in_progress" || room.state.scorePhase === "match-over") return;
+      const movement = getMovementCommand(pressedKeys.current);
+      sendInput({
+        action: "move",
+        direction: movement.direction,
+        sprint: movement.sprint,
+        aim: aim.current,
+      });
+    };
+
     const keyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(key)) {
+        const previous = getMovementCommand(pressedKeys.current);
         unlockGameAudio();
         event.preventDefault();
         pressedKeys.current.add(key);
+        const next = getMovementCommand(pressedKeys.current);
+        if (previous.direction.x !== next.direction.x || previous.direction.z !== next.direction.z || previous.sprint !== next.sprint) {
+          sendMovementInput();
+        }
       }
       if (isInputStateFresh() && room.state.powersEnabled && ["1", "2", "3"].includes(key) && !event.repeat && room.state.phase === "in_progress") {
         unlockGameAudio();
@@ -193,7 +223,14 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
         sendInput({ action: "ability", slot: Number(key) - 1 });
       }
     };
-    const keyUp = (event: KeyboardEvent) => pressedKeys.current.delete(event.key.toLowerCase());
+    const keyUp = (event: KeyboardEvent) => {
+      const previous = getMovementCommand(pressedKeys.current);
+      pressedKeys.current.delete(event.key.toLowerCase());
+      const next = getMovementCommand(pressedKeys.current);
+      if (previous.direction.x !== next.direction.x || previous.direction.z !== next.direction.z || previous.sprint !== next.sprint) {
+        sendMovementInput();
+      }
+    };
     const cancelCharge = () => {
       if (chargeStartedAt.current === null) return;
       chargeStartedAt.current = null;
@@ -259,15 +296,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
         sprint: movement.sprint,
         aim: aim.current,
       });
-      const prediction = movementPredictor.current.predict(seq, {
-        x: movement.direction.x,
-        z: movement.direction.z,
-        sprint: movement.sprint,
-        poisoned: room.state.players.get(room.sessionId)?.poisoned ?? false,
-        slowed: !!room.state.timeSlowOwner && room.state.timeSlowOwner !== localPlayerId,
-        timeSlow: !!room.state.timeSlowOwner,
-      }, 1 / 30);
-      setStamina(prediction.stamina);
+      if (seq > 0) setStamina(movementPredictor.current.getSnapshot().stamina);
     }, 1_000 / 30);
     const chargeMeter = window.setInterval(() => {
       if (chargeStartedAt.current === null) return;
@@ -398,7 +427,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
           target={chargeReadout}
         />
         {self && (
-          <MatchPlayerModel ball={ball} player={self} recovering={abilityNotice?.id === "recovery" && abilityNotice.owner === self.id} viewSign={localViewSign} local predictor={movementPredictor.current} serverTick={ball.serverTick} color="#1677ff" />
+          <MatchPlayerModel ball={ball} player={self} recovering={abilityNotice?.id === "recovery" && abilityNotice.owner === self.id} viewSign={localViewSign} local predictor={movementPredictor.current} advanceLocalPrediction={advanceLocalPrediction} serverTick={ball.serverTick} color="#1677ff" />
         )}
         {opponent && (
           <MatchPlayerModel ball={ball} player={opponent} recovering={abilityNotice?.id === "recovery" && abilityNotice.owner === opponent.id} viewSign={localViewSign} local={false} serverTick={ball.serverTick} color="#f04444" />
@@ -722,6 +751,7 @@ function MatchPlayerModel({
   viewSign,
   local,
   predictor,
+  advanceLocalPrediction,
   serverTick,
   color,
 }: {
@@ -731,6 +761,7 @@ function MatchPlayerModel({
   recovering: boolean;
   local: boolean;
   predictor?: MovementPredictor;
+  advanceLocalPrediction?: (deltaSeconds: number) => void;
   serverTick: number;
   color: string;
 }) {
@@ -740,6 +771,7 @@ function MatchPlayerModel({
   const leftLeg = useRef<THREE.Group>(null);
   const rightLeg = useRef<THREE.Group>(null);
   const racket = useRef<THREE.Group>(null);
+  const playerInterpolator = useRef(new OnlinePlayerInterpolator());
   const upper = useRef<THREE.Mesh>(null);
   const lower = useRef<THREE.Mesh>(null);
   const stroke = useRef({ tick: -1, target: new THREE.Vector3() });
@@ -771,9 +803,13 @@ function MatchPlayerModel({
 
   useEffect(() => {
     if (serverTick >= serverTickSample.current.tick) {
-      serverTickSample.current = { tick: serverTick, receivedAt: performance.now() };
+      const receivedAtMs = performance.now();
+      serverTickSample.current = { tick: serverTick, receivedAt: receivedAtMs };
+      if (!local) {
+        playerInterpolator.current.push(serverTick, { x: targetX, z: targetZ }, receivedAtMs);
+      }
     }
-  }, [serverTick]);
+  }, [local, serverTick, targetX, targetZ]);
 
   useEffect(() => () => {
     nameTagTexture.dispose();
@@ -804,14 +840,20 @@ function MatchPlayerModel({
   useFrame((_, delta) => {
     const object = group.current;
     if (!object) return;
+    if (local) advanceLocalPrediction?.(delta);
     const previousX = object.position.x;
     const previousZ = object.position.z;
-    const smooth = 1 - Math.exp(-14 * delta);
     const prediction = local ? predictor?.getSnapshot().position : undefined;
     const nextX = prediction?.x ?? player.x * viewSign;
     const nextZ = prediction?.z ?? player.z * viewSign;
-    object.position.x = THREE.MathUtils.lerp(object.position.x, local ? nextX : targetX, smooth);
-    object.position.z = THREE.MathUtils.lerp(object.position.z, local ? nextZ : targetZ, smooth);
+    if (local) {
+      object.position.x = nextX;
+      object.position.z = nextZ;
+    } else {
+      const interpolated = playerInterpolator.current.sample(performance.now());
+      object.position.x = interpolated?.x ?? targetX;
+      object.position.z = interpolated?.z ?? targetZ;
+    }
 
     const traveled = Math.hypot(object.position.x - previousX, object.position.z - previousZ);
     if (local && traveled > 0.001 && traveled < 1) {

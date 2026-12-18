@@ -1,8 +1,10 @@
 # Backlog rastreável
 
-## Estado do backlog - 2026-12-16
+## Estado do backlog - 2026-12-17
 
 O responsável declarou concluída a versão atual do jogo e do rebrand. As 33 caixas desmarcadas identificadas no plano receberam disposição final como concluídas, consolidadas, descartadas ou adiadas. Não há tarefas de melhoria ativas neste backlog. Uma caixa marcada indica que a disposição foi registrada, enquanto o texto descreve se houve validação ou adiamento. Os gates para uma publicação futura estão em [backlog-closure-plan.md](backlog-closure-plan.md). O estado central está em [current-release.md](../00-governance/current-release.md).
+
+**Correção direcionada de fluidez multiplayer — 17/12/2026:** a resposta local agora é predita a cada frame renderizado, mudanças de direção/velocidade são enviadas imediatamente e o rival é renderizado por interpolação de snapshots do servidor. A autoridade, velocidade de movimento, frequência de simulação e limite de mensagens permanecem os atuais. Vitest (194/194), typecheck (10/10), build (6/6), E2E multiplayer específico e medição local de renderização passaram; o registro detalhado está em [manual-playtest.md](manual-playtest.md). A candidata ainda depende de CI remoto e publicação para atualizar a HostGator.
 
 **Gates preservados fora do backlog de melhorias:** a execução CI #31 passou todos os gates no SHA `c38681f`: instalação congelada, Vitest (190/190), typecheck (10/10), build (6/6), Chromium, health e 28/28 E2E. O E2E de mergulho corrigido espera uma bola em queda real dentro do alcance; nenhuma regra ou física foi alterada. O registro documental desta execução cria um novo SHA, que também precisa passar no CI antes do merge. O acesso à VPS foi confirmado pelo alias `fujisys-vps`; serviço ativo e `/health` local OK. O deploy exige senha administrativa digitada interativamente e smoke HTTPS/WebSocket após CI verde. Revisão auditiva subjetiva e matriz Firefox/Edge seguem adiadas. Nenhum resultado remoto foi inferido a partir dos testes locais.
 
