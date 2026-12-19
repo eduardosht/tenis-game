@@ -369,3 +369,9 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - A execução [CI #51](https://github.com/eduardosht/tenis-game/actions/runs/50497849186), no SHA `0374d0a`, passou instalação congelada, Vitest (201/201), typecheck (10/10), build (6/6), instalação do Chromium e health, mas terminou em 28/29 E2E. O teste de movimento ainda lia a rotação do braço em amostras isoladas de 16 ms; após um segundo, o último valor foi `0,00884`, abaixo do limite `0,01`. Os outros 28 cenários passaram.
 - Joelho e braço agora são amostrados durante 60 quadros consecutivos de animação enquanto o movimento continua; a verificação continua exigindo amplitude real, sem mudar animação ou gameplay.
 - O cenário atualizado passou em 3/3 repetições locais; `pnpm typecheck` passou em 10/10 e `git diff --check` passou. Suíte completa e novo CI Linux ainda pendentes; nenhum deploy foi feito.
+
+### 19/12/2026 — Janela de marcha compartilhada após CI #52
+
+- A execução [CI #52](https://github.com/eduardosht/tenis-game/actions/runs/50499063168), no SHA `54e29d5`, passou instalação congelada, Vitest (201/201), typecheck (10/10), build (6/6), instalação do Chromium e health, mas terminou em 28/29 E2E. A amplitude do joelho passou; a amostra seguinte do braço resultou em `0`.
+- A inspeção mostrou que joelho e braço eram medidos em duas janelas consecutivas de 60 quadros. Enquanto a primeira rodava, o jogador podia chegar à linha lateral; sem deslocamento, a fase de marcha parava antes da segunda janela. O E2E agora acumula ambas amplitudes na mesma sequência de quadros. Nenhuma regra ou animação do jogo foi alterada.
+- A nova janela passou em 3/3 repetições locais; `pnpm typecheck` passou em 10/10 e `git diff --check` passou. A suíte completa e o próximo CI Linux ainda estão pendentes; nenhum deploy foi feito.

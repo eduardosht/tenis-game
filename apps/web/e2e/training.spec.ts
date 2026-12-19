@@ -13,25 +13,30 @@ async function readTrainingSnapshot(page: Page): Promise<TrainingSnapshot | null
   });
 }
 
-async function sampleMotionRange(
+async function sampleGaitMotionRanges(
   page: Page,
-  motionKey: "leftKneeRotationX" | "leftArmRotationZ",
   frameCount: number,
-): Promise<number> {
-  return page.evaluate(async ({ key, frames }) => {
+): Promise<{ leftKneeRange: number; leftArmRange: number }> {
+  return page.evaluate(async (frames) => {
     const testWindow = window as typeof window & {
       __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
     };
-    let minimum = Number.POSITIVE_INFINITY;
-    let maximum = Number.NEGATIVE_INFINITY;
+    let kneeMinimum = Number.POSITIVE_INFINITY;
+    let kneeMaximum = Number.NEGATIVE_INFINITY;
+    let armMinimum = Number.POSITIVE_INFINITY;
+    let armMaximum = Number.NEGATIVE_INFINITY;
     for (let frame = 0; frame < frames; frame++) {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      const value = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().characterMotion[key] ?? 0;
-      minimum = Math.min(minimum, value);
-      maximum = Math.max(maximum, value);
+      const motion = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().characterMotion;
+      const knee = motion?.leftKneeRotationX ?? 0;
+      const arm = motion?.leftArmRotationZ ?? 0;
+      kneeMinimum = Math.min(kneeMinimum, knee);
+      kneeMaximum = Math.max(kneeMaximum, knee);
+      armMinimum = Math.min(armMinimum, arm);
+      armMaximum = Math.max(armMaximum, arm);
     }
-    return maximum - minimum;
-  }, { key: motionKey, frames: frameCount });
+    return { leftKneeRange: kneeMaximum - kneeMinimum, leftArmRange: armMaximum - armMinimum };
+  }, frameCount);
 }
 
 test("training opens a controls guide from the help button and keeps stamina above powers", async ({ page }) => {
@@ -672,8 +677,8 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
     await expect
       .poll(async () => (await readTrainingSnapshot(page))?.playerRootRotationY ?? 0)
       .toBeCloseTo(-0.48, 1);
-    const leftKneeRange = await sampleMotionRange(page, "leftKneeRotationX", 60);
-    expect(leftKneeRange).toBeGreaterThan(0.1);
+    const gaitRanges = await sampleGaitMotionRanges(page, 60);
+    expect(gaitRanges.leftKneeRange).toBeGreaterThan(0.1);
     const movingRight = await readTrainingSnapshot(page);
     expect(
       ((movingRight?.characterMotion.leftLegRotationZ ?? -0.12) + 0.12) *
@@ -685,8 +690,7 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
     expect(movingRight?.characterMotion.rightKneeRotationX).toBeGreaterThan(0.05);
     expect(movingRight?.characterMotion.leftElbowRotationX).toBeGreaterThan(0.2);
     // The arm crosses its resting angle during each stride.
-    const leftArmRange = await sampleMotionRange(page, "leftArmRotationZ", 60);
-    expect(leftArmRange).toBeGreaterThan(0.01);
+    expect(gaitRanges.leftArmRange).toBeGreaterThan(0.01);
     await assertCharacterVisible(page);
   } finally {
     await page.keyboard.up("d");
