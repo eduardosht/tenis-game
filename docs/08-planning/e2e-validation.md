@@ -381,3 +381,10 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - A execução remota [CI #53](https://github.com/eduardosht/tenis-game/actions/runs/50500232702), no SHA `df2f214`, passou instalação congelada, Vitest (201/201), typecheck (10/10), build (6/6), instalação do Chromium, health e E2E Chromium (29/29).
 - O E2E de marcha mede joelho e braço na mesma janela de 60 quadros. O cenário atualizado passou em 3/3 repetições locais. O servidor, a animação e as regras de gameplay não foram alterados por esta correção.
 - Nenhum deploy HostGator foi feito.
+
+### 19/12/2026 — PR #7 integrada e publicada
+
+- O CI [#54 da PR #7](https://github.com/eduardosht/tenis-game/actions/runs/50501257954) passou antes do merge. O CI [#55 da `main`](https://github.com/eduardosht/tenis-game/actions/runs/50503927076), no SHA `bc3e968f5193b184a82db0b76b1d5e8e7ccaff67`, passou instalação, Vitest (201/201), typecheck (10/10), build (6/6), health e E2E Chromium (29/29).
+- A execução #55 levou aproximadamente 9m52s; o E2E terminou sem falhas, inclusive o cenário de dois jogadores movimentando e encerrando a partida.
+- Publicação HostGator: release `20261219152839`, checkout `main` no SHA do merge, serviço `tennis-duel` ativo e health local `{"status":"ok"}`. A verificação pública retornou HTTP 200 no frontend e health OK em `matches.wezoa.com.br`.
+- Não foi criado um E2E de dois clientes contra produção após este release. A movimentação visual em partida online real fica pendente para validação manual do responsável.
