@@ -214,6 +214,11 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
             sendHost("chargeStart", { shotType: "regular" });
             await wait(400);
             sendHost("chargeRelease");
+            // Wait for this serve to launch before observing its outcome. The
+            // previous serve_fault can remain in the replicated state while a
+            // new serve is being prepared, so matching that event alone can
+            // accidentally end the wait before this release is processed.
+            await until(() => host.state.ballActive || host.state.scorePhase !== "playing", 12_000);
             await until(() => host.state.scorePhase !== "playing" || (!host.state.ballActive && host.state.ballEvent === "serve_fault"), 12_000);
           }
           await until(() => host.state.scorePhase !== "playing", 12_000);

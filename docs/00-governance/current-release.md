@@ -1,6 +1,6 @@
 # Estado da versão atual
 
-**Atualizado em 18/12/2026.** Este documento centraliza o estado aceito do jogo e orienta a leitura do backlog, das decisões de gameplay e da implantação.
+**Atualizado em 19/12/2026.** Este documento centraliza o estado aceito do jogo e orienta a leitura do backlog, das decisões de gameplay e da implantação.
 
 ## Decisão do responsável
 
@@ -8,7 +8,7 @@ A versão publicada e o rebrand estão aceitos como baseline concluído. A solic
 
 ## Trabalho atual ainda não publicado
 
-A branch `codex/audio-feedback` contém a revisão de áudio AUD-010 e a implementação local concluída das solicitações NET-BUG-005, RES-004 a RES-008 e UX-033. Testes, build e E2E Chromium passaram localmente; aguarda CI remoto. A revisão do recurso usa uma única Stamina para movimento, golpes e poderes, mantendo os custos percentuais e cooldowns aprovados no código. O HUD fica centralizado na parte inferior, com Stamina acima dos poderes; a ajuda abre pelo `?` no canto inferior direito. O avatar adversário recebe suavização somente na entrada da animação visual.
+A branch `codex/audio-feedback` contém a revisão de áudio AUD-010 e a implementação local concluída das solicitações NET-BUG-005, RES-004 a RES-008 e UX-033. O CI #47 passou instalação, testes unitários (201/201), typecheck, build e health, mas falhou em 28/29 E2E por uma corrida no cenário de reconexão; o teste foi corrigido para esperar a nova bola antes de observar o saque. A suíte Chromium passou 29/29 localmente após a correção; a branch aguarda novo CI remoto. A revisão do recurso usa uma única Stamina para movimento, golpes e poderes, mantendo os custos percentuais e cooldowns aprovados no código. O HUD fica centralizado na parte inferior, com Stamina acima dos poderes; a ajuda abre pelo `?` no canto inferior direito. O avatar adversário recebe suavização somente na entrada da animação visual.
 
 Essas alterações não foram publicadas na HostGator. A revisão publicada continua sendo a indicada na seção Implantação abaixo; o CI remoto, confirmação visual do movimento em dispositivos diferentes e publicação desta branch devem ser registradas antes de atualizar este estado.
 
