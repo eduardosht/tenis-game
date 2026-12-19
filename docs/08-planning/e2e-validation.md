@@ -2,6 +2,8 @@
 
 Este documento preserva o histórico de testes ponta a ponta (E2E, *end-to-end*) do multiplayer. O responsável declarou concluída a versão atual em 2026-12-14. Cenários ainda não exercitados e melhorias de automação ficam para planejamento futuro.
 
+Os resultados anteriores a 18/12/2026 descrevem o estado de recursos de cada execução; menções à barra separada de energia são históricas e foram supersedidas pela DEC-RES-002. Os resultados novos ficam registrados em apêndice datado.
+
 ## Cenarios de regressão para futuras alterações
 
 | ID | Cenario | Resultado esperado |
@@ -336,3 +338,14 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - Durante o restart, a primeira chamada de health em loopback recebeu `Connection refused`; o script repetiu por até 30 segundos, recebeu `{"status":"ok"}` e imprimiu o release publicado.
 - A consulta exploratória `GET /matchmake/available/match` retornou 404; o cliente usa `create("match")` e `joinById`, que passaram no fluxo real. Na limpeza, após um cliente sair antes do outro em partida ativa, o cliente remanescente recebeu `invalid_phase` enquanto também encerrava. Registro como observação de teardown, não como falha do deploy.
 - Smoke limitado a duas sessões Chrome na mesma máquina e rede. Rollback integral, carga de produção e testes de navegadores adicionais não foram executados. Nenhuma regra, física, poder, cooldown ou dependência foi alterada para este deploy.
+
+### Recurso único, guia de controles e marcha remota — 18/12/2026
+
+- `pnpm test`: 201/201 testes em 40 arquivos. `pnpm typecheck`: 10/10 tarefas. `pnpm build`: 6/6 tarefas; permanece o aviso de chunks maiores que 500 kB.
+- Uma tentativa paralela de `pnpm test` sem permissão de loopback falhou somente no teste de health (`listen EPERM` em `127.0.0.1`); repetida isoladamente com permissão de loopback, passou 201/201.
+- `TMPDIR=/private/tmp PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=… node scripts/test-local.mjs --workers=1 --project=chromium`: 29/29 E2E Chromium passaram. Health local: 40 requisições, concorrência 4, p50 2,30 ms, p95 7,00 ms, máximo 17,99 ms.
+- O E2E online confirmou dez salas e vinte clientes ativos/isolados, movimento e parada, controles corretos, e a barra compartilhada sem texto “Energia”. O cenário REC-005 cobrou Time Slow em 80% da stamina máxima e preservou Stamina/cooldown durante reconexão; o servidor não reportou erros.
+- `training.spec.ts` confirmou modal CONTROLES, keycaps, fechamento por Escape, barra centralizada e Stamina acima dos poderes. `multiplayer.spec.ts` confirmou que o guia online omite salto/mergulho não suportados.
+- A regressão unitária de `smoothOnlineAnimationMovement` cobre transição de direção e parada suave. A integração completa de dois jogadores passou, mas esta execução não mede a pose em outra máquina ou rede com latência real.
+- Tentativa inicial restrita aos testes afetados em todos os projetos teve 1 falha Chromium: o E2E ainda consultava `.online-stamina`, removido pelo novo HUD. O seletor foi atualizado para `.power-hud` e a suíte completa passou. Firefox e Edge não foram executados com sucesso porque seus binários não estão instalados neste ambiente. Avisos de API `THREE.Clock` e listeners `privateState` sem uso apareceram nos logs; não falharam os testes.
+- Após o conjunto completo, o teste direcionado do guia de controles passou novamente com uma verificação adicional para o modo Saque: mostra “Segure e solte para sacar” e oculta Backhand/Forehand/Smash. O teste ficou verde em Chromium (1/1).

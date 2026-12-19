@@ -1,4 +1,4 @@
-import { abilityRules } from "@tennis-duel/game-config";
+import { abilityRules, trainingDefaults } from "@tennis-duel/game-config";
 import { useFrame } from "@react-three/fiber";
 import { useState, useRef, type CSSProperties } from "react";
 import type { Mesh, MeshBasicMaterial } from "three";
@@ -68,7 +68,7 @@ export function PowerPicker({ equipped, cooldowns, disabled = false, onPick }: {
         return <button type="button" key={key} aria-pressed={position === slot}
           onClick={() => { close(); if (position !== slot) onPick(slot, key); }}>
           <PowerIcon id={key}/><span>{art[key][0]}
-          <small>{key === "timeSlow" ? "80% stamina" : rule.energy + "% energia"} · {rule.cooldownMs / 1000}s</small></span>
+          <small>{rule.staminaCostPercent + "% Stamina"} · {rule.cooldownMs / 1000}s</small></span>
           {position >= 0 && <b>{position === slot ? "✓" : "⇄ " + (position + 1)}</b>}
         </button>;
       })}
@@ -79,29 +79,34 @@ export function PowerPicker({ equipped, cooldowns, disabled = false, onPick }: {
 type Props = {
   abilities: readonly string[];
   cooldowns: Record<string, number>;
-  energy: number;
   stamina: number;
   infinite?: boolean;
 };
 
-export function PowerHud({ abilities, cooldowns, energy, stamina, infinite }: Props) {
-  const value = infinite ? 100 : Math.round(energy);
+export function PowerHud({ abilities, cooldowns, stamina, infinite }: Props) {
+  const maxStamina = trainingDefaults.player.staminaMax;
+  const value = infinite ? maxStamina : Math.max(0, Math.min(maxStamina, Math.round(stamina)));
+  const low = !infinite && value <= maxStamina * 0.25;
   return <section className="power-hud" aria-label="Poderes">
-    <div className="power-energy">Energia <strong>{infinite ? "∞" : value + "%"}</strong></div>
-    <div className="power-meter" role="progressbar" aria-label="Energia especial" aria-valuenow={value} aria-valuetext={infinite ? "Infinita" : value + "%"}><i style={{width: value + "%"}}/></div>
+    <div className={low ? "power-stamina is-low" : "power-stamina"}>
+      <span>Stamina</span><strong>{infinite ? "∞" : value + "%"}</strong>
+    </div>
+    <div className={low ? "power-meter is-low" : "power-meter"} role="progressbar" aria-label="Stamina" aria-valuemin={0} aria-valuemax={maxStamina} aria-valuenow={value} aria-valuetext={infinite ? "Infinita" : value + "%"}>
+      <i style={{ width: `${value}%` }} />
+    </div>
     <div className="power-row">{abilities.map((id, i) => {
       const key = powerId(id);
       if (!key) return null;
-      const { energy: cost } = abilityRules[key];
+      const { staminaCostPercent: cost } = abilityRules[key];
       const remaining = cooldowns[key] ?? 0;
       const [name] = art[key];
-      const low = key === "timeSlow" ? stamina < 80 : !infinite && energy < cost;
-      const price = key === "timeSlow" ? "80% stamina" : cost + "% energia";
-      const label = [name, price, remaining ? Math.ceil(remaining / 1000) + " s" : low ? "Recurso insuficiente" : "Recarga completa"].join(" · ");
-      return <div key={key} className="power-slot" data-low={low} data-stamina={key === "timeSlow"} title={label} aria-label={label}>
+      const unavailable = !infinite && stamina < maxStamina * cost / 100;
+      const price = cost + "% Stamina";
+      const label = [name, price, remaining ? Math.ceil(remaining / 1000) + " s" : unavailable ? "Stamina insuficiente" : "Recarga completa"].join(" · ");
+      return <div key={key} className="power-slot" data-low={unavailable} title={label} aria-label={label}>
         <PowerFace id={key} remaining={remaining}/>
         <kbd>{i+1}</kbd>
-        <small>{key === "timeSlow" ? "80% STA" : cost + "%"}</small>
+        <small>{cost}% STA</small>
       </div>;
     })}</div>
   </section>;

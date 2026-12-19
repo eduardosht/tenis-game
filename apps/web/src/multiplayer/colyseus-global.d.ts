@@ -15,7 +15,6 @@ declare global {
     ability1: string;
     ability2: string;
     ability3: string;
-    specialEnergy: number;
     poisoned: boolean;
     x: number;
     z: number;

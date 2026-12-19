@@ -2,6 +2,7 @@ import { privateStateFor } from "./private-state";
 import { isE2EFastRender } from "../game/render-mode";
 import { RenderStats, showStats } from "../game/RenderStats";
 import { PowerHud, PowerIcon, RecoveryPulse } from "../game/PowerHud";
+import { ControlsHelp } from "../game/ControlsHelp";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -15,7 +16,11 @@ import { OnlinePlayerInterpolator } from "./online-player-interpolation";
 import { BallInterpolator } from "./ball-interpolation";
 import { predictOnlineBallLanding } from "./online-ball-landing";
 import { getSwingAnimationProgress } from "./swing-animation";
-import { getOnlineAnimationMovement, getOnlineFacingYaw } from "./online-player-animation";
+import {
+  getOnlineAnimationMovement,
+  getOnlineFacingYaw,
+  smoothOnlineAnimationMovement,
+} from "./online-player-animation";
 import { isProjectedPointVisible, projectToViewport } from "./online-charge-indicator";
 import { calculateCharacterPose } from "../game/character-animation";
 import {
@@ -118,7 +123,6 @@ const court = trainingDefaults.court;
 
 export function OnlineMatchScreen({ room, localPlayerId, phase, players, abilities, ball, score, isLeaving = false, onLeave }: Props) {
   const [stamina, setStamina] = useState(trainingDefaults.player.staminaMax);
-  const [energy, setEnergy] = useState(0);
   const [abilityCooldowns, setAbilityCooldowns] = useState<Record<string, number>>({});
   const [flashDashTrail, setFlashDashTrail] = useState<{ fromX: number; fromZ: number; toX: number; toZ: number } | null>(null);
   const [abilityNotice, setAbilityNotice] = useState<{id: string; label: string; owner: string} | null>(null);
@@ -192,7 +196,6 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
         z: message.position.z * side,
       }, message.stamina, message.ackSeq, message.serverTick);
       setStamina(prediction.stamina);
-      setEnergy(message.energy);
       setAbilityCooldowns(message.abilityCooldowns ?? {});
     });
 
@@ -208,6 +211,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
     };
 
     const keyDown = (event: KeyboardEvent) => {
+      if (document.querySelector("[data-controls-help-dialog]")) return;
       const key = event.key.toLowerCase();
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(key)) {
         const previous = getMovementCommand(pressedKeys.current);
@@ -257,7 +261,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
       if (room.state.scorePhase !== "playing") return;
       unlockGameAudio();
       if (event.button < 0 || event.button > 2) return;
-      if (event.target instanceof Element && event.target.closest(".online-match-header, .online-match-hint")) return;
+      if (event.target instanceof Element && event.target.closest(".online-match-header, .controls-help-button, .controls-help-backdrop, [data-controls-help-dialog]")) return;
       if (chargeStartedAt.current !== null) return;
       event.preventDefault();
       const shotType = event.button === 1 ? "smash" : event.button === 0 ? "backhand" : "regular";
@@ -402,7 +406,6 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
 
   const self = playersById.get(localPlayerId);
   const opponent = playersById.get(localPlayerId === "player1" ? "player2" : "player1");
-  const isLowStamina = stamina <= trainingDefaults.player.staminaMax * 0.25;
   const ownScoreIndex = localPlayerId === "player1" ? 0 : 1;
   const opponentScoreIndex = 1 - ownScoreIndex;
   const chargeColor = useMemo(() => new THREE.Color("#2582ff")
@@ -466,17 +469,8 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
               : `Próximo ponto em ${Math.ceil(score.intervalRemainingMs / 1_000)} s`}</span>}
         </div>
       </header>
-      <div className={isLowStamina ? "online-stamina is-low" : "online-stamina"} aria-label={`Stamina ${Math.round(stamina)} por cento${isLowStamina ? ", baixa" : ""}`}>
-          <span>Stamina</span><strong>{Math.round(stamina)}%</strong>
-          <div role="progressbar" aria-label="Stamina" aria-valuemin={0} aria-valuemax={trainingDefaults.player.staminaMax} aria-valuenow={stamina} aria-valuetext={`${Math.round(stamina)}%${isLowStamina ? ", baixa" : ""}`}>
-            <i style={{ width: `${Math.max(0, Math.min(100, stamina))}%` }} />
-          </div>
-        </div>
-      <div className="online-match-hint" role="status">
-        <span>WASD mover</span><span>Shift correr</span><span>Mouse mirar</span>
-        <span>Esquerdo · backhand</span><span>Direito · forehand</span><span>Meio · smash</span>{room.state.powersEnabled && <span>Teclas 1-3: poderes</span>}
-      </div>
-      {room.state.powersEnabled && <PowerHud abilities={abilities} cooldowns={abilityCooldowns} energy={energy} stamina={stamina}/>}
+      <PowerHud abilities={room.state.powersEnabled ? abilities : []} cooldowns={abilityCooldowns} stamina={stamina}/>
+      <ControlsHelp mode="online" powerKeyCount={room.state.powersEnabled ? 3 : 0} />
       {room.state.timeSlowOwner && <div className="time-slow-announcement" role="status">TIME SLOW · {room.state.timeSlowOwner === localPlayerId ? "VOCÊ ATIVOU" : `${opponent?.displayName ?? "ADVERSÁRIO"} ATIVOU`}</div>}
       {abilityNotice && abilityNotice.id !== "timeSlow" && <div className="online-ability-notice" role="status"><PowerIcon id={abilityNotice.id}/>{abilityNotice.label}</div>}
       <output className="sr-only" data-testid="online-player-positions" aria-label="Posições sincronizadas dos jogadores">
@@ -787,6 +781,7 @@ function MatchPlayerModel({
     grip: getRacketGripOffset(trainingDefaults.racket.modelScale),
   }), []);
   const elapsedSeconds = useRef(0);
+  const remoteAnimationMovement = useRef({ x: 0, z: 0 });
   const serverTickSample = useRef({ tick: serverTick, receivedAt: performance.now() });
   const mascotBodyGeometry = useMemo(createBeanBodyGeometry, []);
   const mascotFaceGeometry = useMemo(createBeanFaceGeometry, []);
@@ -879,12 +874,16 @@ function MatchPlayerModel({
       )
       : 1;
     elapsedSeconds.current += delta;
-    const movement = getOnlineAnimationMovement(
+    const sampledMovement = getOnlineAnimationMovement(
       object.position.x - previousX,
       object.position.z - previousZ,
       delta,
       trainingDefaults.player.sprintSpeed,
     );
+    const movement = local
+      ? sampledMovement
+      : smoothOnlineAnimationMovement(remoteAnimationMovement.current, sampledMovement, delta);
+    if (!local) remoteAnimationMovement.current = movement;
     const facing = local ? 1 : -1;
     const kind = player.swingType === "backhand" ? "regular" : player.swingType;
     if (kind === "regular" && stroke.current.tick !== player.swingStartTick) {
@@ -1220,7 +1219,6 @@ function isPrivateState(value: unknown): value is {
   stamina: number;
   position: { x: number; z: number };
   serverTick: number;
-  energy: number;
   cooldownMs: number[];
   abilityCooldowns: Record<string, number>;
 } {
@@ -1229,7 +1227,6 @@ function isPrivateState(value: unknown): value is {
     "stamina" in value && typeof value.stamina === "number" &&
     "position" in value && isPosition(value.position) &&
     "serverTick" in value && typeof value.serverTick === "number" &&
-    "energy" in value && typeof value.energy === "number" &&
     "abilityCooldowns" in value && typeof value.abilityCooldowns === "object" && value.abilityCooldowns !== null &&
     Object.values(value.abilityCooldowns).every((cooldown) => typeof cooldown === "number" && Number.isFinite(cooldown) && cooldown >= 0) &&
     "cooldownMs" in value && Array.isArray(value.cooldownMs) &&

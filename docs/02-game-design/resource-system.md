@@ -1,46 +1,53 @@
 # Resource System
 
-Status: APPROVED — requisitos da entrevista v1.0.
+Status: APPROVED — atualizado em 2026-12-18 por solicitação do responsável.
 
-## RES-001
-Stamina consumida por corrida e golpes potentes
+## RES-001 — Stamina usada por corrida e golpes potentes
 
-**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+A stamina continua sendo consumida por corrida, salto, mergulho e golpes potentes conforme os valores vigentes em `packages/game-config/src/training.ts`. Esses custos não foram alterados nesta revisão.
 
-**Regra aprovada em 2026-12-08:** o smash acionado pelo botão do meio consome 40% da stamina máxima por rebatida bem-sucedida, independentemente do tempo de carga. Em uma barra de 100%, o custo é de 40 pontos. O golpe normal conserva o custo proporcional à carga; o modo de treino com stamina infinita continua sem consumo.
+## RES-002 — Regeneração passiva constante de stamina
 
-## RES-002
-Regeneração passiva constante de stamina
+A regeneração passiva conserva o valor atual do código. Durante Time Slow, a escala de movimento e regeneração permanece conforme a implementação vigente.
 
-**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+## RES-003 — Comportamento com stamina zero
 
-## RES-003
-Stamina zero permite golpe normal mas impede corrida, salto e mergulho
+Stamina zero permite o golpe normal e impede corrida, salto e mergulho, conforme a regra atual.
 
-**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+## RES-004 — Uma barra de stamina compartilhada
 
-## RES-004
-Barras independentes de stamina e energia especial
+Existe somente a Stamina. Não há uma segunda barra ou saldo de energia especial. Corrida, movimentos, golpes e poderes debitam a mesma stamina autoritativa do servidor. A interface mostra uma única barra.
 
-**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+## RES-005 — Stamina inicial
 
-## RES-005
-Energia inicial zero
+Cada participante inicia com a stamina máxima configurada (`100` pontos nesta versão). O treino inicia com stamina infinita habilitada; a opção afeta todos os custos de stamina, inclusive poderes, sem alterar cooldowns.
 
-**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+## RES-006 — Custos percentuais dos poderes
 
-## RES-006
-Cada saque válido e cada rebatida bem-sucedida dão ao jogador 5% da capacidade máxima da barra de energia especial, até o limite de 100%. Saque em falta e rebatida que não acerta não geram energia. Durante o Time Slow vale RES-008.
+O custo é uma porcentagem da stamina máxima, conforme `abilityRules` em `packages/game-config/src/training.ts`:
 
-**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+| Poder | Custo por ativação |
+|---|---:|
+| Time Slow | 80% |
+| Curve Shot | 25% |
+| Recovery | 25% |
+| Flash Dash | 50% |
+| Poison Shot | 50% |
 
-## RES-007
-Energia preservada entre pontos
+O servidor valida e cobra o custo; o cliente recebe apenas seu estado privado de stamina. Se não houver saldo suficiente, o poder não é ativado e não inicia cooldown. Flash Dash mantém o comportamento existente: quando fica pendente, o custo é aplicado quando a devolução é executada.
 
-**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+Recovery cobra 25% e restaura 30% da stamina máxima, limitado ao máximo. Não pode ser usado com a barra cheia e exige saldo suficiente para o custo.
 
-## RES-008
-Nenhuma energia por rebatida durante Time Slow
+## RES-007 — Stamina entre pontos
 
-**Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
+A stamina permanece no estado de cada participante entre pontos; a regeneração continua conforme as regras existentes. Na reconexão, a sala restaura o valor autoritativo e os cooldowns preservados no início do ponto.
 
+## RES-008 — Sem ganho de stamina por rebatidas
+
+Rebatidas e saques não adicionam stamina. O ganho anterior de 5% de energia especial por ação válida foi removido junto com a barra separada.
+
+## Restrições
+
+- Stamina, posição privada e cooldowns são calculados e validados pelo servidor nas partidas online.
+- Não introduzir mudança nos valores existentes de corrida, golpe, salto, mergulho, regeneração ou cooldown sem outra aprovação.
+- A apresentação da interface não revela a stamina ou os cooldowns privados do adversário.

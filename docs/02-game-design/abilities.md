@@ -2,7 +2,7 @@
 
 Status: APPROVED — requisitos da entrevista v1.0.
 
-No treino, as teclas 1 a 5 ativam Time Slow, Curve Shot, Recovery, Flash Dash e Poison Shot, respectivamente. O painel permite trocar a ordem. No multiplayer, cada jogador equipa três poderes nas teclas 1 a 3. O relógio sobre cada ícone indica a recarga desde a ativação. No treino, a energia infinita vem ligada e preserva o saldo anterior. A opção mantém as recargas e o custo de stamina do Time Slow. Os cooldowns finais desta versão estão em `packages/game-config/src/training.ts` e resumidos em [Comportamento dos poderes](ability-design-decisions.md#cooldowns-finais-da-versão-atual).
+No treino, as teclas 1 a 5 ativam Time Slow, Curve Shot, Recovery, Flash Dash e Poison Shot, respectivamente. O painel permite trocar a ordem. No multiplayer, cada jogador equipa três poderes nas teclas 1 a 3. O relógio sobre cada ícone indica a recarga desde a ativação. O treino oferece **Stamina infinita**, que cobre movimento, golpes e poderes sem desativar recargas. Os cooldowns finais desta versão e os custos percentuais de stamina estão em `packages/game-config/src/training.ts` e resumidos em [Comportamento dos poderes](ability-design-decisions.md#cooldowns-finais-da-versão-atual).
 
 ## ABL-001
 Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash e Poison Shot
@@ -45,7 +45,7 @@ Cooldown continua entre pontos e pausa entre games e sets
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
 ## ABL-009
-Erro após ativação ofensiva consome energia e cooldown
+Erro após ativação ofensiva mantém custo de stamina e cooldown
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 

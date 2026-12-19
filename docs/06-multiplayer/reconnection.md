@@ -23,7 +23,7 @@ Reiniciar ponto mantendo placar
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
 ## REC-005
-Restaurar stamina, energia e cooldowns ao início do ponto
+Preservar stamina e cooldowns autoritativos na reconexão
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 

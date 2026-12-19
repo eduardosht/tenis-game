@@ -144,7 +144,7 @@ export class MatchMovementSession {
     return this.getSnapshot().find((player) => player.sessionId === sessionId);
   }
 
-  consumeShotStamina(sessionId: string, amount: number): boolean {
+  consumeStamina(sessionId: string, amount: number): boolean {
     const player = this.players.get(sessionId);
     if (!player || !Number.isFinite(amount) || amount < 0 || player.stamina < amount) return false;
     player.stamina = Math.max(0, player.stamina - amount);

@@ -94,7 +94,6 @@ export type PrivateState = {
   stamina: number;
   position: Vector2;
   serverTick: number;
-  energy: number;
   cooldownMs: number[];
 };
 

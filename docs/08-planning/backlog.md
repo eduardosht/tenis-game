@@ -2,7 +2,7 @@
 
 ## Estado do backlog - 2026-12-18
 
-O responsável declarou concluída a versão atual do jogo e do rebrand. As 33 caixas desmarcadas identificadas no plano receberam disposição final como concluídas, consolidadas, descartadas ou adiadas. Em 18/12/2026, o responsável abriu uma nova revisão de áudio (AUD-010); os itens antigos continuam fechados. Uma caixa marcada indica que a disposição foi registrada, enquanto o texto descreve se houve validação ou adiamento. Os gates para uma publicação futura estão em [backlog-closure-plan.md](backlog-closure-plan.md). O estado central está em [current-release.md](../00-governance/current-release.md).
+O rebrand e a versão publicada foram aceitos. Em 18/12/2026, o responsável abriu a revisão de áudio (AUD-010) e solicitou correções de fluidez visual do rival, guia de controles e recurso único de Stamina. Os três itens estão implementados e validados localmente na branch `codex/audio-feedback`; CI remoto e release ainda estão pendentes, portanto não estão publicados. As 33 caixas do plano anterior mantêm suas disposições históricas. O estado de produção está em [current-release.md](../00-governance/current-release.md).
 
 **Correção direcionada de fluidez multiplayer — concluída em 17/12/2026:** PR [#4](https://github.com/eduardosht/tenis-game/pull/4) integrada como `35c7a0b8e9037bb4f657ab88de766d0598d37c2f`; CI PR #38 e `main` #39 passaram (Vitest 194/194, typecheck 10/10, build 6/6, health e 28/28 E2E). Publicada na HostGator como release `20261218001545`; smoke público de sala e movimento com dois clientes passou. O registro detalhado está em [manual-playtest.md](manual-playtest.md). Sem alteração de autoridade, velocidade, física, regras, poderes ou cooldowns.
 
@@ -44,13 +44,14 @@ Menu principal, fluxo separado de anfitrião, tela de convidado por link e fundo
 - [x] **NET-BUG-001:** encerrado sem correção porque não foi reproduzido em 13/12. O E2E mantém regressão para lados opostos e parada por perda de foco. Ver [e2e-validation.md](e2e-validation.md).
 - [x] **NET-BUG-002:** primeiro relato de falta de fluidez não reproduzido em 15/12. A correção posterior de resposta e interpolação foi registrada em 17/12; o novo relato de travamento do oponente foi corrigido em 18/12 e está rastreado em NET-BUG-004.
 - [x] **NET-BUG-004:** snapshots remotos atrasados podiam fazer o tick-alvo de renderização andar para trás quando recalculado com base no snapshot mais recente. Mantido um cursor de reprodução monotônico a 60 Hz, com limite de delta por frame e ressincronização quando o cursor fica para trás dos snapshots retidos. Teste de regressão cobriu snapshot atrasado 50 ms sem recuo de posição. Integrado na PR #6, CI #41/#42 verde e publicado na HostGator como `20261218114241`.
+- [x] **NET-BUG-005 — animação visual remota:** suavizar a direção/ritmo usados pela pose de marcha do adversário nos pontos de troca da interpolação. Alteração restrita ao cliente; posição, física, velocidade, protocolo e autoridade continuam no servidor. Teste unitário e E2E de dois clientes passaram localmente; confirmação visual em dispositivos/redes diferentes permanece pendente.
 - [x] **NET-BUG-003:** saída voluntária não deve exibir encerramento inesperado (`4000`) como erro; distinguir encerramento normal de falha/reconexão.
 - [x] **NET-E2E-004:** salvar rastros/screenshot em falhas e repetir a suíte depois das correções; registrar resultados em [validação E2E online](e2e-validation.md). A execução Chromium de 2026-12-12 passou em 9/9.
 
 Em 13/12/2026, NET-BUG-001 não foi reproduzido. A perda de foco envia movimento zero. O teste de parada por perda de foco do convidado foi adicionado. Medições adicionais de continuidade quadro a quadro ficam para planejamento futuro. Ver [registro](e2e-validation.md).
 
 - [x] REC-001 a REC-004 e REC-006 — Pausa, prazo, vitória por expiração, retomada do ponto com placar e recarga da página em Chrome local.
-- [x] REC-005 — cenário E2E de ponto posterior em `local-rooms.spec.ts`. Com 5% de energia e cerca de 15,9 s de cooldown no início do ponto, a reconexão preservou energia e tempo restante nos dois clientes. Ver [e2e-validation.md](e2e-validation.md).
+- [x] REC-005 — cenário E2E histórico antes da unificação de recursos preservou o saldo separado de energia e cooldowns. O teste foi atualizado e passou em 18/12: Stamina e cooldown autoritativos foram preservados durante reconexão.
 - [x] Partida curta online de um game com saques sem devolução e vencedor nos dois clientes.
 - [x] Validar saque e duas devoluções no mesmo rally. Em cenário separado, validar a alternância do sacador e uma melhor de três sets de um game até 2–1.
 - [x] RUL-020 — troca física de lados, direção do saque e formatos de 3 e 6 games validados a cada início de game nos dois clientes locais em 15/12. Ver [e2e-validation.md](e2e-validation.md).
@@ -701,44 +702,34 @@ Como participante ou responsável pelo sistema, quero que stamina zero permite g
 - Aceite: Stamina zero permite golpe normal mas impede corrida, salto e mergulho; nenhuma regressão nos requisitos relacionados.
 
 
-#### US-RES-004 — Barras independentes de stamina e energia especial
-Como participante ou responsável pelo sistema, quero que barras independentes de stamina e energia especial, para cumprir a especificação RES-004.
-- TASK-RES-004-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/resource-system.md`.
-- TASK-RES-004-02: criar teste de cenário válido e cenário inválido/limite aplicável.
-- TASK-RES-004-03: revisar integração e registrar evidência de aceite.
-- Aceite: Barras independentes de stamina e energia especial; nenhuma regressão nos requisitos relacionados.
+#### US-RES-004 — Recurso único compartilhado de Stamina
+Como participante, quero que movimentos, golpes e poderes usem a mesma Stamina, para entender e administrar um único recurso.
+- Status: especificação atualizada pela DEC-RES-002; testes locais e E2E passaram, aguardando CI remoto.
+- Aceite: uma única barra representa o recurso; o servidor cobra poderes em percentuais da stamina máxima; nenhum saldo separado de energia existe.
 
 
-#### US-RES-005 — Energia inicial zero
-Como participante ou responsável pelo sistema, quero que energia inicial zero, para cumprir a especificação RES-005.
-- TASK-RES-005-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/resource-system.md`.
-- TASK-RES-005-02: criar teste de cenário válido e cenário inválido/limite aplicável.
-- TASK-RES-005-03: revisar integração e registrar evidência de aceite.
-- Aceite: Energia inicial zero; nenhuma regressão nos requisitos relacionados.
+#### US-RES-005 — Stamina inicial cheia e infinita no treino
+Como participante, quero iniciar com a Stamina máxima e poder ativar Stamina infinita no treino para todos os custos, sem remover cooldowns.
+- Status: especificação atualizada pela DEC-RES-002; testes locais e E2E passaram, aguardando CI remoto.
+- Aceite: partidas iniciam com Stamina máxima; treino tem uma única opção de Stamina infinita que cobre corrida, movimentos, golpes e poderes.
 
 
-#### US-RES-006 - Ganhar 5% de energia especial por rebatida bem-sucedida
-Como jogador, quero acumular energia ao devolver a bola para poder usar habilidades.
-- TASK-RES-006-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/resource-system.md`.
-- TASK-RES-006-02: criar teste de cenário válido e cenário inválido/limite aplicável.
-- TASK-RES-006-03: revisar integração e registrar evidência de aceite.
-- Aceite: cinco devoluções válidas acumulam 25% a partir de zero. A barra para em 100%. Erros e golpes durante o Time Slow não geram energia.
+#### US-RES-006 — Custos percentuais dos poderes em Stamina
+Como participante, quero pagar os poderes com percentuais definidos da Stamina máxima para usar um recurso comum.
+- Status: custos 80/25/25/50/50% implementados em configuração compartilhada; servidor, treino e HUD usam a mesma regra.
+- Aceite: cada poder debita o percentual documentado; saldo insuficiente não ativa nem inicia cooldown; valores de cooldown permanecem iguais.
 
 
-#### US-RES-007 — Energia preservada entre pontos
-Como participante ou responsável pelo sistema, quero que energia preservada entre pontos, para cumprir a especificação RES-007.
-- TASK-RES-007-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/resource-system.md`.
-- TASK-RES-007-02: criar teste de cenário válido e cenário inválido/limite aplicável.
-- TASK-RES-007-03: revisar integração e registrar evidência de aceite.
-- Aceite: Energia preservada entre pontos; nenhuma regressão nos requisitos relacionados.
+#### US-RES-007 — Stamina e cooldowns preservados entre pontos e reconexão
+Como participante, quero que a reconexão restaure os recursos e cooldowns autoritativos para retomar o ponto com estado coerente.
+- Status: teste E2E de recuperação para Stamina compartilhada passou em 18/12; aguardando CI remoto.
+- Aceite: somente a Stamina e cooldowns próprios são restaurados; nenhum recurso privado é enviado ao adversário.
 
 
-#### US-RES-008 — Nenhuma energia por rebatida durante Time Slow
-Como participante ou responsável pelo sistema, quero que nenhuma energia por rebatida durante Time Slow, para cumprir a especificação RES-008.
-- TASK-RES-008-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/resource-system.md`.
-- TASK-RES-008-02: criar teste de cenário válido e cenário inválido/limite aplicável.
-- TASK-RES-008-03: revisar integração e registrar evidência de aceite.
-- Aceite: Nenhuma energia por rebatida durante Time Slow; nenhuma regressão nos requisitos relacionados.
+#### US-RES-008 — Saques e rebatidas não concedem Stamina
+Como participante, quero que saques e rebatidas não aumentem a Stamina para que o recurso reflita somente regeneração e custos definidos.
+- Status: regra aprovada pela DEC-RES-002 e implementada no servidor e treino.
+- Aceite: nenhum saque ou rebatida concede Stamina, durante Time Slow ou fora dele.
 
 
 ## EP-07 — abilities
@@ -808,12 +799,12 @@ Como participante ou responsável pelo sistema, quero que cooldown continua entr
 - Aceite: Cooldown continua entre pontos e pausa entre games e sets; nenhuma regressão nos requisitos relacionados.
 
 
-#### US-ABL-009 — Erro após ativação ofensiva consome energia e cooldown
-Como participante ou responsável pelo sistema, quero que erro após ativação ofensiva consome energia e cooldown, para cumprir a especificação ABL-009.
+#### US-ABL-009 — Erro após ativação ofensiva mantém custo de Stamina e cooldown
+Como participante, quero que erro após ativação ofensiva mantenha o custo de Stamina e cooldown, conforme a regra atual.
 - TASK-ABL-009-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/abilities.md`.
 - TASK-ABL-009-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ABL-009-03: revisar integração e registrar evidência de aceite.
-- Aceite: Erro após ativação ofensiva consome energia e cooldown; nenhuma regressão nos requisitos relacionados.
+- Aceite: Erro após ativação ofensiva mantém o custo de Stamina e cooldown; nenhuma regressão nos requisitos relacionados.
 
 
 #### US-ABL-010 — Combinação livre na mesma bola
@@ -1293,12 +1284,12 @@ Como participante ou responsável pelo sistema, quero que reiniciar ponto manten
 - Aceite: Reiniciar ponto mantendo placar; nenhuma regressão nos requisitos relacionados.
 
 
-#### US-REC-005 — Restaurar stamina, energia e cooldowns ao início do ponto
-Como participante ou responsável pelo sistema, quero que restaurar stamina, energia e cooldowns ao início do ponto, para cumprir a especificação REC-005.
+#### US-REC-005 — Preservar Stamina e cooldowns ao reconectar
+Como participante, quero que Stamina e cooldowns sejam restaurados ao estado autoritativo para continuar a partida.
 - TASK-REC-005-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/06-multiplayer/reconnection.md`.
 - TASK-REC-005-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-REC-005-03: revisar integração e registrar evidência de aceite.
-- Aceite: Restaurar stamina, energia e cooldowns ao início do ponto; nenhuma regressão nos requisitos relacionados.
+- Aceite: Restaurar Stamina e cooldowns do início do ponto sem saldo de energia separado; estado privado só para o próprio jogador.
 
 
 #### US-REC-006 — Atualizar página reconecta automaticamente
@@ -1825,6 +1816,12 @@ Como participante ou responsável pelo sistema, quero que restaurar padrões com
 - Aceite: Restaurar padrões com confirmação; nenhuma regressão nos requisitos relacionados.
 
 
+#### US-UX-033 — Guia de controles acessível durante o jogo
+Como participante, quero abrir os controles pelo botão `?` e identificar as teclas e botões do mouse por ícones claros.
+- Status: implementado nesta branch; inspeção visual Chrome e E2E cobrem modos Rebatida/Saque/online, fechamento e posição do HUD; aguarda CI remoto.
+- Aceite: botão no canto inferior direito; modal com keycaps e glifos; `Escape` e botão de fechar funcionam; comandos listados correspondem ao modo atual.
+
+
 ## EP-14 — training-mode
 ### FE-14 — training-mode
 
@@ -1852,12 +1849,12 @@ Como participante ou responsável pelo sistema, quero que lançador automático 
 - Aceite: Lançador automático com apenas velocidade configurável; nenhuma regressão nos requisitos relacionados.
 
 
-#### US-TRN-004 — Energia e stamina infinitas opcionais
-Como participante ou responsável pelo sistema, quero que energia e stamina infinitas opcionais, para cumprir a especificação TRN-004.
+#### US-TRN-004 — Stamina infinita opcional
+Como participante, quero Stamina infinita no treino para movimentos, golpes e poderes sem desligar cooldowns.
 - TASK-TRN-004-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/training-mode.md`.
 - TASK-TRN-004-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-TRN-004-03: revisar integração e registrar evidência de aceite.
-- Aceite: Energia e stamina infinitas opcionais; nenhuma regressão nos requisitos relacionados.
+- Aceite: uma única opção de Stamina infinita cobre todos os custos; cooldowns permanecem independentes.
 
 
 #### US-TRN-005 — Cooldowns desativáveis

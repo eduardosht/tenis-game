@@ -4,7 +4,13 @@
 
 ## Decisão do responsável
 
-A versão atual do jogo está concluída. O rebrand está aceito como concluído. Melhorias adicionais serão planejadas em outra etapa. Os itens abertos nos registros antigos são referências para planejamento futuro e não representam trabalho ativo desta versão.
+A versão publicada e o rebrand estão aceitos como baseline concluído. A solicitação de 18/12/2026 abriu três correções nesta branch de trabalho: suavização visual da animação remota, modal de controles e uso da Stamina como recurso único. Elas não estão na produção até passarem CI e um release separado.
+
+## Trabalho atual ainda não publicado
+
+A branch `codex/audio-feedback` contém a revisão de áudio AUD-010 e a implementação local concluída das solicitações NET-BUG-005, RES-004 a RES-008 e UX-033. Testes, build e E2E Chromium passaram localmente; aguarda CI remoto. A revisão do recurso usa uma única Stamina para movimento, golpes e poderes, mantendo os custos percentuais e cooldowns aprovados no código. O HUD fica centralizado na parte inferior, com Stamina acima dos poderes; a ajuda abre pelo `?` no canto inferior direito. O avatar adversário recebe suavização somente na entrada da animação visual.
+
+Essas alterações não foram publicadas na HostGator. A revisão publicada continua sendo a indicada na seção Implantação abaixo; o CI remoto, confirmação visual do movimento em dispositivos diferentes e publicação desta branch devem ser registradas antes de atualizar este estado.
 
 ## Código-fonte
 
@@ -20,6 +26,8 @@ Em 18/12, a PR #6 passou no [CI #41](https://github.com/eduardosht/tenis-game/ac
 ## Implantação
 
 Em 18/12/2026, a revisão `ad6bba82b1bc0e48ea64adec7e98ba350b206f01` foi publicada na VPS HostGator como release `20261218114241` (timestamp UTC). O checkout remoto `/home/tennis-game-vps-deploy/tenis-game` está limpo em `main` nesse SHA; o serviço `tennis-duel` está ativo e `http://127.0.0.1:2567/health` responde `{"status":"ok"}`.
+
+Esse release é anterior à solicitação de recurso único. Na produção, a barra de energia dos poderes ainda está separada da Stamina até que uma revisão posterior seja validada e publicada.
 
 No smoke público da revisão anterior, em 17/12, a página `https://tennis.wezoa.com.br/` retornou HTTP 200 e `https://matches.wezoa.com.br/health` respondeu `{"status":"ok"}`. Em duas sessões Chrome, criar sala, entrar por convite e iniciar passaram nos dois clientes. Na limpeza, após uma sessão sair primeiro durante a partida, a outra recebeu `invalid_phase` enquanto também saía; isso foi registrado para avaliação futura. Uma sondagem GET `/matchmake/available/match` retornou 404; o cliente usa criação de sala e entrada por convite, ambos verificados com sucesso.
 
@@ -45,7 +53,7 @@ O cooldown de 20 segundos que aparece na decisão histórica `DEC-ABL-004` foi s
 
 ## Backlog e validação
 
-O backlog preserva o histórico e as ideias de melhoria. As 33 tarefas do plano original receberam disposição final. Uma revisão de áudio solicitada em 18/12/2026 está ativa como AUD-010 e ainda não faz parte desta versão publicada. O CI remoto e a publicação HostGator passaram pelos gates operacionais. O rollback integral e a avaliação subjetiva de áudio e nos navegadores Edge/Firefox continuam sem validação.
+O backlog preserva o histórico e as ideias de melhoria. As 33 tarefas do plano original receberam disposição final. AUD-010 continua ativa para avaliação auditiva manual. As correções de controles, recursos e animação remota estão em andamento na branch `codex/audio-feedback` e ainda não fazem parte da versão publicada. O CI remoto e a publicação HostGator dos releases descritos acima passaram pelos gates operacionais. O rollback integral e a avaliação subjetiva de áudio e nos navegadores Edge/Firefox continuam sem validação.
 
 Os roteiros de playtest e os relatórios E2E são registros datados. Seus resultados se referem aos comandos, ambientes e revisões indicados em cada entrada.
 

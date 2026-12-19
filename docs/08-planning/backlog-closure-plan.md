@@ -35,7 +35,7 @@ React, TypeScript, Vite, React Three Fiber, Rapier, Colyseus, pnpm e Playwright,
 
 - Caminhos de convite expirado, rejeitado ou indisponível devem terminar em estado recuperável.
 - Os dois jogadores devem receber posição, movimento, placar e fim de ponto consistentes, sem expor estado privado do rival.
-- Restauração após ponto deve respeitar os valores finais de energia e cooldown configurados no código.
+- Restauração após ponto deve respeitar os valores finais de Stamina e cooldown configurados no código.
 - Handshake e patches Colyseus precisam respeitar o limite bruto de 4 KiB sob o contrato aprovado.
 - Áudio deve iniciar após gesto, obedecer mute e volumes, encerrar ao sair da arena e manter ausência de música durante partidas.
 
@@ -60,7 +60,7 @@ Há cobertura para movimento em dois clientes, início e saída de sala, regras 
 | `NET-E2E-002` | Consolidar como concluído | A especificação atual verifica movimento dos dois jogadores, parada ao soltar a tecla e convergência de posições. Conferir o registro de execução correspondente e fechar com referência a `multiplayer.spec.ts`. | Fechado. Movimento, parada e convergência passaram em duas sessões locais. |
 | `NET-BUG-001` | Descartar como não reproduzido | Atribuição de lados opostos está coberta pelo E2E e o registro de 13/12 diz que o bug não foi reproduzido. Manter o teste de regressão. Reabrir somente com reprodução concreta. | Descartado como não reproduzido. A regressão automatizada permanece. |
 | `NET-BUG-002` | Executar validação manual | Observar continuidade do movimento dos dois clientes em Chrome. Se não houver defeito reproduzível, fechar como verificado. Se houver, abrir uma tarefa específica com cenário e evidência, sem alterar interpolação ou simulação por tentativa. | Fechado no recorte local. Revisão visual em duas abas Chrome não reproduziu interrupção. Internet e dois dispositivos seguem fora da evidência. |
-| `REC-005` | Executar teste complementar | Em um ponto posterior, verificar restauração de energia e cooldowns não nulos nos dois clientes. Preservar os valores finais de `packages/game-config/src/training.ts`. | Fechado. Energia de 5% e cooldown de aproximadamente 16 s foram restaurados após reconexão para ambos os clientes. |
+| `REC-005` | Executar teste complementar | Registro histórico anterior à DEC-RES-002: verificar a restauração do recurso então chamado energia e dos cooldowns em ambos os clientes. | Fechado para a versão antiga. O cenário atualizado de Stamina única está em `local-rooms.spec.ts`; ver o apêndice atual de validação. |
 | Validar Nginx, cache, compressão, navegadores, alertas, restauração e rollback | Executar validação operacional | Na revisão preparada para publicação, validar sintaxe Nginx, cabeçalhos/cache e fluxo documentado de restauração e rollback. Executar a matriz de navegadores já definida pelo projeto. Registrar limites sem inventar metas de desempenho. | Configuração, cache e gzip passaram em Nginx temporário Docker com o build local. Edge, Firefox e rollback de produção ficam adiados. |
 | Completar o ciclo de regras com duas sessões | Consolidar e fechar após revisão | Conferir `local-rooms.spec.ts` contra saque, faltas, rally, pontuação, games, sets e troca de lados. A revisão deve verificar a troca física de lados, marcada como ausente no registro de teste. Corrigir somente divergência de requisito aprovado. | Fechado. Saques, faltas, rally, pontuação, sets, formatos de 3/6 games e troca de lados passaram na rodada integrada 28/28. |
 | Corrigir bugs visuais/interacionais reportados em playtests | Descartar item genérico | O item não aponta falha reproduzível e o rebrand foi aceito. Remover como tarefa aberta. Bugs futuros devem ter passo de reprodução, captura e componente afetado. | Descartado como tarefa genérica. Reabrir somente com reprodução e evidência específicas. |
@@ -115,7 +115,7 @@ Há cobertura para movimento em dois clientes, início e saída de sala, regras 
 - `docs/08-planning/e2e-validation.md`
 - `docs/08-planning/manual-playtest.md`
 
-- [x] **Step 1** Adicionar casos E2E para convite em erro/loading e restauração de energia/cooldowns em ponto posterior.
+- [x] **Step 1** Adicionar casos E2E para convite em erro/loading e restauração de recursos/cooldowns em ponto posterior. O relatório de energia refere-se à implementação anterior à DEC-RES-002.
 - [x] **Step 2** Verificar troca física de lados e regras do ciclo em partida online. Reusar cenários existentes quando cobrem o critério.
 - [x] **Step 3** Verificar movimento e convergência dos dois clientes. Fazer avaliação visual manual e registrar se a falta de fluidez é reproduzível.
 - [x] **Step 4** Testar quadros WebSocket Colyseus e movimento com o limite de 4 KiB sob atraso bidirecional e descarte controlado de uma entrada. O teste não simula perda aleatória de pacotes TCP.

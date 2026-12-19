@@ -4,7 +4,7 @@
 
 Política de fase aplicada no servidor: movimento e cancelamento de carga são aceitos durante intervalos da partida; início e liberação de golpe exigem um ponto em jogo; `ability` é validado no servidor conforme os recursos e o equipamento do jogador. `jump` e `dive` seguem fora do recorte online.
 
-A saída voluntária durante a partida mantém o estado `interrupted` sem vitória automática. Em queda de conexão durante o jogo, `onDrop` reserva a vaga por 30 s reais. A fase `reconnecting` congela a simulação e impede ações até o retorno. Se o prazo terminar, o servidor publica `completed` e o adversário vence. A retomada preserva o placar, limpa efeitos e reinicia o ponto com stamina, energia e tempos de recarga do início do ponto. A queda em intervalo preserva o tempo restante e os recursos desse intervalo.
+A saída voluntária durante a partida mantém o estado `interrupted` sem vitória automática. Em queda de conexão durante o jogo, `onDrop` reserva a vaga por 30 s reais. A fase `reconnecting` congela a simulação e impede ações até o retorno. Se o prazo terminar, o servidor publica `completed` e o adversário vence. A retomada preserva o placar, limpa efeitos e reinicia o ponto com a stamina e os tempos de recarga do início do ponto. A queda em intervalo preserva o tempo restante e os recursos desse intervalo.
 
 O navegador usa reconexão do Colyseus sem enfileirar comandos durante a queda. Para recarregar a página na mesma aba, o token individual e a seleção de poderes ficam no sessionStorage por endpoint e sala. O link compartilhado continua contendo apenas a identificação da sala. A autoridade sobre o equipamento permanece no servidor.
 
@@ -33,7 +33,7 @@ type Input =
   | (InputBase & {action:"dive"; direction?:{x:number;z:number}})
   | (InputBase & {action:"ability"; slot:0|1|2});
 type ProposedSnapshot = {serverTick:number; phase:string; ball:{position:number[];velocity:number[]}; players:{id:string;position:number[];velocity:number[];animation:string}[]; score:{points:number[];games:number[];sets:number[]}; effects:string[]};
-type PrivateState = {ackSeq:number; position:Vector2; serverTick:number; stamina:number; energy:number; cooldownMs:number[]};
+type PrivateState = {ackSeq:number; position:Vector2; serverTick:number; stamina:number; cooldownMs:number[]};
 ```
 
 | Mensagem | Direção | Validação |
@@ -58,7 +58,7 @@ Para comparação de valores candidatos, trade-offs e critérios de aceite, cons
 
 ### Responsabilidades
 
-- O servidor associa cada comando ao `sessionId` Colyseus que o enviou. A identidade, lado da quadra, energia, stamina, resultado do golpe e placar nunca são aceitos do payload como autoridade.
+- O servidor associa cada comando ao `sessionId` Colyseus que o enviou. A identidade, lado da quadra, stamina, resultado do golpe e placar nunca são aceitos do payload como autoridade.
 - O servidor simula física e regras em passo fixo. O cliente envia intenção de controle, renderiza snapshots e pode predizer somente o movimento local sujeito a reconciliação.
 - A carga de um golpe decorre do tempo/ticks que o servidor observou entre início e liberação. O cliente não envia potência final nem declara que houve contato.
 - O tempo de colisão e o estado da bola no instante do contato vêm da simulação autoritativa. Timestamps do cliente podem auxiliar exibição/diagnóstico, mas não reescrevem o passado.
@@ -73,14 +73,14 @@ Para comparação de valores candidatos, trade-offs e critérios de aceite, cons
 | `chargeCancel` | Cancela uma carga sem executar o golpe | Permitido ao perder foco, receber `pointercancel` ou abandonar a tentativa; sem carga ativa, é idempotente. O servidor também expira cargas esquecidas após a carga máxima mais uma tolerância de 5 s. |
 | `smash` | Removido como ação independente pelo baseline aprovado | Informar `shotType: "smash"` em `chargeStart`; entradas antigas com `action: "smash"` são rejeitadas pelo validador. |
 | `jump` / `dive` | Solicita ação uma vez; física e stamina decidem se é permitida | Sem custos/resultado fornecidos pelo cliente; validar fase, cooldown/recuperação, chão e recurso no servidor. |
-| `ability` | Solicita ativação de poder equipado | `slot` limitado a `0..2`; servidor valida poder escolhido, energia, cooldown, fase e alvo. Habilidades não entram na primeira fatia jogável sem serem planejadas separadamente. |
+| `ability` | Solicita ativação de poder equipado | `slot` limitado a `0..2`; servidor valida poder escolhido, stamina, cooldown, fase e alvo. Habilidades não entram na primeira fatia jogável sem serem planejadas separadamente. |
 
 O validador estrutural exige `seq` inteiro seguro positivo, `tick` inteiro seguro não negativo, direção por eixo em `[-1, 1]` e `shotType` em `chargeStart`; `smash` não é uma ação independente. `InputSessionGuard` verifica sequência crescente e a sala coalesce o movimento a no máximo 30 amostras/s. Permanecem pendentes janela temporal de tick, limite bruto de payload, rate limit de transporte/eventos, negociação de versão e compensação de contato. A mira é finita e assistida, mas ainda precisa de limites de protocolo específicos.
 
 ### Estado replicado proposto
 
 - **Público:** versão de contrato acordada, tick do servidor, fase, posições/velocidades necessárias para renderizar jogadores e bola, estado de saque/rally, placar e eventos visíveis.
-- **Privado por jogador:** sequência confirmada, stamina, energia e cooldowns; enviar apenas ao dono da sessão. O servidor retém a cópia autoritativa.
+- **Privado por jogador:** sequência confirmada, stamina e cooldowns; enviar apenas ao dono da sessão. O servidor retém a cópia autoritativa.
 - Enviar snapshot completo ao entrar/reconectar; patches só podem depender de uma base identificada. O cliente descarta patches com base ausente e solicita/requer um snapshot completo conforme fluxo a definir.
 - O snapshot deve distinguir fase de lobby, jogo, intervalo, encerramento e desconexão. A máquina final de estados ainda precisa ser especificada junto ao fluxo de saque e ponto.
 
