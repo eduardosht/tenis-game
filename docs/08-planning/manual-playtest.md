@@ -588,3 +588,10 @@ O áudio ambiente por cenário já está implementado. E2E confirma início apó
 - O E2E direcionado também validou o conteúdo por modo: a opção Saque mostra “Segure e solte para sacar” e não anuncia os golpes de rally.
 - A primeira captura mostrou ícones de botão esquerdo/direito do mouse pouco distintos. Os glifos foram refeitos; a captura seguinte mostrou áreas diferentes realçadas para os três botões. A imagem da revisão ficou em `/private/tmp/tennis-controls-help.png` e não foi adicionada ao repositório.
 - O E2E Chromium passou em treino, online com dois jogadores e reconexão. A suavização da passada remota também passou nos testes unitários de troca de direção e parada. Não foi feita avaliação manual da passada em máquinas distintas ou com latência de Internet; essa experiência permanece pendente para confirmação em jogo.
+
+### Publicação da Stamina única, controles e animação remota — 19/12/2026
+
+- A PR #7 foi integrada na `main` como `bc3e968f5193b184a82db0b76b1d5e8e7ccaff67`. CI #54 da PR e CI #55 da `main` passaram. O CI #55 confirmou 201/201 testes, typecheck 10/10, build 6/6, health e E2E Chromium 29/29.
+- A revisão foi publicada na HostGator como release `20261219152839`. O checkout da VPS ficou no SHA do merge, `tennis-duel` ficou ativo e o health de loopback respondeu `{"status":"ok"}`. A verificação pública retornou HTTP 200 em `https://tennis.wezoa.com.br/` e `{"status":"ok"}` em `https://matches.wezoa.com.br/health`.
+- O deploy foi executado pela conexão SSH `fujisys-vps`, usando a conta dedicada para atualizar dependências e compilar; o usuário SSH `deploy` fez a instalação dos arquivos, troca do symlink e restart do serviço com `sudo`.
+- Este registro confirma publicação e health, mas não inclui partida criada contra produção após o release. A validação da movimentação do adversário fica pendente para playtest manual do responsável; avaliação em dispositivos/redes diferentes e navegadores Firefox/Edge também não foi realizada nesta sessão.
