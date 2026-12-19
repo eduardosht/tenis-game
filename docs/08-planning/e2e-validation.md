@@ -363,3 +363,9 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - O E2E agora coleta a amplitude da rotação do joelho em 60 quadros consecutivos enquanto o jogador continua se movendo. Isso mantém a verificação de marcha e evita depender de um único instante da passada; não altera a animação do jogo.
 - O cenário corrigido passou em 3/3 repetições locais. O CI Linux #50 passou todos os gates; nenhum deploy foi feito.
 - A execução remota [CI #50](https://github.com/eduardosht/tenis-game/actions/runs/50496038569), no SHA `36e6a66`, passou instalação congelada, Vitest (201/201), typecheck (10/10), build (6/6), instalação do Chromium, health e E2E Chromium (29/29) em 7,8 minutos. Health no runner: 40 requisições, concorrência 4, p50 6,07 ms, p95 19,88 ms e máximo 49,36 ms. As medições são de loopback no runner, não da VPS ou da Internet. Nenhum deploy foi feito.
+
+### 19/12/2026 — Amostragem do braço na marcha após CI #51
+
+- A execução [CI #51](https://github.com/eduardosht/tenis-game/actions/runs/50497849186), no SHA `0374d0a`, passou instalação congelada, Vitest (201/201), typecheck (10/10), build (6/6), instalação do Chromium e health, mas terminou em 28/29 E2E. O teste de movimento ainda lia a rotação do braço em amostras isoladas de 16 ms; após um segundo, o último valor foi `0,00884`, abaixo do limite `0,01`. Os outros 28 cenários passaram.
+- Joelho e braço agora são amostrados durante 60 quadros consecutivos de animação enquanto o movimento continua; a verificação continua exigindo amplitude real, sem mudar animação ou gameplay.
+- O cenário atualizado passou em 3/3 repetições locais; `pnpm typecheck` passou em 10/10 e `git diff --check` passou. Suíte completa e novo CI Linux ainda pendentes; nenhum deploy foi feito.

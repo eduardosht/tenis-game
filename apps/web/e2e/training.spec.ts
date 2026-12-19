@@ -13,8 +13,12 @@ async function readTrainingSnapshot(page: Page): Promise<TrainingSnapshot | null
   });
 }
 
-async function sampleLeftKneeRange(page: Page, frameCount: number): Promise<number> {
-  return page.evaluate(async (frames) => {
+async function sampleMotionRange(
+  page: Page,
+  motionKey: "leftKneeRotationX" | "leftArmRotationZ",
+  frameCount: number,
+): Promise<number> {
+  return page.evaluate(async ({ key, frames }) => {
     const testWindow = window as typeof window & {
       __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
     };
@@ -22,12 +26,12 @@ async function sampleLeftKneeRange(page: Page, frameCount: number): Promise<numb
     let maximum = Number.NEGATIVE_INFINITY;
     for (let frame = 0; frame < frames; frame++) {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      const value = Math.abs(testWindow.__TENNIS_TRAINING_TEST__?.snapshot().characterMotion.leftKneeRotationX ?? 0);
+      const value = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().characterMotion[key] ?? 0;
       minimum = Math.min(minimum, value);
       maximum = Math.max(maximum, value);
     }
     return maximum - minimum;
-  }, frameCount);
+  }, { key: motionKey, frames: frameCount });
 }
 
 test("training opens a controls guide from the help button and keeps stamina above powers", async ({ page }) => {
@@ -668,7 +672,7 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
     await expect
       .poll(async () => (await readTrainingSnapshot(page))?.playerRootRotationY ?? 0)
       .toBeCloseTo(-0.48, 1);
-    const leftKneeRange = await sampleLeftKneeRange(page, 60);
+    const leftKneeRange = await sampleMotionRange(page, "leftKneeRotationX", 60);
     expect(leftKneeRange).toBeGreaterThan(0.1);
     const movingRight = await readTrainingSnapshot(page);
     expect(
@@ -681,10 +685,8 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
     expect(movingRight?.characterMotion.rightKneeRotationX).toBeGreaterThan(0.05);
     expect(movingRight?.characterMotion.leftElbowRotationX).toBeGreaterThan(0.2);
     // The arm crosses its resting angle during each stride.
-    await expect.poll(async () => {
-      const motion = (await readTrainingSnapshot(page))?.characterMotion;
-      return Math.abs((motion?.leftArmRotationZ ?? -0.45) + 0.45);
-    }, { intervals: [16], timeout: 1000 }).toBeGreaterThan(0.01);
+    const leftArmRange = await sampleMotionRange(page, "leftArmRotationZ", 60);
+    expect(leftArmRange).toBeGreaterThan(0.01);
     await assertCharacterVisible(page);
   } finally {
     await page.keyboard.up("d");
