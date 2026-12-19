@@ -1,10 +1,16 @@
 # Estado da versão atual
 
-**Atualizado em 18/12/2026.** Este documento centraliza o estado aceito do jogo e orienta a leitura do backlog, das decisões de gameplay e da implantação.
+**Atualizado em 19/12/2026.** Este documento centraliza o estado aceito do jogo e orienta a leitura do backlog, das decisões de gameplay e da implantação.
 
 ## Decisão do responsável
 
-A versão atual do jogo está concluída. O rebrand está aceito como concluído. Melhorias adicionais serão planejadas em outra etapa. Os itens abertos nos registros antigos são referências para planejamento futuro e não representam trabalho ativo desta versão.
+A versão publicada e o rebrand estão aceitos como baseline concluído. A solicitação de 18/12/2026 abriu três correções nesta branch de trabalho: suavização visual da animação remota, modal de controles e uso da Stamina como recurso único. Elas não estão na produção até passarem CI e um release separado.
+
+## Trabalho atual ainda não publicado
+
+A branch `codex/audio-feedback` contém a revisão de áudio AUD-010 e a implementação das solicitações NET-BUG-005, RES-004 a RES-008 e UX-033. O CI #47 passou instalação, testes unitários (201/201), typecheck, build e health, mas falhou em 28/29 E2E por uma corrida no cenário de reconexão; o teste foi corrigido para esperar a nova bola antes de observar o saque. O CI #48 passou todos os gates, incluindo 29/29 E2E Chromium; a correção também passou em três repetições locais do cenário de reconexão. O CI #49 encontrou uma amostragem instável no E2E de movimento do treino (28/29): a leitura instantânea do joelho foi substituída pela medição da variação ao longo de 60 quadros, sem alterar a animação do jogo. O CI #50 passou todos os gates no código `36e6a66`, com 201/201 testes, typecheck 10/10, build 6/6 e 29/29 E2E Chromium. O CI #51 e o CI #52 revelaram amostragens dependentes da fase da passada e do limite lateral; o teste agora mede joelho e braço na mesma janela de 60 quadros. O CI #53 passou todos os gates, incluindo 201/201 testes, typecheck 10/10, build 6/6 e 29/29 E2E Chromium. A correção passou localmente em três repetições. A revisão do recurso usa uma única Stamina para movimento, golpes e poderes, mantendo os custos percentuais e cooldowns aprovados no código. O HUD fica centralizado na parte inferior, com Stamina acima dos poderes; a ajuda abre pelo `?` no canto inferior direito. O avatar adversário recebe suavização somente na entrada da animação visual.
+
+Essas alterações não foram publicadas na HostGator. A revisão publicada continua sendo a indicada na seção Implantação abaixo. A confirmação visual do movimento em dispositivos diferentes permanece pendente; publicação desta branch exige uma etapa separada.
 
 ## Código-fonte
 
@@ -20,6 +26,8 @@ Em 18/12, a PR #6 passou no [CI #41](https://github.com/eduardosht/tenis-game/ac
 ## Implantação
 
 Em 18/12/2026, a revisão `ad6bba82b1bc0e48ea64adec7e98ba350b206f01` foi publicada na VPS HostGator como release `20261218114241` (timestamp UTC). O checkout remoto `/home/tennis-game-vps-deploy/tenis-game` está limpo em `main` nesse SHA; o serviço `tennis-duel` está ativo e `http://127.0.0.1:2567/health` responde `{"status":"ok"}`.
+
+Esse release é anterior à solicitação de recurso único. Na produção, a barra de energia dos poderes ainda está separada da Stamina até que uma revisão posterior seja validada e publicada.
 
 No smoke público da revisão anterior, em 17/12, a página `https://tennis.wezoa.com.br/` retornou HTTP 200 e `https://matches.wezoa.com.br/health` respondeu `{"status":"ok"}`. Em duas sessões Chrome, criar sala, entrar por convite e iniciar passaram nos dois clientes. Na limpeza, após uma sessão sair primeiro durante a partida, a outra recebeu `invalid_phase` enquanto também saía; isso foi registrado para avaliação futura. Uma sondagem GET `/matchmake/available/match` retornou 404; o cliente usa criação de sala e entrada por convite, ambos verificados com sucesso.
 
@@ -45,7 +53,7 @@ O cooldown de 20 segundos que aparece na decisão histórica `DEC-ABL-004` foi s
 
 ## Backlog e validação
 
-O backlog preserva o histórico e as ideias de melhoria. As 33 tarefas identificadas no plano receberam disposição final; nenhuma está ativa para a versão atual. O CI remoto e a publicação HostGator passaram pelos gates operacionais. O rollback integral e a avaliação subjetiva de áudio e nos navegadores Edge/Firefox continuam sem validação.
+O backlog preserva o histórico e as ideias de melhoria. As 33 tarefas do plano original receberam disposição final. AUD-010 continua ativa para avaliação auditiva manual. As correções de controles, recursos e animação remota passaram no CI #48 da PR [#7](https://github.com/eduardosht/tenis-game/pull/7), mas ainda não fazem parte da versão publicada. O CI remoto e a publicação HostGator dos releases descritos acima passaram pelos gates operacionais. O rollback integral, a confirmação do movimento em dispositivos diferentes e a avaliação subjetiva de áudio e nos navegadores Edge/Firefox continuam sem validação.
 
 Os roteiros de playtest e os relatórios E2E são registros datados. Seus resultados se referem aos comandos, ambientes e revisões indicados em cada entrada.
 

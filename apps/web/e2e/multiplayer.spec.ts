@@ -116,6 +116,17 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     await expect(guestPage.getByTestId("online-player-positions")).toBeVisible({ timeout: 15_000 });
     await expect(hostPage.locator(".power-slot").nth(2)).toHaveAttribute("aria-label", /Time Slow/);
     await expect(guestPage.locator(".power-slot").first()).toHaveAttribute("aria-label", /Time Slow/);
+    await expect(hostPage.getByRole("button", { name: "Ajuda: como jogar" })).toBeVisible();
+    await expect(hostPage.locator(".power-hud").getByRole("progressbar", { name: "Stamina" })).toBeVisible();
+    await expect(hostPage.locator(".power-hud")).not.toContainText("Energia");
+    await hostPage.getByRole("button", { name: "Ajuda: como jogar" }).click();
+    const controlsDialog = hostPage.getByRole("dialog", { name: "Controles" });
+    await expect(controlsDialog).toBeVisible();
+    await expect(controlsDialog.getByText("Poderes", { exact: true })).toBeVisible();
+    await expect(controlsDialog.getByText("Saltar", { exact: true })).toHaveCount(0);
+    await expect(controlsDialog.getByText("Mergulhar", { exact: true })).toHaveCount(0);
+    await controlsDialog.getByRole("button", { name: "Fechar controles" }).click();
+    await expect(controlsDialog).toBeHidden();
     const hostStart = await readPositions(hostPage);
     const guestStart = await readPositions(guestPage);
     expect(hostStart).toBe(guestStart);
@@ -183,7 +194,7 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     await expect(hostPage.locator(".online-match-screen")).toHaveClass(/is-time-slow/, { timeout: 15_000 });
     await expect(guestPage.locator(".online-match-screen")).toHaveClass(/is-time-slow/, { timeout: 15_000 });
     await expect(guestPage.getByText("TIME SLOW · VOCÊ ATIVOU")).toBeVisible();
-    await expect.poll(async () => Number(await guestPage.locator(".online-stamina [role=progressbar]").getAttribute("aria-valuenow")), { timeout: 15_000 })
+    await expect.poll(async () => Number(await guestPage.locator(".power-hud [role=progressbar]").getAttribute("aria-valuenow")), { timeout: 15_000 })
       .toBeLessThan(80);
     await expect(guestPage.getByLabel(/Time Slow .*\d+ s$/)).toBeVisible({ timeout: 5_000 });
 
@@ -194,7 +205,7 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     await expect(guestPage.locator(".power-slot").first()).toHaveAttribute("aria-label", /Time Slow/);
     await expect(hostPage.locator(".online-match-screen")).not.toHaveClass(/is-time-slow/);
     await expect.poll(() => readScore(hostPage)).toEqual(scoreBeforeReload);
-    await expect.poll(async () => Number(await guestPage.locator(".online-stamina [role=progressbar]").getAttribute("aria-valuenow"))).toBe(100);
+    await expect.poll(async () => Number(await guestPage.locator(".power-hud [role=progressbar]").getAttribute("aria-valuenow"))).toBe(100);
     await guestPage.keyboard.down("w");
     await expect.poll(guestZ).toBeGreaterThan(z2);
     await guestPage.keyboard.up("w");

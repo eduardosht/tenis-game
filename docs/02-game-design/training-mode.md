@@ -20,7 +20,7 @@ Lançador automático com apenas velocidade configurável
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
 ## TRN-004
-Energia e stamina infinitas opcionais
+Stamina infinita opcional para movimento, golpes e poderes; cooldowns continuam independentes
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 

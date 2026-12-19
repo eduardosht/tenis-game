@@ -2,6 +2,8 @@
 
 O responsável declarou a versão atual concluída em 2026-12-14. Este roteiro preserva cenários usados e pode apoiar uma futura etapa de melhorias. Itens formulados como verificações não constituem pendências da versão atual.
 
+As observações históricas abaixo refletem os recursos disponíveis em cada data. A DEC-RES-002 de 18/12/2026 removeu o saldo separado de energia especial e definiu Stamina única; a validação dessa revisão está registrada em apêndice próprio.
+
 ## Escopo original do roteiro
 
 O roteiro foi criado para experimentar uma sessão individual na quadra 3D. Ele reutiliza o Game Core e a física Rapier para movimento, colisões e golpes. Os defaults ficam centralizados em `packages/game-config/src/training.ts`. Embora tenham sido provisórios durante os primeiros testes, são os valores finais da versão atual.
@@ -579,3 +581,10 @@ O áudio ambiente por cenário já está implementado. E2E confirma início apó
 - Implantação: HostGator release `20261218114241`; serviço ativo, frontend público HTTP 200 e health público OK. E2E Chromium de dois clientes em produção passou em 1/1 para criar sala, entrar por convite, iniciar, mover e sair. O mesmo teste direcionado de partida confirmou o movimento remoto após a publicação.
 - Tentativas de ambiente: uma execução inicial sem permissão de loopback foi bloqueada por `EPERM`; tentativas locais de E2E também encontraram o Chromium empacotado ausente e um conflito temporário de `TMPDIR`/Vite. A execução final usou o Chrome instalado e `TMPDIR=/private/tmp` e passou. Nenhuma dessas falhas ocorreu nos gates de CI ou na produção.
 - Pendências: avaliação subjetiva em dispositivos distintos e com latência real de internet, além de Edge e Firefox, segue para planejamento futuro. Não foi feita alteração de áudio.
+
+### Recurso único e controles — 18/12/2026
+
+- Chrome desktop, viewport 1366×768: inspecionei o modal CONTROLES aberto sobre a quadra. O painel verde escuro, keycaps claros, separadores e fechamento `×` seguem a referência enviada. O ícone `?` fica no canto inferior direito; a barra de Stamina fica centralizada acima dos poderes.
+- O E2E direcionado também validou o conteúdo por modo: a opção Saque mostra “Segure e solte para sacar” e não anuncia os golpes de rally.
+- A primeira captura mostrou ícones de botão esquerdo/direito do mouse pouco distintos. Os glifos foram refeitos; a captura seguinte mostrou áreas diferentes realçadas para os três botões. A imagem da revisão ficou em `/private/tmp/tennis-controls-help.png` e não foi adicionada ao repositório.
+- O E2E Chromium passou em treino, online com dois jogadores e reconexão. A suavização da passada remota também passou nos testes unitários de troca de direção e parada. Não foi feita avaliação manual da passada em máquinas distintas ou com latência de Internet; essa experiência permanece pendente para confirmação em jogo.

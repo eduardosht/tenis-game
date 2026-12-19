@@ -13,6 +13,74 @@ async function readTrainingSnapshot(page: Page): Promise<TrainingSnapshot | null
   });
 }
 
+async function sampleGaitMotionRanges(
+  page: Page,
+  frameCount: number,
+): Promise<{ leftKneeRange: number; leftArmRange: number }> {
+  return page.evaluate(async (frames) => {
+    const testWindow = window as typeof window & {
+      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+    };
+    let kneeMinimum = Number.POSITIVE_INFINITY;
+    let kneeMaximum = Number.NEGATIVE_INFINITY;
+    let armMinimum = Number.POSITIVE_INFINITY;
+    let armMaximum = Number.NEGATIVE_INFINITY;
+    for (let frame = 0; frame < frames; frame++) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const motion = testWindow.__TENNIS_TRAINING_TEST__?.snapshot().characterMotion;
+      const knee = motion?.leftKneeRotationX ?? 0;
+      const arm = motion?.leftArmRotationZ ?? 0;
+      kneeMinimum = Math.min(kneeMinimum, knee);
+      kneeMaximum = Math.max(kneeMaximum, knee);
+      armMinimum = Math.min(armMinimum, arm);
+      armMaximum = Math.max(armMaximum, arm);
+    }
+    return { leftKneeRange: kneeMaximum - kneeMinimum, leftArmRange: armMaximum - armMinimum };
+  }, frameCount);
+}
+
+test("training opens a controls guide from the help button and keeps stamina above powers", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/?e2e=1");
+  await page.getByRole("button", { name: /Treino/i }).click();
+
+  const helpButton = page.getByRole("button", { name: "Ajuda: como jogar" });
+  const powerHud = page.locator(".power-hud");
+  await expect(helpButton).toBeVisible();
+  await expect(powerHud).toBeVisible();
+  await expect(powerHud.getByRole("progressbar", { name: "Stamina" })).toBeVisible();
+  await expect(powerHud).not.toContainText("Energia");
+  const hudBounds = await powerHud.boundingBox();
+  const staminaBounds = await powerHud.locator(".power-stamina").boundingBox();
+  const powersBounds = await powerHud.locator(".power-row").boundingBox();
+  expect(hudBounds).not.toBeNull();
+  expect(staminaBounds).not.toBeNull();
+  expect(powersBounds).not.toBeNull();
+  if (!hudBounds || !staminaBounds || !powersBounds) throw new Error("Shared resource HUD is missing.");
+  expect(Math.abs(hudBounds.x + hudBounds.width / 2 - 1366 / 2)).toBeLessThan(4);
+  expect(staminaBounds.y + staminaBounds.height).toBeLessThan(powersBounds.y + 2);
+
+  await helpButton.click();
+  const dialog = page.getByRole("dialog", { name: "Controles" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Mover", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Correr", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Forehand", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Backhand", { exact: true })).toBeVisible();
+  await expect(dialog.locator("kbd").filter({ hasText: "W" })).toBeVisible();
+  await expect(dialog.locator("kbd").filter({ hasText: "Shift" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("radio", { name: "Saque" }).check();
+  await helpButton.click();
+  const serveDialog = page.getByRole("dialog", { name: "Controles" });
+  await expect(serveDialog.getByText("Segure e solte para sacar", { exact: true })).toBeVisible();
+  await expect(serveDialog.getByText("Backhand", { exact: true })).toHaveCount(0);
+  await expect(serveDialog.getByText("Forehand", { exact: true })).toHaveCount(0);
+  await expect(serveDialog.getByText("Smash", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});
+
 async function chargeTrainingPointer(
   page: Page,
   options: {
@@ -222,15 +290,14 @@ test("desktop training HUD controls do not overlap the settings panel", async ({
     await page.goto("/");
     await page.getByRole("button", { name: /Treino/i }).click();
     await expect(page.locator(".training-panel")).toBeVisible();
-    await expect(page.locator(".training-controls")).toBeVisible();
-
-    const controls = await page.locator(".training-controls").boundingBox();
+    await expect(page.getByRole("button", { name: "Ajuda: como jogar" })).toBeVisible();
+    const controls = await page.locator(".power-hud").boundingBox();
     const panel = await page.locator(".training-panel").boundingBox();
-    const stamina = await page.locator(".stamina-hud").boundingBox();
+    const help = await page.getByRole("button", { name: "Ajuda: como jogar" }).boundingBox();
     expect(controls).not.toBeNull();
     expect(panel).not.toBeNull();
-    expect(stamina).not.toBeNull();
-    if (!controls || !panel || !stamina) throw new Error("Training HUD elements are missing.");
+    expect(help).not.toBeNull();
+    if (!controls || !panel || !help) throw new Error("Training HUD elements are missing.");
 
     const overlaps = (
       first: { x: number; y: number; width: number; height: number },
@@ -238,10 +305,10 @@ test("desktop training HUD controls do not overlap the settings panel", async ({
     ) =>
       first.x < second.x + second.width && first.x + first.width > second.x &&
       first.y < second.y + second.height && first.y + first.height > second.y;
-    expect(overlaps(controls, panel)).toBe(false);
-    expect(overlaps(controls, stamina)).toBe(false);
+    expect(overlaps(controls, help)).toBe(false);
+    expect(overlaps(help, panel)).toBe(false);
     expect(controls.x).toBeGreaterThanOrEqual(0);
-    expect(controls.y + controls.height).toBeLessThanOrEqual(viewport.height);
+    expect(controls.x + controls.width).toBeLessThanOrEqual(viewport.width);
     await page.getByRole("button", { name: /Menu/i }).click();
   }
 });
@@ -610,9 +677,8 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
     await expect
       .poll(async () => (await readTrainingSnapshot(page))?.playerRootRotationY ?? 0)
       .toBeCloseTo(-0.48, 1);
-    await expect
-      .poll(async () => Math.abs((await readTrainingSnapshot(page))?.characterMotion.leftKneeRotationX ?? 0))
-      .toBeGreaterThan(0.1);
+    const gaitRanges = await sampleGaitMotionRanges(page, 60);
+    expect(gaitRanges.leftKneeRange).toBeGreaterThan(0.1);
     const movingRight = await readTrainingSnapshot(page);
     expect(
       ((movingRight?.characterMotion.leftLegRotationZ ?? -0.12) + 0.12) *
@@ -624,10 +690,7 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
     expect(movingRight?.characterMotion.rightKneeRotationX).toBeGreaterThan(0.05);
     expect(movingRight?.characterMotion.leftElbowRotationX).toBeGreaterThan(0.2);
     // The arm crosses its resting angle during each stride.
-    await expect.poll(async () => {
-      const motion = (await readTrainingSnapshot(page))?.characterMotion;
-      return Math.abs((motion?.leftArmRotationZ ?? -0.45) + 0.45);
-    }, { intervals: [16], timeout: 1000 }).toBeGreaterThan(0.01);
+    expect(gaitRanges.leftArmRange).toBeGreaterThan(0.01);
     await assertCharacterVisible(page);
   } finally {
     await page.keyboard.up("d");

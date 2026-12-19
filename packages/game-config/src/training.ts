@@ -296,9 +296,9 @@ export function withLauncherSpeed(speed: number): TrainingConfig {
 export const assistedReach = { minX: -1.55, maxX: 1.55, minY: 0.08, maxY: 2.4, minZ: -2.35, maxZ: 0.4 } as const;
 
 export const abilityRules = {
-  timeSlow: { energy: 0, cooldownMs: 20_000 },
-  curveShot: { energy: 25, cooldownMs: 10_000 },
-  recovery: { energy: 25, cooldownMs: 10_000 },
-  flashDash: { energy: 50, cooldownMs: 10_000 },
-  poisonShot: { energy: 50, cooldownMs: 10_000 },
+  timeSlow: { staminaCostPercent: 80, cooldownMs: 20_000 },
+  curveShot: { staminaCostPercent: 25, cooldownMs: 10_000 },
+  recovery: { staminaCostPercent: 25, cooldownMs: 10_000 },
+  flashDash: { staminaCostPercent: 50, cooldownMs: 10_000 },
+  poisonShot: { staminaCostPercent: 50, cooldownMs: 10_000 },
 } as const;

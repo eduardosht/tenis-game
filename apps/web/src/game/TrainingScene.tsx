@@ -1,7 +1,8 @@
-import { enterArenaAudio, playStep, playGameSound, setGameAudioTimeScale, unlockGameAudio } from "./game-audio";
+import { enterArenaAudio, getAbilitySoundCue, playStep, playGameSound, setGameAudioTimeScale, unlockGameAudio } from "./game-audio";
 import { RenderStats, showStats } from "./RenderStats";
 import { abilityRules } from "@tennis-duel/game-config";
 import { PowerHud, PowerIcon, PowerPicker, RecoveryPulse } from "./PowerHud";
+import { ControlsHelp } from "./ControlsHelp";
 import { assistedReach } from "@tennis-duel/game-config";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -179,11 +180,9 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
   const error = useTrainingStore((state) => state.error);
   const countdown = useTrainingStore((state) => state.countdown);
   const stamina = useTrainingStore((state) => state.stamina);
-  const specialEnergy = useTrainingStore((state) => state.specialEnergy);
   const abilityCooldowns = useTrainingStore((state) => state.abilityCooldowns);
   const equippedAbilities = useTrainingStore((state) => state.equippedAbilities);
   const robotPoisoned = useTrainingStore((state) => state.robotPoisoned);
-  const infiniteEnergy = useTrainingStore((state) => state.infiniteEnergy);
   useEffect(() => ready && !isLeaving ? enterArenaAudio() : undefined, [ready, isLeaving]);
   const timeSlowActive = useTrainingStore((state) => state.timeSlowActive);
   useEffect(() => {
@@ -192,13 +191,11 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
     playGameSound("time-slow");
     return () => setGameAudioTimeScale(1);
   }, [timeSlowActive]);
-  const setInfiniteEnergy = useTrainingStore((state) => state.setInfiniteEnergy);
   const infiniteStamina = useTrainingStore((state) => state.infiniteStamina);
   const ballsLaunched = useTrainingStore((state) => state.ballsLaunched);
   const hits = useTrainingStore((state) => state.hits);
   const misses = useTrainingStore((state) => state.errors);
   const accuracy = useTrainingStore((state) => getTrainingAccuracy(state.hits, state.errors));
-  const isLowStamina = !infiniteStamina && stamina <= trainingDefaults.player.staminaMax * 0.25;
   const feedback = useTrainingStore((state) => state.lastFeedback);
   const setLauncherSpeed = useTrainingStore((state) => state.setLauncherSpeed);
   const setMode = useTrainingStore((state) => state.setMode);
@@ -218,6 +215,8 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
     const onAbilityActivated = (event: Event) => {
       const ability = (event as CustomEvent<AbilityId>).detail;
       if (!TRAINING_ABILITY_IDS.includes(ability)) return;
+      const soundCue = getAbilitySoundCue(ability);
+      if (ability !== "timeSlow" && soundCue) playGameSound(soundCue);
       setDashHint("");
       setAbilityNotice(ability);
       window.clearTimeout(timeout);
@@ -388,10 +387,6 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
             onChange={(event) => setInfiniteStamina(event.currentTarget.checked)}
           />
         </label>
-        <label className="toggle-control">
-          <span><strong>Energia infinita</strong></span>
-          <input type="checkbox" checked={infiniteEnergy} onChange={(event) => setInfiniteEnergy(event.currentTarget.checked)} />
-        </label>
         <section className="training-ability-loadout" aria-label="Seleção dos poderes do treino">
           <strong>Poderes do treino</strong>
           <small>Selecione um poder para trocar de tecla.</small>
@@ -403,35 +398,14 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
             setEquippedAbilities(next);
             document.querySelector<HTMLElement>(".training-screen")?.focus({ preventScroll: true });
           }} />
-          <small>{infiniteEnergy ? "Energia ilimitada. As recargas continuam ativas." : "Rebatidas e saques válidos geram 5%."}</small>
+          <small>{infiniteStamina ? "Stamina infinita. Movimento e poderes não consomem a barra." : "Poderes e movimentos consomem a mesma Stamina."}</small>
         </section>
         {error && <p className="training-error">{error}</p>}
       </aside>
 
-      <div className={isLowStamina ? "stamina-hud is-low" : "stamina-hud"} aria-label={`Stamina ${infiniteStamina ? "infinita" : `${Math.round(stamina)}%${isLowStamina ? ", baixa" : ""}`}`}>
-        <span aria-hidden="true">&#9889;</span>
-        <div className="stamina-track" role="progressbar" aria-label="Stamina" aria-valuemin={0} aria-valuemax={trainingDefaults.player.staminaMax} aria-valuenow={infiniteStamina ? trainingDefaults.player.staminaMax : stamina} aria-valuetext={infiniteStamina ? "Infinita" : `${Math.round(stamina)}%${isLowStamina ? ", baixa" : ""}`}>
-          <span style={{ width: `${infiniteStamina ? 100 : stamina}%` }} />
-        </div>
-        {!infiniteStamina && <strong>{Math.round(stamina)}%</strong>}
-      </div>
-
-      <PowerHud abilities={equippedAbilities} cooldowns={abilityCooldowns} energy={specialEnergy} stamina={infiniteStamina ? 100 : stamina} infinite={infiniteEnergy} />
+      <PowerHud abilities={equippedAbilities} cooldowns={abilityCooldowns} stamina={stamina} infinite={infiniteStamina} />
+      <ControlsHelp trainingMode={mode} />
       {robotPoisoned && <small className="training-poison-status">Robô envenenado</small>}
-
-      <div className="training-controls">
-        <span><kbd>WASD</kbd> mover <kbd>Shift</kbd> correr</span>
-        <span><kbd>Espaço</kbd> saltar <kbd>F</kbd> mergulhar</span>
-        <span><kbd>1–5</kbd> ativar poderes</span>
-        {mode === "serve" ? (
-          <span><kbd>Esquerdo</kbd> segure e solte para sacar</span>
-        ) : (
-          <>
-            <span><kbd>Esquerdo</kbd> backhand <kbd>Direito</kbd> forehand</span>
-            <span><kbd>Meio</kbd> smash · Segure para carregar</span>
-          </>
-        )}
-      </div>
     </main>
   );
 }
@@ -687,6 +661,7 @@ function TrainingWorld({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector("[data-controls-help-dialog]")) return;
       if (!event.repeat) unlockGameAudio();
       const runtime = runtimeRef.current;
       if (!runtime) return;
@@ -737,6 +712,7 @@ function TrainingWorld({
     const onWindowPointerDown = (event: PointerEvent) => {
       const runtime = runtimeRef.current;
       const target = event.target;
+      if (target instanceof Element && target.closest(".controls-help-button, .controls-help-backdrop, [data-controls-help-dialog]")) return;
       if (target instanceof HTMLCanvasElement) {
         target.closest<HTMLElement>(".training-screen")?.focus({ preventScroll: true });
       }
@@ -1194,24 +1170,16 @@ function abilityName(id: AbilityId): string {
   return ({ curveShot: "Curve Shot", timeSlow: "Time Slow", recovery: "Recovery", flashDash: "Flash Dash", poisonShot: "Poison Shot" })[id];
 }
 
-function gainTrainingEnergy(runtime: Runtime, amount = 5) {
-  if (runtime.timeSlowEndsAt > runtime.elapsed) return;
-  const store = useTrainingStore.getState();
-  if (!store.infiniteEnergy) store.setSpecialEnergy(store.specialEnergy + amount);
-}
-
 function activateTrainingAbility(runtime: Runtime, slot: number): void {
   const store = useTrainingStore.getState();
   const ability = store.equippedAbilities[slot];
   if (!ability || runtime.abilityReadyAt[ability] > runtime.elapsed) return;
   if (ability === "recovery" && !store.infiniteStamina && runtime.stamina >= config.player.staminaMax) return;
-  if (!store.infiniteEnergy && store.specialEnergy < abilityRules[ability].energy) return;
+  const staminaCost = config.player.staminaMax * abilityRules[ability].staminaCostPercent / 100;
+  if (!store.infiniteStamina && runtime.stamina < staminaCost) return;
 
   if (ability === "timeSlow") {
     if (runtime.timeSlowEndsAt > runtime.elapsed) return;
-    const cost = config.player.staminaMax * 0.8;
-    if (!store.infiniteStamina && runtime.stamina < cost) return;
-    if (!store.infiniteStamina) runtime.stamina = Math.max(0, runtime.stamina - cost);
     runtime.timeSlowEndsAt = runtime.elapsed + 5;
   } else if (ability === "recovery") {
     runtime.stamina = Math.min(config.player.staminaMax, runtime.stamina + config.player.staminaMax * 0.3);
@@ -1264,9 +1232,8 @@ function activateTrainingAbility(runtime: Runtime, slot: number): void {
     runtime.armedAbilities.add(ability);
   }
 
-  if (!store.infiniteEnergy) store.setSpecialEnergy(store.specialEnergy - abilityRules[ability].energy);
+  if (!store.infiniteStamina) runtime.stamina = Math.max(0, runtime.stamina - staminaCost);
   if (ability === "flashDash") {
-    gainTrainingEnergy(runtime);
     runtime.timeSlowEndsAt = 0;
   }
   runtime.abilityReadyAt[ability] = runtime.elapsed + abilityRules[ability].cooldownMs / 1000;
@@ -2133,7 +2100,6 @@ function applyHit(
     );
   }
   store.registerHit(quality);
-  gainTrainingEnergy(runtime);
   runtime.timeSlowEndsAt = 0;
 }
 
@@ -2191,7 +2157,6 @@ function updateBallLifecycle(runtime: Runtime) {
       position.z > -config.court.serviceLineDistance - 0.05
     );
     if (inServiceBox) {
-      gainTrainingEnergy(runtime);
       runtime.serveSide = runtime.serveSide === "deuce" ? "ad" : "deuce";
       runtime.player.x = runtime.serveSide === "deuce" ? 1.5 : -1.5;
       const playerBodyPosition = runtime.physics.playerBody.translation();

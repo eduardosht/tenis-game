@@ -8,9 +8,19 @@ const participants = [
 ];
 
 describe("MatchMovementSession", () => {
+  it("spends shared stamina only when the full power cost is available", () => {
+    const session = new MatchMovementSession(participants);
+    const maxStamina = trainingDefaults.player.staminaMax;
+
+    expect(session.consumeStamina("host", maxStamina * 0.25)).toBe(true);
+    expect(session.getPlayerSnapshot("host")?.stamina).toBe(maxStamina * 0.75);
+    expect(session.consumeStamina("host", maxStamina * 0.8)).toBe(false);
+    expect(session.getPlayerSnapshot("host")?.stamina).toBe(maxStamina * 0.75);
+  });
+
   it("preserves stamina, controls and canonical dash positions across an end change", () => {
     const session = new MatchMovementSession(participants);
-    session.consumeShotStamina("host", 30);
+    session.consumeStamina("host", 30);
     const before = session.getPlayerSnapshot("host")!;
     session.endsSwapped = true;
     const after = session.getPlayerSnapshot("host")!;

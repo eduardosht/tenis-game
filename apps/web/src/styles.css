@@ -79,9 +79,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
 }
 
 .training-score strong,
-.online-score strong,
-.online-stamina strong,
-.stamina-hud strong {
+.online-score strong {
   font-family: var(--font-data);
   font-weight: 800;
   font-variant-numeric: tabular-nums lining-nums;
@@ -97,13 +95,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
   text-transform: uppercase;
 }
 
-.training-controls,
-.online-match-hint,
 .lobby-field,
 .lobby-player,
 .lobby-phase-note { font-family: var(--font-ui); }
-
-.training-controls kbd { font-family: var(--font-data); font-size: var(--type-caption); }
 
 .training-screen {
   position: relative;
@@ -283,28 +277,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
 .training-note { color: #78857b; font-size: 0.65rem; line-height: 1.5; }
 .training-error { margin: 8px 0; color: #a84e39; font-size: 0.75rem; line-height: 1.4; }
 
-.training-controls {
-  position: absolute;
-  z-index: 2;
-  bottom: 18px;
-  left: 22px;
-  display: flex;
-  max-width: min(730px, calc(100vw - 44px));
-  flex-wrap: wrap;
-  gap: 8px 13px;
-  padding: 12px 14px;
-  border: 1px solid rgba(32, 67, 53, 0.12);
-  border-radius: 8px;
-  color: #4e6758;
-  background: rgba(250, 250, 242, 0.93);
-  box-shadow: 0 6px 20px rgba(29, 52, 42, 0.1);
-  font-size: 0.68rem;
-  backdrop-filter: blur(8px);
-}
-
-.training-controls span { display: inline-flex; align-items: center; gap: 4px; }
-.training-controls kbd { min-width: 19px; padding: 3px 5px; border: 1px solid #dce3d8; border-bottom-width: 2px; border-radius: 4px; color: #345944; background: white; font: 700 0.61rem "Avenir Next", Avenir, sans-serif; text-align: center; }
-
 .countdown-overlay {
   position: absolute;
   z-index: 2;
@@ -347,8 +319,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
   .training-panel { top: 142px; right: 10px; width: min(290px, calc(100vw - 20px)); transform: none; }
   .training-panel.is-closed { transform: translateX(14px); }
   .panel-heading { margin-bottom: 14px; }
-  .training-controls { right: 10px; bottom: 10px; left: 10px; max-width: none; gap: 7px 10px; padding: 9px; font-size: 0.62rem; }
-  .training-controls span { gap: 3px; }
   .countdown-overlay { top: 49%; }
 
 }
@@ -359,8 +329,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
 
 @media (max-width: 420px) {
   .training-title span:last-child { display: none; }
-  .training-controls { justify-content: center; }
-  .training-controls span:nth-last-child(1) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -406,25 +374,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
 .toggle-control input { width: 22px; height: 22px; accent-color: #a5d813; }
 .stamina-track { height: 9px; border-radius: 99px; background: #e6e8d8; }
 .stamina-track span { border-radius: inherit; background: linear-gradient(90deg, #81bf0a, #d3f51d); }
-.training-controls {
-  right: 22px; bottom: 20px; left: auto; display: flex; max-width: min(395px, calc(100vw - 44px));
-  flex-direction: column; align-items: flex-end; gap: 7px; padding: 13px 16px;
-  border: 0; border-radius: 18px; color: #fff9ed; background: #103d2edb;
-  box-shadow: 0 10px 28px #102c2440; font-size: .67rem;
-}
-.training-controls span { justify-content: flex-end; }
-.training-controls kbd { border-color: #ffffff3b; border-bottom-color: #ffffff66; border-radius: 6px; color: #fff9ed; background: #ffffff18; }
-.stamina-hud {
-  position: absolute; z-index: 2; bottom: 24px; left: 24px; display: flex; width: min(330px, calc(100vw - 48px));
-  align-items: center; gap: 12px; padding: 11px 16px; border-radius: 999px;
-  color: #123d2a; background: #fff9ed; box-shadow: 0 8px 24px #123d2a24;
-}
-.stamina-hud > span { font-size: 1.55rem; font-weight: 950; }
-.stamina-hud .stamina-track { flex: 1; }
-.stamina-hud strong { min-width: 36px; font-size: .76rem; font-variant-numeric: tabular-nums; }
-.stamina-hud.is-low { color: #733f28; box-shadow: 0 0 0 2px #e58c4e80, 0 8px 24px #123d2a24; }
-.stamina-hud.is-low .stamina-track span { background: linear-gradient(90deg, #e8a43c, #ed704e); }
-
 @media (max-width: 700px) {
   .training-topbar { top: 10px; right: 10px; left: 10px; }
   .quiet-button { min-height: 38px; padding: 0 13px; font-size: .74rem; }
@@ -435,10 +384,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
   .training-score { top: 62px; min-width: min(350px, calc(100vw - 24px)); }
   .training-panel { top: 130px; right: 10px; width: min(290px, calc(100vw - 20px)); transform: none; }
   .training-panel.is-closed { transform: translateX(14px); }
-  .training-controls { right: 10px; bottom: 10px; left: auto; width: min(360px, calc(100vw - 20px)); max-width: calc(100vw - 20px); padding: 9px 12px; font-size: .59rem; }
-  .stamina-hud { bottom: 10px; left: 10px; width: min(190px, calc(100vw - 20px)); padding: 8px 12px; }
-  .stamina-hud > span { font-size: 1.3rem; }
-  .training-controls span:nth-last-child(1) { display: none; }
 }
 
 @media (max-width: 900px) and (max-height: 520px) {
@@ -449,32 +394,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
   .training-score { top: 46px; min-width: min(360px, calc(100vw - 16px)); padding: 6px 8px; }
   .training-panel { top: 92px; right: 8px; width: min(260px, 38vw); max-height: calc(100svh - 104px); overflow-y: auto; padding: 14px; transform: none; }
   .training-panel.is-closed { transform: translateX(14px); }
-  .stamina-hud { bottom: 8px; left: 8px; width: min(220px, 32vw); padding: 7px 10px; }
-  .training-controls { right: 8px; bottom: 8px; left: auto; display: flex; width: min(47vw, 470px); max-width: calc(100vw - 16px); flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; padding: 6px 8px; font-size: .55rem; }
-  .training-controls span { gap: 2px; }
-  .training-controls span:nth-last-child(1) { display: none; }
   .online-match-header { top: 6px; right: 8px; left: 8px; gap: 6px; }
   .online-match-title > strong { font-size: .82rem; }
-  .online-match-title span, .online-score span, .online-stamina span { font-size: .58rem; }
+  .online-match-title span, .online-score span { font-size: .58rem; }
   .online-score { gap: 6px; padding: 5px 7px; }
   .online-score strong { min-width: 48px; font-size: .72rem; }
-  .online-stamina { width: 132px; padding: 7px 8px; }
-  .online-match-hint { bottom: 8px; width: calc(100% - 16px); gap: 4px; }
-  .online-match-hint span { padding: 5px 7px; font-size: .56rem; }
-}
-
-/* Keep the desktop training hints clear of the collapsible settings panel. */
-@media (min-width: 901px) and (min-height: 521px) {
-  .training-controls {
-    right: auto;
-    bottom: 90px;
-    left: 22px;
-    width: min(395px, calc(100vw - 44px));
-    max-width: min(395px, calc(100vw - 44px));
-    align-items: flex-start;
-  }
-
-  .training-controls span { justify-content: flex-start; }
 }
 
 .home-topbar-actions { display: flex; align-items: center; gap: 12px; }
@@ -553,12 +477,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
   .training-panel .icon-button { width: 26px; height: 26px; }
   .training-panel .range-control { margin: 9px 0; gap: 5px; }
   .training-panel .toggle-control { margin: 8px 0 0; padding-top: 9px; }
-  .training-screen .training-controls {
-    left: 18px; bottom: 74px; width: max-content; padding: 11px 14px;
-    gap: 5px; font-size: .7rem; border-radius: 14px; background: #092f26e8;
-  }
-  .training-screen .training-panel.is-closed ~ .training-controls { display: none; }
-  .training-screen .stamina-hud { left: 18px; bottom: 16px; width: 244px; padding: 10px 14px; }
 }
 
 @keyframes training-result {

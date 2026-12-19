@@ -168,7 +168,7 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
     const result = await page.evaluate(async ({ url, scenario }) => {
       const Client = window.Colyseus!.Client;
       const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-      type PrivateResources = { energy: number; abilityCooldowns: Record<string, number> };
+      type PrivateResources = { stamina: number; abilityCooldowns: Record<string, number> };
       const errors: unknown[] = [];
       const contacts: unknown[] = [];
       const host = await new Client(url).create("match", {
@@ -204,20 +204,26 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
           const sendHost = (action: string, extra: Record<string, unknown> = {}) => host.send("input", {
             seq: ++seq, tick: host.state.serverTick, action, ...extra,
           });
-          for (let attempt = 0; attempt < 8 && (hostResources?.energy ?? 0) < 5; attempt++) {
+          const staminaBeforePower = hostResources!.stamina;
+          sendHost("ability", { slot: 0 });
+          await until(() => (hostResources?.abilityCooldowns.timeSlow ?? 0) > 0 && hostResources!.stamina <= staminaBeforePower - 75);
+          const staminaAfterPower = hostResources!.stamina;
+          for (let attempt = 0; attempt < 4 && host.state.scorePhase === "playing"; attempt++) {
             await until(() => host.state.scorePhase === "playing" && !host.state.ballActive, 12_000);
             sendHost("move", { direction: { x: 0, z: 0 }, sprint: false, aim: { x: -0.5, z: -5.8 } });
             sendHost("chargeStart", { shotType: "regular" });
             await wait(400);
             sendHost("chargeRelease");
-            await until(() => (hostResources?.energy ?? 0) >= 5 || (host.state.scorePhase !== "playing" && !host.state.ballActive), 12_000);
+            // Wait for this serve to launch before observing its outcome. The
+            // previous serve_fault can remain in the replicated state while a
+            // new serve is being prepared, so matching that event alone can
+            // accidentally end the wait before this release is processed.
+            await until(() => host.state.ballActive || host.state.scorePhase !== "playing", 12_000);
+            await until(() => host.state.scorePhase !== "playing" || (!host.state.ballActive && host.state.ballEvent === "serve_fault"), 12_000);
           }
-          if ((hostResources?.energy ?? 0) < 5) throw new Error("Saque válido não gerou energia para a verificação REC-005");
-          sendHost("ability", { slot: 0 });
-          await until(() => (hostResources?.abilityCooldowns.timeSlow ?? 0) > 0);
           await until(() => host.state.scorePhase !== "playing", 12_000);
           await until(() => host.state.scorePhase === "playing" && !host.state.ballActive, 12_000);
-          await until(() => (hostResources?.energy ?? 0) >= 5 && (hostResources?.abilityCooldowns.timeSlow ?? 0) > 0);
+          await until(() => (hostResources?.abilityCooldowns.timeSlow ?? 0) > 0);
           const hostBefore = hostResources!;
           const guestBefore = guestResources!;
           let resumed = false;
@@ -229,8 +235,10 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
           const restoredHost = hostResources!;
           const restoredGuest = guestResources!;
           return {
-            energyBefore: [hostBefore.energy, guestBefore.energy],
-            energyAfter: [restoredHost.energy, restoredGuest.energy],
+            staminaBeforePower,
+            staminaAfterPower,
+            staminaBeforeReconnect: [hostBefore.stamina, guestBefore.stamina],
+            staminaAfterReconnect: [restoredHost.stamina, restoredGuest.stamina],
             cooldownBefore: [hostBefore.abilityCooldowns.timeSlow, guestBefore.abilityCooldowns.timeSlow],
             cooldownAfter: [restoredHost.abilityCooldowns.timeSlow, restoredGuest.abilityCooldowns.timeSlow],
             scores: [host.state.scoreP1, host.state.scoreP2], errors,
@@ -414,8 +422,9 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
     console.log(result);
     expect(result.errors).toEqual([]);
     if (scenario === "restauração") {
-      expect(result.energyBefore[0]).toBeGreaterThanOrEqual(5);
-      expect(result.energyAfter).toEqual(result.energyBefore);
+      expect(result.staminaAfterPower).toBeLessThanOrEqual(result.staminaBeforePower - 75);
+      expect(Math.abs(result.staminaAfterReconnect[0] - result.staminaBeforeReconnect[0])).toBeLessThan(2);
+      expect(result.staminaAfterReconnect[1]).toBe(result.staminaBeforeReconnect[1]);
       expect(result.cooldownBefore[0]).toBeGreaterThan(0);
       expect(result.cooldownAfter[0]).toBeGreaterThan(0);
       expect(Math.abs(result.cooldownAfter[0] - result.cooldownBefore[0])).toBeLessThan(1_000);

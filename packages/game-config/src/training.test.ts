@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { trainingDefaults, withLauncherSpeed } from "./training.js";
+import { abilityRules, trainingDefaults, withLauncherSpeed } from "./training.js";
 
 describe("provisional training configuration", () => {
+  it("prices every power as a percentage of the shared stamina bar", () => {
+    expect(abilityRules).toMatchObject({
+      timeSlow: { staminaCostPercent: 80 },
+      curveShot: { staminaCostPercent: 25 },
+      recovery: { staminaCostPercent: 25 },
+      flashDash: { staminaCostPercent: 50 },
+      poisonShot: { staminaCostPercent: 50 },
+    });
+    expect(Object.values(abilityRules).every(({ staminaCostPercent }) =>
+      staminaCostPercent >= 0 && staminaCostPercent <= 100)).toBe(true);
+  });
+
   it("keeps prototype values marked as provisional and exposes only launcher speed", () => {
     const adjusted = withLauncherSpeed(18);
 

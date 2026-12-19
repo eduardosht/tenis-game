@@ -2,6 +2,8 @@
 
 Este documento preserva o histórico de testes ponta a ponta (E2E, *end-to-end*) do multiplayer. O responsável declarou concluída a versão atual em 2026-12-14. Cenários ainda não exercitados e melhorias de automação ficam para planejamento futuro.
 
+Os resultados anteriores a 18/12/2026 descrevem o estado de recursos de cada execução; menções à barra separada de energia são históricas e foram supersedidas pela DEC-RES-002. Os resultados novos ficam registrados em apêndice datado.
+
 ## Cenarios de regressão para futuras alterações
 
 | ID | Cenario | Resultado esperado |
@@ -153,6 +155,14 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - A primeira tentativa de `scripts/test-local.mjs` foi bloqueada pelo sandbox ao abrir a porta loopback. Na execução autorizada seguinte, o servidor iniciou, mas o caminho antigo do Vite apontava para um pacote inexistente na raiz do monorepo. O script agora resolve Vite a partir de `apps/web`. Essa alteração corrige apenas o utilitário de teste.
 - `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' node scripts/test-local.mjs --project=chromium --workers=1` executou o health check e os 28 cenários. Resultado final: 28 passaram, nenhum falhou ou foi ignorado, em 6,6 minutos. A rodada abrange os cenários de sala, regras, reconexão, áudio e treino.
 - Ambiente local da execução: Node.js 26.4.0, pnpm 10.32.1 e Chrome instalado. O README e o CI exigem Node.js 24. Não foi localizado runtime Node 24 nesta máquina, por isso a compatibilidade da rodada local não equivale ao CI Linux esperado.
+
+### 18/12/2026 — Cues de poderes e pontuação
+
+- `game-audio.ts` mapeia agora os cinco poderes para cues próprios; `OnlineMatchScreen` e `TrainingScene` disparam os efeitos locais após a ativação confirmada. Time Slow mantém seu efeito existente e não toca duas vezes.
+- Novos cues breves diferenciam ponto, game, set e partida. O sinal de crowd continua em canal separado; os cues novos respeitam o volume de efeitos. Sons existentes de Perfect/Good/Miss, passos e bola e o loop ambiente permanecem sem alteração.
+- Nenhum asset ou dependência foi adicionado. Os novos sons são sintetizados com Web Audio; os cinco OGG e suas licenças permanecem inalterados.
+- `game-audio.test.ts`: 6/6 passou. `pnpm test`: 197/197 testes em 40 arquivos; a primeira execução foi bloqueada por `EPERM` ao abrir o listener do teste de health e a repetição autorizada para loopback passou. `pnpm typecheck`: 10/10 tarefas. `pnpm build`: 6/6 tarefas; permanece o aviso de chunks maiores que 500 kB.
+- E2E completo não foi executado nesta alteração. A captura de áudio do runtime rejeitou a gravação por não oferecer entrada de áudio; portanto, os níveis percebidos, a distinção auditiva e a emenda do loop ambiente continuam sem aprovação manual. O código permanece em branch de trabalho e não foi publicado.
 - O health check fez 40 requisições HTTP em concorrência 4. Medidas locais: p50 2,13 ms, p95 6,59 ms, máximo 17,11 ms. A prova de dez salas iniciou em 356 ms, usou vinte clientes e enviou 2.000 comandos de movimento em 5.183 ms; o menor avanço foi 310 ticks. Esses dados não medem capacidade máxima.
 - A prova de transporte observou 99 quadros Colyseus, tamanho máximo de 1.126 bytes, atraso de 60 ms por direção e uma entrada de movimento descartada. A entrada seguinte foi processada e os dois clientes convergiram. Os tamanhos são medidos depois do upgrade WebSocket e não incluem cabeçalhos HTTP do handshake.
 - Em uma verificação separada, o processo Colyseus foi encerrado e iniciado novamente em loopback. `/health` respondeu antes e após a reinicialização. Isso não testa a unidade systemd nem a recuperação da VPS.
@@ -328,3 +338,46 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - Durante o restart, a primeira chamada de health em loopback recebeu `Connection refused`; o script repetiu por até 30 segundos, recebeu `{"status":"ok"}` e imprimiu o release publicado.
 - A consulta exploratória `GET /matchmake/available/match` retornou 404; o cliente usa `create("match")` e `joinById`, que passaram no fluxo real. Na limpeza, após um cliente sair antes do outro em partida ativa, o cliente remanescente recebeu `invalid_phase` enquanto também encerrava. Registro como observação de teardown, não como falha do deploy.
 - Smoke limitado a duas sessões Chrome na mesma máquina e rede. Rollback integral, carga de produção e testes de navegadores adicionais não foram executados. Nenhuma regra, física, poder, cooldown ou dependência foi alterada para este deploy.
+
+### Recurso único, guia de controles e marcha remota — 18/12/2026
+
+- `pnpm test`: 201/201 testes em 40 arquivos. `pnpm typecheck`: 10/10 tarefas. `pnpm build`: 6/6 tarefas; permanece o aviso de chunks maiores que 500 kB.
+- Uma tentativa paralela de `pnpm test` sem permissão de loopback falhou somente no teste de health (`listen EPERM` em `127.0.0.1`); repetida isoladamente com permissão de loopback, passou 201/201.
+- `TMPDIR=/private/tmp PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=… node scripts/test-local.mjs --workers=1 --project=chromium`: 29/29 E2E Chromium passaram. Health local: 40 requisições, concorrência 4, p50 2,30 ms, p95 7,00 ms, máximo 17,99 ms.
+- O E2E online confirmou dez salas e vinte clientes ativos/isolados, movimento e parada, controles corretos, e a barra compartilhada sem texto “Energia”. O cenário REC-005 cobrou Time Slow em 80% da stamina máxima e preservou Stamina/cooldown durante reconexão; o servidor não reportou erros.
+- `training.spec.ts` confirmou modal CONTROLES, keycaps, fechamento por Escape, barra centralizada e Stamina acima dos poderes. `multiplayer.spec.ts` confirmou que o guia online omite salto/mergulho não suportados.
+- A regressão unitária de `smoothOnlineAnimationMovement` cobre transição de direção e parada suave. A integração completa de dois jogadores passou, mas esta execução não mede a pose em outra máquina ou rede com latência real.
+- Tentativa inicial restrita aos testes afetados em todos os projetos teve 1 falha Chromium: o E2E ainda consultava `.online-stamina`, removido pelo novo HUD. O seletor foi atualizado para `.power-hud` e a suíte completa passou. Firefox e Edge não foram executados com sucesso porque seus binários não estão instalados neste ambiente. Avisos de API `THREE.Clock` e listeners `privateState` sem uso apareceram nos logs; não falharam os testes.
+- Após o conjunto completo, o teste direcionado do guia de controles passou novamente com uma verificação adicional para o modo Saque: mostra “Segure e solte para sacar” e oculta Backhand/Forehand/Smash. O teste ficou verde em Chromium (1/1).
+
+### 19/12/2026 — Sincronização do E2E de reconexão após CI #47
+
+- A execução [CI #47](https://github.com/eduardosht/tenis-game/actions/runs/50491899293), no SHA `8ae7563`, passou instalação, Vitest (201/201), typecheck (10/10), build (6/6), Chromium e health, mas terminou em 28/29 E2E. O cenário REC-005 recebeu `already_hit_this_rally` enquanto preparava saques para avançar até a reconexão; Stamina e cooldown foram restaurados corretamente.
+- A causa estava no sincronismo do teste: o estado replicado ainda podia mostrar `serve_fault` do saque anterior quando a espera pelo resultado do novo saque começava. O E2E agora espera a bola nova entrar em jogo antes de avaliar o resultado. Não houve alteração no servidor, nas regras ou no protocolo.
+- O cenário de reconexão passou em três repetições consecutivas. A suíte Chromium completa passou em 29/29 em 6,5 minutos; health local: 40 requisições, concorrência 4, p50 2,03 ms, p95 6,92 ms e máximo 18,09 ms. O CI Linux #48 também passou; nenhum deploy foi feito.
+- A execução remota [CI #48](https://github.com/eduardosht/tenis-game/actions/runs/50493797577), no SHA `74cd218`, passou instalação congelada, Vitest (201/201), typecheck (10/10), build (6/6), instalação do Chromium, health e E2E Chromium (29/29) em 8,6 minutos. Health no runner: 40 requisições, concorrência 4, p50 7,74 ms, p95 20,95 ms e máximo 39,02 ms. As medições são de loopback no runner, não da VPS ou da Internet. Nenhum deploy foi feito.
+
+### 19/12/2026 — Janela de amostragem da marcha no E2E após CI #49
+
+- A execução [CI #49](https://github.com/eduardosht/tenis-game/actions/runs/50494767838), no SHA `7aad82d`, passou instalação congelada, Vitest (201/201), typecheck (10/10), build (6/6), instalação do Chromium e health, mas terminou em 28/29 E2E. O teste de movimento no treino esperava que uma amostra instantânea do joelho ultrapassasse `0,1`; após dez segundos, o último valor era `0,08`. Os outros 28 cenários passaram.
+- O E2E agora coleta a amplitude da rotação do joelho em 60 quadros consecutivos enquanto o jogador continua se movendo. Isso mantém a verificação de marcha e evita depender de um único instante da passada; não altera a animação do jogo.
+- O cenário corrigido passou em 3/3 repetições locais. O CI Linux #50 passou todos os gates; nenhum deploy foi feito.
+- A execução remota [CI #50](https://github.com/eduardosht/tenis-game/actions/runs/50496038569), no SHA `36e6a66`, passou instalação congelada, Vitest (201/201), typecheck (10/10), build (6/6), instalação do Chromium, health e E2E Chromium (29/29) em 7,8 minutos. Health no runner: 40 requisições, concorrência 4, p50 6,07 ms, p95 19,88 ms e máximo 49,36 ms. As medições são de loopback no runner, não da VPS ou da Internet. Nenhum deploy foi feito.
+
+### 19/12/2026 — Amostragem do braço na marcha após CI #51
+
+- A execução [CI #51](https://github.com/eduardosht/tenis-game/actions/runs/50497849186), no SHA `0374d0a`, passou instalação congelada, Vitest (201/201), typecheck (10/10), build (6/6), instalação do Chromium e health, mas terminou em 28/29 E2E. O teste de movimento ainda lia a rotação do braço em amostras isoladas de 16 ms; após um segundo, o último valor foi `0,00884`, abaixo do limite `0,01`. Os outros 28 cenários passaram.
+- Joelho e braço agora são amostrados durante 60 quadros consecutivos de animação enquanto o movimento continua; a verificação continua exigindo amplitude real, sem mudar animação ou gameplay.
+- O cenário atualizado passou em 3/3 repetições locais; `pnpm typecheck` passou em 10/10 e `git diff --check` passou. Suíte completa e novo CI Linux ainda pendentes; nenhum deploy foi feito.
+
+### 19/12/2026 — Janela de marcha compartilhada após CI #52
+
+- A execução [CI #52](https://github.com/eduardosht/tenis-game/actions/runs/50499063168), no SHA `54e29d5`, passou instalação congelada, Vitest (201/201), typecheck (10/10), build (6/6), instalação do Chromium e health, mas terminou em 28/29 E2E. A amplitude do joelho passou; a amostra seguinte do braço resultou em `0`.
+- A inspeção mostrou que joelho e braço eram medidos em duas janelas consecutivas de 60 quadros. Enquanto a primeira rodava, o jogador podia chegar à linha lateral; sem deslocamento, a fase de marcha parava antes da segunda janela. O E2E agora acumula ambas amplitudes na mesma sequência de quadros. Nenhuma regra ou animação do jogo foi alterada.
+- A nova janela passou em 3/3 repetições locais; `pnpm typecheck` passou em 10/10 e `git diff --check` passou. O CI Linux #53 passou todos os gates; nenhum deploy foi feito.
+
+### 19/12/2026 — CI Linux completo após CI #53
+
+- A execução remota [CI #53](https://github.com/eduardosht/tenis-game/actions/runs/50500232702), no SHA `df2f214`, passou instalação congelada, Vitest (201/201), typecheck (10/10), build (6/6), instalação do Chromium, health e E2E Chromium (29/29).
+- O E2E de marcha mede joelho e braço na mesma janela de 60 quadros. O cenário atualizado passou em 3/3 repetições locais. O servidor, a animação e as regras de gameplay não foram alterados por esta correção.
+- Nenhum deploy HostGator foi feito.

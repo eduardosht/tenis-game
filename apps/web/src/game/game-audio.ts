@@ -7,7 +7,15 @@ export type GameSoundCue =
   | "fault"
   | "out"
   | "double-bounce"
-  | "time-slow";
+  | "time-slow"
+  | "power-curve-shot"
+  | "power-recovery"
+  | "power-flash-dash"
+  | "power-poison-shot"
+  | "score-point"
+  | "score-game"
+  | "score-set"
+  | "score-match";
 
 export type GameSoundSpec = Readonly<{
   startHz: number;
@@ -27,6 +35,14 @@ const soundSpecs: Record<GameSoundCue, GameSoundSpec> = {
   out: { startHz: 520, endHz: 300, durationSeconds: 0.11, gain: 0.05, waveform: "sine" },
   "double-bounce": { startHz: 180, endHz: 120, durationSeconds: 0.15, gain: 0.06, waveform: "triangle" },
   "time-slow": { startHz: 720, endHz: 360, durationSeconds: 0.48, gain: 0.045, waveform: "sine" },
+  "power-curve-shot": { startHz: 410, endHz: 900, durationSeconds: 0.14, gain: 0.048, waveform: "triangle" },
+  "power-recovery": { startHz: 330, endHz: 740, durationSeconds: 0.15, gain: 0.05, waveform: "sine" },
+  "power-flash-dash": { startHz: 980, endHz: 420, durationSeconds: 0.12, gain: 0.05, waveform: "triangle" },
+  "power-poison-shot": { startHz: 520, endHz: 220, durationSeconds: 0.14, gain: 0.046, waveform: "triangle" },
+  "score-point": { startHz: 520, endHz: 720, durationSeconds: 0.1, gain: 0.04, waveform: "sine" },
+  "score-game": { startHz: 620, endHz: 890, durationSeconds: 0.12, gain: 0.05, waveform: "triangle" },
+  "score-set": { startHz: 600, endHz: 900, durationSeconds: 0.13, gain: 0.052, waveform: "sine" },
+  "score-match": { startHz: 660, endHz: 990, durationSeconds: 0.15, gain: 0.06, waveform: "sine" },
 };
 
 let audioContext: AudioContext | null = null;
@@ -212,6 +228,27 @@ export function getHitQualitySoundCue(quality: string): GameSoundCue | undefined
     case "Perfect": return "perfect";
     case "Good": return "good";
     case "Miss": return "miss";
+    default: return undefined;
+  }
+}
+
+export function getAbilitySoundCue(ability: string): GameSoundCue | undefined {
+  switch (ability) {
+    case "curveShot": return "power-curve-shot";
+    case "timeSlow": return "time-slow";
+    case "recovery": return "power-recovery";
+    case "flashDash": return "power-flash-dash";
+    case "poisonShot": return "power-poison-shot";
+    default: return undefined;
+  }
+}
+
+export function getScoreSoundCue(phase: string): GameSoundCue | undefined {
+  switch (phase) {
+    case "between-points": return "score-point";
+    case "between-games": return "score-game";
+    case "between-sets": return "score-set";
+    case "match-over": return "score-match";
     default: return undefined;
   }
 }

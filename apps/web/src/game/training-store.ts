@@ -7,7 +7,6 @@ export type AbilityId = (typeof TRAINING_ABILITY_IDS)[number];
 export type TrainingStore = {
   mode: "rally" | "serve" | "robot";
   launcherSpeed: number;
-  infiniteEnergy: boolean;
   timeSlowActive: boolean;
   infiniteStamina: boolean;
   panelOpen: boolean;
@@ -15,7 +14,6 @@ export type TrainingStore = {
   error: string | null;
   countdown: number;
   stamina: number;
-  specialEnergy: number;
   abilityCooldowns: Record<AbilityId, number>;
   equippedAbilities: readonly AbilityId[];
   robotPoisoned: boolean;
@@ -27,7 +25,6 @@ export type TrainingStore = {
   lastFeedback: HitQuality | null;
   setLauncherSpeed: (speed: number) => void;
   setMode: (mode: TrainingStore["mode"]) => void;
-  setInfiniteEnergy: (enabled: boolean) => void;
   setTimeSlowActive: (active: boolean) => void;
   setInfiniteStamina: (enabled: boolean) => void;
   setPanelOpen: (open: boolean) => void;
@@ -35,7 +32,6 @@ export type TrainingStore = {
   setError: (error: string | null) => void;
   setCountdown: (countdown: number) => void;
   setStamina: (stamina: number) => void;
-  setSpecialEnergy: (energy: number) => void;
   setAbilityCooldowns: (cooldowns: Record<AbilityId, number>) => void;
   setEquippedAbilities: (abilities: readonly AbilityId[]) => void;
   setRobotPoisoned: (poisoned: boolean) => void;
@@ -48,7 +44,6 @@ export type TrainingStore = {
 const initialState = {
   mode: "rally" as const,
   launcherSpeed: trainingDefaults.ball.launcher.speed,
-  infiniteEnergy: true,
   timeSlowActive: false,
   infiniteStamina: true,
   panelOpen: true,
@@ -56,7 +51,6 @@ const initialState = {
   error: null,
   countdown: trainingDefaults.countdownSeconds,
   stamina: trainingDefaults.player.staminaMax,
-  specialEnergy: 0,
   abilityCooldowns: { curveShot: 0, timeSlow: 0, recovery: 0, flashDash: 0, poisonShot: 0 },
   equippedAbilities: TRAINING_ABILITY_IDS,
   robotPoisoned: false,
@@ -79,7 +73,6 @@ export const useTrainingStore = create<TrainingStore>((set, get) => ({
       // The range input is bounded; ignore invalid programmatic updates.
     }
   },
-  setInfiniteEnergy: (infiniteEnergy) => set({ infiniteEnergy }),
   setTimeSlowActive: (timeSlowActive) => set({ timeSlowActive }),
   setInfiniteStamina: (enabled) => set({ infiniteStamina: enabled }),
   setPanelOpen: (open) => set({ panelOpen: open }),
@@ -87,7 +80,6 @@ export const useTrainingStore = create<TrainingStore>((set, get) => ({
   setError: (error) => set({ error }),
   setCountdown: (countdown) => set({ countdown }),
   setStamina: (stamina) => set({ stamina }),
-  setSpecialEnergy: (specialEnergy) => set({ specialEnergy: Math.max(0, Math.min(100, specialEnergy)) }),
   setAbilityCooldowns: (abilityCooldowns) => set({ abilityCooldowns }),
   setEquippedAbilities: (equippedAbilities) => set({ equippedAbilities }),
   setRobotPoisoned: (robotPoisoned) => set({ robotPoisoned }),

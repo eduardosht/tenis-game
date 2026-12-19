@@ -52,7 +52,6 @@ describe("documented game protocol contracts", () => {
     const privateState: PrivateState = {
       ackSeq: 8,
       stamina: 100,
-      energy: 0,
       cooldownMs: [],
     };
 

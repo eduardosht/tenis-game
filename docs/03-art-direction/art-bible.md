@@ -26,7 +26,7 @@
 | Token de trabalho | Valor | Uso |
 |---|---|---|
 | `forest` | `#003D25` | Texto, contornos, painéis escuros e estruturas da arena |
-| `lime` | `#CAFA12` | Ação primária, bola/energia e estados ativos |
+| `lime` | `#CAFA12` | Ação primária, Stamina e estados ativos |
 | `cream` | `#FFF9ED` | Painéis, texto sobre superfícies escuras e respiro |
 | `blue` | `#0866DF` | Mascote/jogador azul e indicadores secundários |
 | `coral` | `#FF644F` | Mascote rival e feedback de oposição |
@@ -51,7 +51,7 @@ Os valores acima são tokens de implementação definidos pelo brief desta taref
 - **Criar partida:** imagem de fundo de duelo e configurações; seletores segmentados; convite só aparece após criar a sala.
 - **Entrar por convite:** imagem de fundo de encontro amistoso; foco em nick, estado da sala e prontidão do convidado; não mostrar configuração de anfitrião.
 - **Lobby:** usar arte contextual estática no palco visual, configuração e escolha de personagem integradas à interface, estado de prontidão bilateral e convite evidente.
-- **Treino/partida:** quadra ocupa o palco. Câmera fixa, elevada e central atrás do jogador local; personagem no terço inferior, rede perto do meio, adversário e as duas metades da quadra visíveis. No lado oposto, inverter a câmera para conservar essa leitura. HUD e painéis flutuam sobre a cena com fundo opaco o suficiente para leitura; placar/estatísticas no topo, stamina e controles nos cantos, ajustes em painel lateral recolhível.
+- **Treino/partida:** quadra ocupa o palco. Câmera fixa, elevada e central atrás do jogador local; personagem no terço inferior, rede perto do meio, adversário e as duas metades da quadra visíveis. No lado oposto, inverter a câmera para conservar essa leitura. HUD e painéis flutuam sobre a cena com fundo opaco o suficiente para leitura; placar/estatísticas no topo, poderes centralizados na parte inferior com Stamina logo acima e botão de ajuda no canto inferior direito, ajustes em painel lateral recolhível.
 - **Preset atual da câmera:** posição `[0, 7.8, 25.5]`, alvo `[0, 0.9, 2.4]`, campo de visão de 34°. O sinal do eixo longitudinal se inverte para o lado oposto. É um ponto de partida visual; revisar cortes em 16:9 e telas estreitas antes de fixar o aceite.
 
 ## Movimento e transições
@@ -82,13 +82,13 @@ O rebrand inclui a leitura visual de mecânicas durante a partida, não apenas m
 
 | Mecânica | Direção visual para o rebrand | Acento visual proposto | Estado |
 |---|---|---|---|
-| Stamina | Medidor próprio e diferente da energia especial; drena com corrida, golpes potentes, salto e mergulho, regenera segundo as regras atuais e sinaliza stamina baixa sem cobrir a bola. O estado baixo também deve ser legível no personagem. O limite visual provisório de 25% não altera a mecânica. | Verde-limão do sistema de recursos; âmbar/vermelho suave em stamina baixa | Apresentação incluída na versão aceita; ajustes visuais podem ser planejados depois |
-| Energia especial | Medidor separado de stamina; parte vazio, enche por rebatidas bem-sucedidas e permanece entre pontos conforme RES-004 a RES-008. Indicar carga suficiente, gasto e cooldown individual sem expor cooldown do adversário. | Ciano/azul com forma de medidor distinta da barra de stamina | Integrado na versão aceita |
+| Stamina | Único recurso compartilhado: drena com corrida, golpes potentes, salto, mergulho e poderes; regenera segundo as regras atuais e sinaliza nível baixo sem cobrir a bola. A barra discreta fica acima dos poderes no centro inferior. O limite visual de 25% não altera a mecânica. | Verde-limão do sistema de recursos; âmbar/vermelho suave em stamina baixa | Especificação atualizada em 18/12/2026 |
+| Guia de controles | Botão `?` no canto inferior direito abre modal escuro com título “CONTROLES”, linhas separadas, keycaps creme e ícones simples do mouse. Mostrar apenas ações disponíveis no modo atual. | Creme, verde escuro e realce verde-limão | Implementado na branch em revisão; ver UX-033 |
 | Golpe carregado / smash | Manter o anel de carga perto do personagem; diferenciar golpe normal e smash pela pose da raquete, brilho/ritmo do anel e feedback `Perfect`, `Good` ou `Miss`. O custo de 40% de stamina do smash em rebatida bem-sucedida permanece igual. | Gradiente azul-claro a vermelho já aprovado para carga; pulso âmbar ao carregar smash | Apresentação incluída na versão aceita |
 | Saque potente / atributo de saque | Uma preparação ou efeito dedicado só pode representar uma regra de saque definida no gameplay e no servidor. Poderes permitidos no saque continuam obedecendo ABL-013. | A definir caso uma mecânica futura seja aprovada | Não faz parte da versão atual; ideia futura sem regra de gameplay aprovada |
 | Curve Shot | Rastro curvo contínuo e uma pequena resposta na raquete no momento do contato; a curva visual acompanha a trajetória autoritativa. | Ciano `#32C9F4` | Integrado na versão aceita |
 | Time Slow | Entrada com distorção/ripple temporal e dessaturação de toda a tela, inclusive interface, mantendo o jogador que ativou em velocidade normal; saída rápida ao rebater ou no limite aprovado. | Lavanda `#9A8FD7` antes da dessaturação | Integrado na versão aceita |
-| Recovery | Pulso verde-limão que percorre o personagem e aponta para o medidor de stamina enquanto a recuperação acontece. Não confundir stamina com a barra de energia especial. | Verde-limão `#B9E63A` | Integrado na versão aceita |
+| Recovery | Pulso verde-limão que percorre o personagem e aponta para a barra compartilhada de Stamina enquanto a recuperação acontece. | Verde-limão `#B9E63A` | Integrado na versão aceita |
 | Flash Dash | Teleporte com rastro azul curto e brilho discreto no contato. A bola volta reta, sem mira. | Azul elétrico #2D82F5 | Integrado na versão aceita |
 | Poison Shot | Bola verde até a devolução adversária. Depois do contato, caveira pequena acima do personagem e tom esverdeado leve até a próxima rebatida. | Violeta tóxico `#9B6BE8` e verde ácido `#B9E63A` | Integrado na versão aceita |
 

@@ -39,7 +39,7 @@ Estas questões preservam o contexto para uma futura fase. Não alteram o compor
 - Limite de compensação de latência, limiares do ícone de conexão, tolerâncias de performance, hardware de referência.
 - Quantidade de raquetes, modelos definitivos, cores exatas e licenças de assets.
 - Custos de hospedagem, capacidade, estratégia de deploy sem interromper salas e provedores para futuras versões.
-- Regras de tutorial, nome máximo, comportamento de energia em saque válido e contabilização de acertos no treino.
+- Nome máximo e contabilização de acertos no treino.
 
 ## Valores de gameplay registrados durante a validação inicial
 

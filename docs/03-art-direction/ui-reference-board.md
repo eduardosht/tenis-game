@@ -14,13 +14,19 @@ As cinco imagens enviadas pelo usuário ficam preservadas na Library e são refe
 
 - Tratar cada tela como parte do jogo: cenário de quadra em tela cheia, mascotes e arquibancada compondo a cena, com controles integrados à interface.
 - Manter a identidade cartunesca 3D já aprovada para personagens e arena, com saibro, linhas claras e público colorido.
-- Usar verde escuro para texto e superfícies principais, creme para painéis e verde-limão como destaque para ações primárias e energia.
+- Usar verde escuro para texto e superfícies principais, creme para painéis e verde-limão como destaque para ações primárias e Stamina.
 - Dar presença aos títulos com tipografia esportiva grande, pesada e inclinada; manter rótulos e números de HUD compactos e fáceis de ler.
-- No treino, priorizar leitura da quadra e personagem; manter placar/estatísticas no topo, ajustes em painel lateral e energia/controles nos cantos.
+- No treino e na partida, priorizar leitura da quadra e personagens; manter placar/estatísticas no topo, poderes no centro inferior com Stamina logo acima e ajuda por `?` no canto inferior direito. Ajustes ficam no painel lateral do treino.
 - No lobby, dividir a composição entre a cena dos mascotes e o painel de configuração da partida, com chamada primária evidente.
 - Usar entradas e saídas curtas entre telas, sem sobrepor informação essencial do jogo.
 
 As referências orientam composição, escala, hierarquia e atmosfera. Não são assets licenciados para incorporação no produto; preservar os arquivos como consulta e criar ou obter assets próprios para o jogo.
+
+## Guia de controles e HUD inferior — 2026-12-18
+
+O screenshot fornecido com a solicitação mostra um modal central de superfície verde escura, contorno verde sutil, título em destaque, separadores horizontais e ações dispostas em linhas: keycaps claras para teclado e glifos de mouse para mirar/golpear. A implementação adapta essa hierarquia ao HUD existente, mantendo o jogo visível ao fundo sob uma camada escurecida e fechando com `Escape` ou o botão `×`.
+
+Durante a partida, a referência de composição é: poderes no centro inferior, uma barra compacta de Stamina imediatamente acima e o ícone `?` no canto inferior direito. O modal lista somente os controles suportados no modo aberto. A imagem orienta a composição; não é incorporada como asset.
 
 ## Referências de modelagem do uniforme e raquete (2026-12-12)
 

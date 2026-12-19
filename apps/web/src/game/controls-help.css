@@ -1,0 +1,81 @@
+.controls-help-button {
+  position: absolute; z-index: 5; right: 20px; bottom: 18px;
+  display: grid; width: 42px; height: 42px; place-items: center;
+  border: 1px solid #d4f35f; border-radius: 50%;
+  color: #fff9ed; background: #003d25e8;
+  box-shadow: 0 4px 14px #09241c75;
+  cursor: pointer; font: 900 25px/1 "Avenir Next", Avenir, "Segoe UI", sans-serif;
+}
+.controls-help-button:hover { color: #003d25; background: #cafa12; }
+.controls-help-button:focus-visible, .controls-help-close:focus-visible {
+  outline: 3px solid #cafa12; outline-offset: 3px;
+}
+.controls-help-backdrop {
+  position: absolute; z-index: 10; inset: 0;
+  display: grid; place-items: center; padding: 18px;
+  background: #081d16a8; backdrop-filter: blur(5px);
+}
+.controls-help-dialog {
+  position: relative; width: min(100%, 570px); max-height: min(86svh, 760px); overflow-y: auto;
+  padding: clamp(18px, 4vw, 30px); box-sizing: border-box;
+  border: 1px solid #b8dc8b; border-radius: 22px;
+  color: #fff9ed; background: linear-gradient(150deg, #073823f5, #052b20f8);
+  box-shadow: 0 18px 60px #05180fd1, inset 0 0 0 2px #ffffff0c;
+  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+}
+.controls-help-heading {
+  display: flex; align-items: center; justify-content: center; min-height: 54px;
+  margin-bottom: 10px; padding: 0 50px 14px;
+  border-bottom: 1px solid #ffffff52;
+}
+.controls-help-heading h2 {
+  margin: 0; color: #fff9ed; text-align: center;
+  font: 950 clamp(1.45rem, 5vw, 2.2rem)/1 "Arial Black", "Segoe UI Black", sans-serif;
+  letter-spacing: .025em;
+}
+.controls-help-close {
+  position: absolute; top: 18px; right: 18px; display: grid;
+  width: 38px; height: 38px; place-items: center;
+  border: 1px solid #d7e7c0; border-radius: 11px;
+  color: #fff9ed; background: #ffffff0d; cursor: pointer;
+  font: 700 28px/1 "Segoe UI", sans-serif;
+}
+.controls-help-list { display: grid; }
+.controls-help-row {
+  display: grid; min-height: 55px; grid-template-columns: 1fr 1fr; align-items: center;
+  gap: 16px; padding: 7px 12px; border-bottom: 1px solid #ffffff38;
+}
+.controls-help-row:last-child { border-bottom: 0; }
+.controls-help-row > strong { color: #fff9ed; font-size: clamp(.92rem, 2.8vw, 1.15rem); font-weight: 800; }
+.controls-help-keys { display: flex; min-height: 38px; align-items: center; justify-content: center; gap: 6px; }
+.controls-help-key-set { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.controls-help-row kbd {
+  display: inline-grid; min-width: 32px; height: 34px; place-items: center; padding: 0 7px;
+  border: 1px solid #f5e9cd; border-bottom: 4px solid #5f8d53; border-radius: 8px;
+  color: #103b2a; background: #fff9ed; box-shadow: 0 2px 4px #001b124f;
+  font: 900 .95rem/1 "Avenir Next", Avenir, "Segoe UI", sans-serif;
+}
+.controls-help-row kbd.controls-help-wide-key { min-width: 88px; }
+.controls-help-mouse { display: inline-flex; width: 34px; height: 42px; align-items: center; justify-content: center; }
+.controls-help-mouse svg { width: 32px; height: 40px; overflow: visible; }
+.controls-help-mouse .mouse-shell { fill: #fff9ed; stroke: #b7c8ac; stroke-width: 1.4; }
+.controls-help-mouse .mouse-divider { fill: none; stroke: #315541; stroke-width: 1.5; }
+.controls-help-mouse :is(.mouse-left,.mouse-right,.mouse-middle) { fill: transparent; }
+.controls-help-mouse .mouse-aim { fill: none; stroke: #cafa12; stroke-width: 1.7; stroke-linecap: round; }
+.controls-help-mouse.is-left .mouse-left { fill: #cafa12; }
+.controls-help-mouse.is-right .mouse-right { fill: #cafa12; }
+.controls-help-mouse.is-middle .mouse-middle { fill: #cafa12; }
+.controls-help-mouse.is-aim .mouse-aim { display: block; }
+.controls-help-mouse:not(.is-aim) .mouse-aim { display: none; }
+@media (max-width: 700px) {
+  .controls-help-button { right: 10px; bottom: 10px; width: 40px; height: 40px; }
+  .controls-help-dialog { padding: 16px; border-radius: 17px; }
+  .controls-help-heading { min-height: 48px; margin-bottom: 6px; padding: 0 42px 10px; }
+  .controls-help-close { top: 12px; right: 12px; width: 34px; height: 34px; }
+  .controls-help-row { min-height: 46px; gap: 8px; padding: 5px 4px; }
+  .controls-help-row kbd { min-width: 27px; height: 29px; padding: 0 5px; font-size: .82rem; }
+  .controls-help-row kbd.controls-help-wide-key { min-width: 70px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .controls-help-backdrop { backdrop-filter: none; }
+}

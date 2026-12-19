@@ -1,6 +1,6 @@
 # Matriz de requisitos
 
-Esta matriz registra requisitos aprovados do planejamento original. Para o estado aceito da versão atual e a diferença entre o código em `main` e a primeira implantação HostGator, consulte [Estado da versão atual](current-release.md).
+Esta matriz registra requisitos aprovados do planejamento original, atualizados por decisões posteriores vinculantes quando indicado no registro de decisões. Para o estado aceito da versão publicada, a branch atual e a diferença entre elas, consulte [Estado da versão atual](current-release.md).
 
 | ID | Requisito aprovado | Fonte consolidada | História |
 |---|---|---|---|
@@ -75,11 +75,11 @@ Esta matriz registra requisitos aprovados do planejamento original. Para o estad
 | RES-001 | Stamina consumida por corrida e golpes potentes | [resource-system](../02-game-design/resource-system.md) | US-RES-001 |
 | RES-002 | Regeneração passiva constante de stamina | [resource-system](../02-game-design/resource-system.md) | US-RES-002 |
 | RES-003 | Stamina zero permite golpe normal mas impede corrida, salto e mergulho | [resource-system](../02-game-design/resource-system.md) | US-RES-003 |
-| RES-004 | Barras independentes de stamina e energia especial | [resource-system](../02-game-design/resource-system.md) | US-RES-004 |
-| RES-005 | Energia inicial zero | [resource-system](../02-game-design/resource-system.md) | US-RES-005 |
-| RES-006 | Ganho de 5% da barra de energia especial por rebatida bem-sucedida, respeitando RES-008 | [resource-system](../02-game-design/resource-system.md) | US-RES-006 |
-| RES-007 | Energia preservada entre pontos | [resource-system](../02-game-design/resource-system.md) | US-RES-007 |
-| RES-008 | Nenhuma energia por rebatida durante Time Slow | [resource-system](../02-game-design/resource-system.md) | US-RES-008 |
+| RES-004 | Stamina única compartilhada por movimento, golpes e poderes | [resource-system](../02-game-design/resource-system.md) | US-RES-004 |
+| RES-005 | Stamina começa cheia; treino pode ativar stamina infinita para todos os custos | [resource-system](../02-game-design/resource-system.md) | US-RES-005 |
+| RES-006 | Poderes custam percentuais fixos da stamina máxima; sem saldo suficiente não ativam | [resource-system](../02-game-design/resource-system.md) | US-RES-006 |
+| RES-007 | Stamina e cooldowns são preservados entre pontos e na reconexão | [resource-system](../02-game-design/resource-system.md) | US-RES-007 |
+| RES-008 | Saques e rebatidas não concedem stamina; não há ganho de recurso por rally | [resource-system](../02-game-design/resource-system.md) | US-RES-008 |
 | ABL-001 | Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash e Poison Shot | [abilities](../02-game-design/abilities.md) | US-ABL-001 |
 | ABL-002 | Três habilidades equipáveis | [abilities](../02-game-design/abilities.md) | US-ABL-002 |
 | ABL-003 | Sem restrição por categoria | [abilities](../02-game-design/abilities.md) | US-ABL-003 |
@@ -88,7 +88,7 @@ Esta matriz registra requisitos aprovados do planejamento original. Para o estad
 | ABL-006 | Recarga individual de 10 segundos e de 20 segundos para Time Slow | [abilities](../02-game-design/abilities.md) | US-ABL-006 |
 | ABL-007 | Cooldown inicia na ativação | [abilities](../02-game-design/abilities.md) | US-ABL-007 |
 | ABL-008 | Cooldown continua entre pontos e pausa entre games e sets | [abilities](../02-game-design/abilities.md) | US-ABL-008 |
-| ABL-009 | Erro após ativação ofensiva consome energia e cooldown | [abilities](../02-game-design/abilities.md) | US-ABL-009 |
+| ABL-009 | Erro após ativação ofensiva mantém custo de stamina e cooldown | [abilities](../02-game-design/abilities.md) | US-ABL-009 |
 | ABL-010 | Combinação livre na mesma bola | [abilities](../02-game-design/abilities.md) | US-ABL-010 |
 | ABL-011 | Sobreposição livre de poderes | [abilities](../02-game-design/abilities.md) | US-ABL-011 |
 | ABL-012 | Sem intervalo global | [abilities](../02-game-design/abilities.md) | US-ABL-012 |
@@ -147,7 +147,7 @@ Esta matriz registra requisitos aprovados do planejamento original. Para o estad
 | REC-002 | Prazo de reconexão 30 segundos | [reconnection](../06-multiplayer/reconnection.md) | US-REC-002 |
 | REC-003 | Após prazo adversário vence | [reconnection](../06-multiplayer/reconnection.md) | US-REC-003 |
 | REC-004 | Reiniciar ponto mantendo placar | [reconnection](../06-multiplayer/reconnection.md) | US-REC-004 |
-| REC-005 | Restaurar stamina, energia e cooldowns ao início do ponto | [reconnection](../06-multiplayer/reconnection.md) | US-REC-005 |
+| REC-005 | Preservar stamina e cooldowns autoritativos na reconexão | [reconnection](../06-multiplayer/reconnection.md) | US-REC-005 |
 | REC-006 | Atualizar página reconecta automaticamente | [reconnection](../06-multiplayer/reconnection.md) | US-REC-006 |
 | REC-007 | Latência alta gera alerta sem bloquear | [reconnection](../06-multiplayer/reconnection.md) | US-REC-007 |
 | REC-008 | Página em segundo plano mantém partida ativa | [reconnection](../06-multiplayer/reconnection.md) | US-REC-008 |
@@ -211,10 +211,11 @@ Esta matriz registra requisitos aprovados do planejamento original. Para o estad
 | UX-030 | Botão revanche com status de aceitação | [art-bible](../03-art-direction/art-bible.md) | US-UX-030 |
 | UX-031 | Volume geral | [art-bible](../03-art-direction/art-bible.md) | US-UX-031 |
 | UX-032 | Restaurar padrões com confirmação | [art-bible](../03-art-direction/art-bible.md) | US-UX-032 |
+| UX-033 | Abrir guia de controles por botão de ajuda com ícones de teclas | [art-bible](../03-art-direction/art-bible.md) | US-UX-033 |
 | TRN-001 | Quadra livre individual compartilhada com multiplayer | [training-mode](../02-game-design/training-mode.md) | US-TRN-001 |
 | TRN-002 | Simulação local reutiliza Game Core | [training-mode](../02-game-design/training-mode.md) | US-TRN-002 |
 | TRN-003 | Lançador automático com apenas velocidade configurável | [training-mode](../02-game-design/training-mode.md) | US-TRN-003 |
-| TRN-004 | Energia e stamina infinitas opcionais | [training-mode](../02-game-design/training-mode.md) | US-TRN-004 |
+| TRN-004 | Stamina infinita opcional também cobre custos dos poderes | [training-mode](../02-game-design/training-mode.md) | US-TRN-004 |
 | TRN-005 | Cooldowns desativáveis | [training-mode](../02-game-design/training-mode.md) | US-TRN-005 |
 | TRN-006 | Painel lateral recolhível | [training-mode](../02-game-design/training-mode.md) | US-TRN-006 |
 | TRN-007 | Troca livre de poderes sem reiniciar | [training-mode](../02-game-design/training-mode.md) | US-TRN-007 |

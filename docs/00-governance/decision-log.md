@@ -1,6 +1,17 @@
 # Registro de decisões
 
-## DEC-RES-001 — Ganho de energia especial
+Entradas anteriores preservam o histórico das versões anteriores. Para o sistema de recurso e HUD vigente, DEC-RES-002 substitui as decisões de ganho e custos por energia especial.
+
+## DEC-RES-002 — Unificar Stamina e custos dos poderes
+
+- **Data/aprovação:** 2026-12-18; solicitado pelo responsável.
+- **Decisão anterior:** uma barra de stamina para movimento/golpes e uma barra de energia especial carregada por saques/rebatidas; os poderes gastavam energia especial, exceto Time Slow, que gastava stamina.
+- **Nova decisão:** manter somente Stamina. Movimento, golpes e poderes debitam o mesmo recurso. Os custos dos poderes são percentuais da stamina máxima: Time Slow 80%, Curve Shot 25%, Recovery 25%, Flash Dash 50% e Poison Shot 50%. Saques e rebatidas não concedem stamina. O treino pode manter Stamina infinita, que cobre todos os custos sem remover cooldowns.
+- **Impactos:** o servidor mantém autoridade sobre stamina e cooldowns em partidas online; removeu-se o saldo separado de energia no protocolo privado. Os cooldowns, demais custos de movimento/golpe, regeneração e efeitos existentes permanecem. O HUD mostra uma barra discreta de Stamina acima da barra de poderes no centro inferior.
+- **Interface complementar:** o tutorial textual permanente é substituído por botão `?` no canto inferior direito, que abre modal de controles com keycaps/ícones e lista adequada ao modo.
+- **Escopo/estado:** em implementação e validação na branch `codex/audio-feedback`; ainda não publicado na HostGator.
+
+## DEC-RES-001 — Ganho de energia especial (histórico, supersedido por DEC-RES-002)
 
 Em 2026-12-13, o usuário definiu o ganho antes pendente em RES-006. Cada saque válido e cada rebatida bem-sucedida rendem 5% da capacidade máxima. Saques em falta não geram energia. A energia persiste entre pontos e o ganho é suspenso durante o Time Slow.
 
@@ -69,15 +80,15 @@ Esta decisão substitui para a versão atual a referência de 20 segundos de Poi
 
 Em 2026-12-13, o produto confirmou Poison Shot no saque diagonal e no rally. A lentidão com Shift permite apenas caminhar normalmente. Flash Dash devolve em linha reta com força padrão, substituindo o alvo aleatório de DEC-ABL-001. Ver [regras vigentes](../02-game-design/ability-design-decisions.md).
 
-## DEC-ABL-006 - Custo do Curve Shot
+## DEC-ABL-006 - Custo histórico do Curve Shot (recurso supersedido por DEC-RES-002)
 
 Em 2026-12-13, o usuário aprovou custo de 25% da energia especial por ativação. Não consome stamina.
 
-## DEC-ABL-007 - Custo do Recovery
+## DEC-ABL-007 - Custo histórico do Recovery (recurso supersedido por DEC-RES-002)
 
 Em 2026-12-13, o usuário aprovou custo de 25% da energia especial por ativação. O poder restaura 30% da stamina máxima e não pode ser usado com a stamina cheia.
 
-## DEC-ABL-008 - Recovery em fases jogáveis e Poison Shot no saque
+## DEC-ABL-008 - Regras históricas de recurso (custos supersedidos por DEC-RES-002)
 
 Em 2026-12-13, o usuário confirmou que Recovery pode ser ativado em qualquer fase jogável, se houver energia e a stamina não estiver cheia. Confirmou também Poison Shot no saque e rally, mantendo a área diagonal válida.
 
@@ -97,10 +108,10 @@ Em 2026-12-13, o usuário confirmou rebatida automática reta e sem mira lateral
 
 Em 2026-12-13, o usuário confirmou Curve Shot no saque e no rally. A regra normal da área diagonal de saque continua valendo.
 
-## DEC-ABL-013 - HUD dos poderes
+## DEC-ABL-013 - HUD histórico dos poderes (layout supersedido por DEC-RES-002)
 
 Em 2026-12-13, o usuário escolheu barra compacta com três espaços equipados, energia compartilhada e cooldown por ícone. Stamina fica em medidor separado.
 
-## DEC-ABL-014 - Posição da barra de poderes
+## DEC-ABL-014 - Posição histórica da barra de poderes (layout supersedido por DEC-RES-002)
 
 Em 2026-12-13, o usuário posicionou a barra compacta no canto inferior esquerdo, acima da stamina.
