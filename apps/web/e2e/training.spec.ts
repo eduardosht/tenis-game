@@ -13,6 +13,23 @@ async function readTrainingSnapshot(page: Page): Promise<TrainingSnapshot | null
   });
 }
 
+async function sampleLeftKneeRange(page: Page, frameCount: number): Promise<number> {
+  return page.evaluate(async (frames) => {
+    const testWindow = window as typeof window & {
+      __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
+    };
+    let minimum = Number.POSITIVE_INFINITY;
+    let maximum = Number.NEGATIVE_INFINITY;
+    for (let frame = 0; frame < frames; frame++) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const value = Math.abs(testWindow.__TENNIS_TRAINING_TEST__?.snapshot().characterMotion.leftKneeRotationX ?? 0);
+      minimum = Math.min(minimum, value);
+      maximum = Math.max(maximum, value);
+    }
+    return maximum - minimum;
+  }, frameCount);
+}
+
 test("training opens a controls guide from the help button and keeps stamina above powers", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/?e2e=1");
@@ -651,9 +668,8 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
     await expect
       .poll(async () => (await readTrainingSnapshot(page))?.playerRootRotationY ?? 0)
       .toBeCloseTo(-0.48, 1);
-    await expect
-      .poll(async () => Math.abs((await readTrainingSnapshot(page))?.characterMotion.leftKneeRotationX ?? 0))
-      .toBeGreaterThan(0.1);
+    const leftKneeRange = await sampleLeftKneeRange(page, 60);
+    expect(leftKneeRange).toBeGreaterThan(0.1);
     const movingRight = await readTrainingSnapshot(page);
     expect(
       ((movingRight?.characterMotion.leftLegRotationZ ?? -0.12) + 0.12) *
