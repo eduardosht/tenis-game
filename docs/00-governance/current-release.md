@@ -8,9 +8,9 @@ A versão publicada e o rebrand estão aceitos como baseline concluído. A solic
 
 ## Trabalho atual ainda não publicado
 
-A branch `codex/audio-feedback` contém a revisão de áudio AUD-010 e a implementação local concluída das solicitações NET-BUG-005, RES-004 a RES-008 e UX-033. O CI #47 passou instalação, testes unitários (201/201), typecheck, build e health, mas falhou em 28/29 E2E por uma corrida no cenário de reconexão; o teste foi corrigido para esperar a nova bola antes de observar o saque. A suíte Chromium passou 29/29 localmente após a correção; a branch aguarda novo CI remoto. A revisão do recurso usa uma única Stamina para movimento, golpes e poderes, mantendo os custos percentuais e cooldowns aprovados no código. O HUD fica centralizado na parte inferior, com Stamina acima dos poderes; a ajuda abre pelo `?` no canto inferior direito. O avatar adversário recebe suavização somente na entrada da animação visual.
+A branch `codex/audio-feedback`, no commit `74cd218`, contém a revisão de áudio AUD-010 e a implementação local concluída das solicitações NET-BUG-005, RES-004 a RES-008 e UX-033. O CI #47 passou instalação, testes unitários (201/201), typecheck, build e health, mas falhou em 28/29 E2E por uma corrida no cenário de reconexão; o teste foi corrigido para esperar a nova bola antes de observar o saque. O CI #48 passou todos os gates, incluindo 29/29 E2E Chromium; a correção também passou em três repetições locais do cenário de reconexão. A revisão do recurso usa uma única Stamina para movimento, golpes e poderes, mantendo os custos percentuais e cooldowns aprovados no código. O HUD fica centralizado na parte inferior, com Stamina acima dos poderes; a ajuda abre pelo `?` no canto inferior direito. O avatar adversário recebe suavização somente na entrada da animação visual.
 
-Essas alterações não foram publicadas na HostGator. A revisão publicada continua sendo a indicada na seção Implantação abaixo; o CI remoto, confirmação visual do movimento em dispositivos diferentes e publicação desta branch devem ser registradas antes de atualizar este estado.
+Essas alterações não foram publicadas na HostGator. A revisão publicada continua sendo a indicada na seção Implantação abaixo. A confirmação visual do movimento em dispositivos diferentes permanece pendente; publicação desta branch exige uma etapa separada.
 
 ## Código-fonte
 
@@ -53,7 +53,7 @@ O cooldown de 20 segundos que aparece na decisão histórica `DEC-ABL-004` foi s
 
 ## Backlog e validação
 
-O backlog preserva o histórico e as ideias de melhoria. As 33 tarefas do plano original receberam disposição final. AUD-010 continua ativa para avaliação auditiva manual. As correções de controles, recursos e animação remota estão em andamento na branch `codex/audio-feedback` e ainda não fazem parte da versão publicada. O CI remoto e a publicação HostGator dos releases descritos acima passaram pelos gates operacionais. O rollback integral e a avaliação subjetiva de áudio e nos navegadores Edge/Firefox continuam sem validação.
+O backlog preserva o histórico e as ideias de melhoria. As 33 tarefas do plano original receberam disposição final. AUD-010 continua ativa para avaliação auditiva manual. As correções de controles, recursos e animação remota passaram no CI #48 da PR [#7](https://github.com/eduardosht/tenis-game/pull/7), mas ainda não fazem parte da versão publicada. O CI remoto e a publicação HostGator dos releases descritos acima passaram pelos gates operacionais. O rollback integral, a confirmação do movimento em dispositivos diferentes e a avaliação subjetiva de áudio e nos navegadores Edge/Firefox continuam sem validação.
 
 Os roteiros de playtest e os relatórios E2E são registros datados. Seus resultados se referem aos comandos, ambientes e revisões indicados em cada entrada.
 

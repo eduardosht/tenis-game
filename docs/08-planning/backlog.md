@@ -1,8 +1,8 @@
 # Backlog rastreável
 
-## Estado do backlog - 2026-12-18
+## Estado do backlog - 2026-12-19
 
-O rebrand e a versão publicada foram aceitos. Em 18/12/2026, o responsável abriu a revisão de áudio (AUD-010) e solicitou correções de fluidez visual do rival, guia de controles e recurso único de Stamina. Os três itens estão implementados e validados localmente na branch `codex/audio-feedback`; CI remoto e release ainda estão pendentes, portanto não estão publicados. As 33 caixas do plano anterior mantêm suas disposições históricas. O estado de produção está em [current-release.md](../00-governance/current-release.md).
+O rebrand e a versão publicada foram aceitos. Em 18/12/2026, o responsável abriu a revisão de áudio (AUD-010) e solicitou correções de fluidez visual do rival, guia de controles e recurso único de Stamina. Os três itens estão implementados e validados no CI #48 na branch `codex/audio-feedback`; o release HostGator continua pendente, portanto ainda não estão publicados. As 33 caixas do plano anterior mantêm suas disposições históricas. O estado de produção está em [current-release.md](../00-governance/current-release.md).
 
 **Correção direcionada de fluidez multiplayer — concluída em 17/12/2026:** PR [#4](https://github.com/eduardosht/tenis-game/pull/4) integrada como `35c7a0b8e9037bb4f657ab88de766d0598d37c2f`; CI PR #38 e `main` #39 passaram (Vitest 194/194, typecheck 10/10, build 6/6, health e 28/28 E2E). Publicada na HostGator como release `20261218001545`; smoke público de sala e movimento com dois clientes passou. O registro detalhado está em [manual-playtest.md](manual-playtest.md). Sem alteração de autoridade, velocidade, física, regras, poderes ou cooldowns.
 
@@ -44,7 +44,7 @@ Menu principal, fluxo separado de anfitrião, tela de convidado por link e fundo
 - [x] **NET-BUG-001:** encerrado sem correção porque não foi reproduzido em 13/12. O E2E mantém regressão para lados opostos e parada por perda de foco. Ver [e2e-validation.md](e2e-validation.md).
 - [x] **NET-BUG-002:** primeiro relato de falta de fluidez não reproduzido em 15/12. A correção posterior de resposta e interpolação foi registrada em 17/12; o novo relato de travamento do oponente foi corrigido em 18/12 e está rastreado em NET-BUG-004.
 - [x] **NET-BUG-004:** snapshots remotos atrasados podiam fazer o tick-alvo de renderização andar para trás quando recalculado com base no snapshot mais recente. Mantido um cursor de reprodução monotônico a 60 Hz, com limite de delta por frame e ressincronização quando o cursor fica para trás dos snapshots retidos. Teste de regressão cobriu snapshot atrasado 50 ms sem recuo de posição. Integrado na PR #6, CI #41/#42 verde e publicado na HostGator como `20261218114241`.
-- [x] **NET-BUG-005 — animação visual remota:** suavizar a direção/ritmo usados pela pose de marcha do adversário nos pontos de troca da interpolação. Alteração restrita ao cliente; posição, física, velocidade, protocolo e autoridade continuam no servidor. Teste unitário e E2E de dois clientes passaram localmente; confirmação visual em dispositivos/redes diferentes permanece pendente.
+- [x] **NET-BUG-005 — animação visual remota:** suavizar a direção/ritmo usados pela pose de marcha do adversário nos pontos de troca da interpolação. Alteração restrita ao cliente; posição, física, velocidade, protocolo e autoridade continuam no servidor. Teste unitário, E2E de dois clientes e CI #48 passaram; confirmação visual em dispositivos/redes diferentes permanece pendente.
 - [x] **NET-BUG-003:** saída voluntária não deve exibir encerramento inesperado (`4000`) como erro; distinguir encerramento normal de falha/reconexão.
 - [x] **NET-E2E-004:** salvar rastros/screenshot em falhas e repetir a suíte depois das correções; registrar resultados em [validação E2E online](e2e-validation.md). A execução Chromium de 2026-12-12 passou em 9/9.
 
@@ -704,31 +704,31 @@ Como participante ou responsável pelo sistema, quero que stamina zero permite g
 
 #### US-RES-004 — Recurso único compartilhado de Stamina
 Como participante, quero que movimentos, golpes e poderes usem a mesma Stamina, para entender e administrar um único recurso.
-- Status: especificação atualizada pela DEC-RES-002; testes locais e E2E passaram, aguardando CI remoto.
+- Status: especificação atualizada pela DEC-RES-002; testes locais, E2E e CI #48 passaram; release ainda não publicado.
 - Aceite: uma única barra representa o recurso; o servidor cobra poderes em percentuais da stamina máxima; nenhum saldo separado de energia existe.
 
 
 #### US-RES-005 — Stamina inicial cheia e infinita no treino
 Como participante, quero iniciar com a Stamina máxima e poder ativar Stamina infinita no treino para todos os custos, sem remover cooldowns.
-- Status: especificação atualizada pela DEC-RES-002; testes locais e E2E passaram, aguardando CI remoto.
+- Status: especificação atualizada pela DEC-RES-002; testes locais, E2E e CI #48 passaram; release ainda não publicado.
 - Aceite: partidas iniciam com Stamina máxima; treino tem uma única opção de Stamina infinita que cobre corrida, movimentos, golpes e poderes.
 
 
 #### US-RES-006 — Custos percentuais dos poderes em Stamina
 Como participante, quero pagar os poderes com percentuais definidos da Stamina máxima para usar um recurso comum.
-- Status: custos 80/25/25/50/50% implementados em configuração compartilhada; servidor, treino e HUD usam a mesma regra.
+- Status: custos 80/25/25/50/50% implementados em configuração compartilhada; servidor, treino e HUD usam a mesma regra. E2E e CI #48 passaram; release ainda não publicado.
 - Aceite: cada poder debita o percentual documentado; saldo insuficiente não ativa nem inicia cooldown; valores de cooldown permanecem iguais.
 
 
 #### US-RES-007 — Stamina e cooldowns preservados entre pontos e reconexão
 Como participante, quero que a reconexão restaure os recursos e cooldowns autoritativos para retomar o ponto com estado coerente.
-- Status: teste E2E de recuperação para Stamina compartilhada passou em 18/12; aguardando CI remoto.
+- Status: teste E2E de recuperação para Stamina compartilhada e CI #48 passaram; release ainda não publicado.
 - Aceite: somente a Stamina e cooldowns próprios são restaurados; nenhum recurso privado é enviado ao adversário.
 
 
 #### US-RES-008 — Saques e rebatidas não concedem Stamina
 Como participante, quero que saques e rebatidas não aumentem a Stamina para que o recurso reflita somente regeneração e custos definidos.
-- Status: regra aprovada pela DEC-RES-002 e implementada no servidor e treino.
+- Status: regra aprovada pela DEC-RES-002 e implementada no servidor e treino; E2E e CI #48 passaram, release ainda não publicado.
 - Aceite: nenhum saque ou rebatida concede Stamina, durante Time Slow ou fora dele.
 
 
@@ -1818,7 +1818,7 @@ Como participante ou responsável pelo sistema, quero que restaurar padrões com
 
 #### US-UX-033 — Guia de controles acessível durante o jogo
 Como participante, quero abrir os controles pelo botão `?` e identificar as teclas e botões do mouse por ícones claros.
-- Status: implementado nesta branch; inspeção visual Chrome e E2E cobrem modos Rebatida/Saque/online, fechamento e posição do HUD; aguarda CI remoto.
+- Status: implementado nesta branch; inspeção visual Chrome, E2E para Rebatida/Saque/online, fechamento, posição do HUD e CI #48 passaram; release ainda não publicado.
 - Aceite: botão no canto inferior direito; modal com keycaps e glifos; `Escape` e botão de fechar funcionam; comandos listados correspondem ao modo atual.
 
 
