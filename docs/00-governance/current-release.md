@@ -55,4 +55,6 @@ O cooldown de 20 segundos que aparece na decisão histórica `DEC-ABL-004` foi s
 
 ## Backlog e validação
 
-A partida foi automatizada em dois contextos do Chrome no mesmo computador. O teste não avalia a percepção de fluidez e de volume em dispositivos e redes diferentes. Firefox, Edge e rollback integral não foram exercitados. Consulte o [backlog](../08-planning/backlog.md) e o [registro da publicação](../08-planning/manual-playtest.md).
+Em 20/12/2026, os quatro cenários de produção passaram também no Firefox 159. Uma sessão no Firefox e outra no Chrome, no mesmo Mac, confirmaram as cores, os movimentos, os saltos dos dois jogadores e o Time Slow. O placar permaneceu legível com uma pequena diferença de transparência no Firefox.
+
+O responsável encerrou o [backlog](../08-planning/backlog.md) e aceitou a mixagem, a fluidez e os vídeos atuais. Edge, teste em redes e equipamentos separados e rollback integral foram dispensados sem execução. Consulte o [registro dos testes](../08-planning/e2e-validation.md) e o [roteiro de comparação](../08-planning/manual-playtest.md).

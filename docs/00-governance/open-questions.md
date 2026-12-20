@@ -5,8 +5,8 @@ O responsável declarou concluída a versão atual em 2026-12-14. Os registros a
 ## Hospedagem atual e futuras publicações
 
 - A matriz de requisitos e `US-INF-002` registram Hostinger VPS como escolha aprovada. Em 2026-12-10, foi solicitado planejar a publicação automatizada em uma VPS HostGator, com referência ao painel [HostGator - Servidores](https://cliente.hostgator.com.br/servidores) e IP `143.95.217.57`.
-- A primeira versão foi implantada e validada na HostGator. Conforme [current-release.md](current-release.md), ela ainda não recebeu o código mais recente do repositório.
-- A implantação atual usa o IP, os domínios, o sistema operacional e os serviços registrados no [guia de produção](../07-infrastructure/production-and-migration-guide.md). A revisão exata publicada não foi identificada.
+- A versão aprovada está publicada na HostGator. O [estado da versão atual](current-release.md) identifica o commit, o release e os testes realizados.
+- A implantação atual usa o IP, os domínios, o sistema operacional e os serviços registrados no [guia de produção](../07-infrastructure/production-and-migration-guide.md).
 - A matriz preserva Hostinger como requisito do planejamento original. Uma decisão sobre hospedagem de versões futuras fica para o próximo planejamento.
 - Para qualquer publicação futura, manter chave SSH e segredos fora do repositório.
 

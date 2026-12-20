@@ -4,6 +4,13 @@ O responsável declarou a versão atual concluída em 2026-12-14. Este roteiro p
 
 As observações históricas abaixo refletem os recursos disponíveis em cada data. A DEC-RES-002 de 18/12/2026 removeu o saldo separado de energia especial e definiu Stamina única; a validação dessa revisão está registrada em apêndice próprio.
 
+## Comparação entre Firefox e Chrome no desktop (ARC-028)
+
+1. Abra o site em um perfil novo do Firefox com reprodução automática de áudio bloqueada. Ative a preferência por movimento reduzido para acessar o menu sem clicar. Confira se a música aguarda o primeiro clique, começa ao abrir as opções e retorna ao início quando a faixa termina.
+2. Com movimento normal, confira a abertura e a transição para o menu. Tente criar sala sem nick e confirme que o aviso e o botão **OK** estão legíveis. Feche, informe um nome e abra os vídeos dos cinco poderes.
+3. Compartilhe o convite com uma sessão do Chrome. Escolha vermelho no Firefox e azul no Chrome. Confirme a prontidão de ambos e inicie pelo anfitrião. Compare placar, Stamina, cores e atalhos nas duas perspectivas.
+4. Alterne os clientes. Mova cada jogador e salte com Espaço. Observe as duas telas em cada ação. Ative Time Slow e confira a indicação nos dois navegadores. Saia da partida e verifique se houve erros. Os resultados estão no [registro de validação](e2e-validation.md).
+
 ## Sons dos botões e avisos de erro
 
 1. Clique no ícone e no texto de **Jogar online** em tentativas separadas. Confira um toque por ação. Compare com **Voltar**, **Menu** no treino e **Sair da partida**. Repita com Enter e com os efeitos em 0%. Confira também **Silenciar tudo**.
@@ -61,7 +68,7 @@ No seletor **Habilidades**, confirme cinco atalhos equipados e reordenáveis. Ao
 
 Em uma sala local com dois clientes, confira a miniatura 3D do Bean girando no seletor de cor. Alterne azul/vermelho e confirme que só a cor do corpo do personagem muda; verifique também que a mesma cor é usada pelo avatar nos dois lados. Com movimento reduzido ativo, confirme que a miniatura fica parada. Durante o ponto, pressione Espaço: ambos devem ver o salto e a Stamina do jogador deve diminuir pelo custo configurado; no intervalo, o servidor não deve aceitar um novo salto. Mergulho continua disponível somente no treino.
 
-Após um gesto que libere áudio, escute a ambiência de arena durante o rally, aplausos em pontos e encerramentos, o impacto mais destacado em `Perfect` e o apito ao fechar um ponto. Verifique os controles independentes de volume e mute. Esta revisão ainda requer aceite auditivo manual; os testes automatizados não medem qualidade de mixagem ou naturalidade do timbre.
+Após um gesto que libere áudio, escute a ambiência de arena durante o rally, aplausos em pontos e encerramentos, o impacto mais destacado em `Perfect` e o apito ao fechar um ponto. Verifique os controles independentes de volume e mute. O responsável aceitou a mixagem publicada em 20/12/2026. Os testes automatizados não medem a qualidade da mixagem ou a naturalidade do timbre.
 
 ## Escopo original do roteiro
 

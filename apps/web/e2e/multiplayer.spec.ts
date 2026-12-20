@@ -455,6 +455,7 @@ test("a música aguarda interação se o navegador bloquear autoplay e volta ao 
   await page.addInitScript(watchMenuMusic, true);
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-autoplay-blocked", "true");
+  expect(await musicState(page)).toMatchObject([{ playing: false }]);
   await page.getByRole("button", { name: "Opções do jogo" }).click();
   await expect.poll(() => musicState(page)).toMatchObject([{ playing: true }]);
   await page.evaluate(() => {
