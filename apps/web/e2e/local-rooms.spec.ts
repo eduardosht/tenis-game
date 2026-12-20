@@ -22,11 +22,11 @@ test("dez partidas locais mantêm vinte clientes sincronizados", async ({ page }
     try {
       const pairs = await Promise.all(Array.from({ length: 10 }, async (_, i) => {
         const host = track(await new Client(url).create("match", {
-          protocolVersion: 1, displayName: "Ana" + i,
-          matchSettings: { setsPerMatch: 1, gamesPerSet: 3, powersEnabled: true },
+          protocolVersion: 2, displayName: "Ana" + i,
+          matchSettings: { setsPerMatch: 1, gamesPerSet: 3 },
         }));
         const guest = track(await new Client(url).joinById(host.roomId, {
-          protocolVersion: 1, displayName: "Bia" + i,
+          protocolVersion: 2, displayName: "Bia" + i,
         }));
         host.send("ready", { ready: true });
         guest.send("ready", { ready: true });
@@ -102,10 +102,10 @@ test("frames Colyseus ficam abaixo de 4 KiB com latência e perda de input", asy
   const initialX = await page.evaluate(async url => {
     const Client = window.Colyseus!.Client;
     const host = await new Client(url).create("match", {
-      protocolVersion: 1, displayName: "Ana",
-      matchSettings: { setsPerMatch: 1, gamesPerSet: 3, powersEnabled: true },
+      protocolVersion: 2, displayName: "Ana",
+      matchSettings: { setsPerMatch: 1, gamesPerSet: 3 },
     });
-    const guest = await new Client(url).joinById(host.roomId, { protocolVersion: 1, displayName: "Bia" });
+    const guest = await new Client(url).joinById(host.roomId, { protocolVersion: 2, displayName: "Bia" });
     host.send("ready", { ready: true });
     guest.send("ready", { ready: true });
     const deadline = performance.now() + 10_000;
@@ -172,10 +172,10 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
       const errors: unknown[] = [];
       const contacts: unknown[] = [];
       const host = await new Client(url).create("match", {
-        protocolVersion: 1, displayName: "Ana",
-        matchSettings: { setsPerMatch: scenario === "três sets" ? 3 : 1, gamesPerSet: scenario === "6 games" || scenario === "restauração" ? 6 : scenario === "3 games" ? 3 : 1, powersEnabled: true },
+        protocolVersion: 2, displayName: "Ana",
+        matchSettings: { setsPerMatch: scenario === "três sets" ? 3 : 1, gamesPerSet: scenario === "6 games" || scenario === "restauração" ? 6 : scenario === "3 games" ? 3 : 1 },
       });
-      let guest = await new Client(url).joinById(host.roomId, { protocolVersion: 1, displayName: "Bia" });
+      let guest = await new Client(url).joinById(host.roomId, { protocolVersion: 2, displayName: "Bia" });
       let hostResources: PrivateResources | undefined;
       let guestResources: PrivateResources | undefined;
       const until = async (predicate: () => boolean, timeout = 5000) => {

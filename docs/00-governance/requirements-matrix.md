@@ -81,7 +81,7 @@ Esta matriz registra requisitos aprovados do planejamento original, atualizados 
 | RES-007 | Stamina e cooldowns são preservados entre pontos e na reconexão | [resource-system](../02-game-design/resource-system.md) | US-RES-007 |
 | RES-008 | Saques e rebatidas não concedem stamina; não há ganho de recurso por rally | [resource-system](../02-game-design/resource-system.md) | US-RES-008 |
 | ABL-001 | Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash e Poison Shot | [abilities](../02-game-design/abilities.md) | US-ABL-001 |
-| ABL-002 | Três habilidades equipáveis | [abilities](../02-game-design/abilities.md) | US-ABL-002 |
+| ABL-002 | Cinco habilidades equipadas ao mesmo tempo no multiplayer; teclas 1–5 podem ser reordenadas | [abilities](../02-game-design/abilities.md) | US-ABL-002 |
 | ABL-003 | Sem restrição por categoria | [abilities](../02-game-design/abilities.md) | US-ABL-003 |
 | ABL-004 | Escolha antes da partida sem alterações durante | [abilities](../02-game-design/abilities.md) | US-ABL-004 |
 | ABL-005 | Poderes adversários visíveis durante seleção no lobby, não durante partida salvo notificações de ativação | [abilities](../02-game-design/abilities.md) | US-ABL-005 |
@@ -95,7 +95,7 @@ Esta matriz registra requisitos aprovados do planejamento original, atualizados 
 | ABL-013 | Poderes aplicáveis permitidos no saque | [abilities](../02-game-design/abilities.md) | US-ABL-013 |
 | ABL-014 | Feedback visual, sonoro e indicador na interface | [abilities](../02-game-design/abilities.md) | US-ABL-014 |
 | ABL-015 | Todos efeitos encerrados ao fim do ponto | [abilities](../02-game-design/abilities.md) | US-ABL-015 |
-| ABL-016 | Criador pode desativar poderes | [abilities](../02-game-design/abilities.md) | US-ABL-016 |
+| ABL-016 | Poderes sempre ativos; anfitrião não pode desativá-los (DEC-ABL-017) | [abilities](../02-game-design/abilities.md) | US-ABL-016 |
 | TSL-001 | Desaceleração de 80% da bola, ambiente e adversário | [time-slow](../02-game-design/time-slow.md) | US-TSL-001 |
 | TSL-002 | Usuário mantém movimento normal | [time-slow](../02-game-design/time-slow.md) | US-TSL-002 |
 | TSL-003 | Duração até rebatida do usuário ou máximo de 5 segundos reais | [time-slow](../02-game-design/time-slow.md) | US-TSL-003 |
@@ -116,7 +116,7 @@ Esta matriz registra requisitos aprovados do planejamento original, atualizados 
 | CHR-005 | Mesmo personagem permitido com diferenciação automática | [characters](../02-game-design/characters.md) | US-CHR-005 |
 | CHR-006 | Personalização apenas seleção de personagem | [characters](../02-game-design/characters.md) | US-CHR-006 |
 | CHR-007 | Raquetes diferentes exclusivamente cosméticas | [characters](../02-game-design/characters.md) | US-CHR-007 |
-| CHR-008 | Cores predefinidas azul e vermelho | [characters](../02-game-design/characters.md) | US-CHR-008 |
+| CHR-008 | Escolher no lobby entre azul e vermelho | [characters](../02-game-design/characters.md) | US-CHR-008 |
 | CHR-009 | Sem acessórios selecionáveis inicialmente; faixa branca e tênis fazem parte do uniforme base aprovado | [characters](../02-game-design/characters.md) | US-CHR-009 |
 | CHR-010 | Seleção antes de cada partida | [characters](../02-game-design/characters.md) | US-CHR-010 |
 | CHR-011 | Animações compartilhadas | [characters](../02-game-design/characters.md) | US-CHR-011 |
@@ -191,7 +191,7 @@ Esta matriz registra requisitos aprovados do planejamento original, atualizados 
 | UX-010 | Configuração em tela antes de criar sala | [art-bible](../03-art-direction/art-bible.md) | US-UX-010 |
 | UX-011 | Personagem, raquete e poderes na mesma tela do lobby | [art-bible](../03-art-direction/art-bible.md) | US-UX-011 |
 | UX-012 | Botão copiar link | [art-bible](../03-art-direction/art-bible.md) | US-UX-012 |
-| UX-013 | Painel de detalhes de habilidade ao selecionar | [art-bible](../03-art-direction/art-bible.md) | US-UX-013 |
+| UX-013 | Na lobby, alinhar os cinco poderes abaixo da descrição e abrir um modal com nome, descrição e vídeo curto do poder selecionado | [art-bible](../03-art-direction/art-bible.md) | US-UX-013 |
 | UX-014 | Reordenar atalhos de poderes | [art-bible](../03-art-direction/art-bible.md) | US-UX-014 |
 | UX-015 | Sem apresentação pré-partida | [art-bible](../03-art-direction/art-bible.md) | US-UX-015 |
 | UX-016 | Contagem inicial de 3 segundos | [art-bible](../03-art-direction/art-bible.md) | US-UX-016 |
@@ -212,6 +212,9 @@ Esta matriz registra requisitos aprovados do planejamento original, atualizados 
 | UX-031 | Volume geral | [art-bible](../03-art-direction/art-bible.md) | US-UX-031 |
 | UX-032 | Restaurar padrões com confirmação | [art-bible](../03-art-direction/art-bible.md) | US-UX-032 |
 | UX-033 | Abrir guia de controles por botão de ajuda com ícones de teclas | [art-bible](../03-art-direction/art-bible.md) | US-UX-033 |
+| UX-034 | Prévia 3D animada do personagem acompanha a cor escolhida | [art-bible](../03-art-direction/art-bible.md) | US-UX-034 |
+| UX-035 | Prontidão manual do convidado; seletor de cor em largura total com opções verticais | [art-bible](../03-art-direction/art-bible.md) | US-UX-035 |
+| UX-036 | Na entrada do site, carregar e exibir em tela cheia uma animação de 5 a 10 segundos com rebatidas e poderes. O golpe final revela o menu por fade, sem cartela de título | [art-bible](../03-art-direction/art-bible.md) | US-UX-036 |
 | TRN-001 | Quadra livre individual compartilhada com multiplayer | [training-mode](../02-game-design/training-mode.md) | US-TRN-001 |
 | TRN-002 | Simulação local reutiliza Game Core | [training-mode](../02-game-design/training-mode.md) | US-TRN-002 |
 | TRN-003 | Lançador automático com apenas velocidade configurável | [training-mode](../02-game-design/training-mode.md) | US-TRN-003 |

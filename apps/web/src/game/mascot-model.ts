@@ -1,63 +1,129 @@
 import * as THREE from "three";
 
-/** Rounded bean silhouette, centered on the animation torso pivot. */
+// A continuous dome and belly, sampled once for the body, face and cloth.
+const profile = new THREE.SplineCurve([
+  [0, -0.59], [0.17, -0.565], [0.32, -0.495], [0.435, -0.38],
+  [0.495, -0.24], [0.51, -0.09], [0.506, 0.05], [0.498, 0.19],
+  [0.496, 0.33], [0.497, 0.49], [0.473, 0.655], [0.414, 0.78],
+  [0.31, 0.89], [0.17, 0.962], [0, 0.99],
+].map(([radius, y]) => new THREE.Vector2(radius, y))).getPoints(56);
+
+const faceY = 0.316;
+const faceWidth = 0.295;
+const faceHeight = 0.247;
+const bandSlope = 0.115;
+
+function bodyRadius(y: number) {
+  const upper = profile.findIndex(point => point.y >= y);
+  const a = profile[upper - 1]!;
+  const b = profile[upper]!;
+  return THREE.MathUtils.lerp(a.x, b.x, (y - a.y) / (b.y - a.y));
+}
+
+function frontDepth(x: number, y: number) {
+  return Math.sqrt(bodyRadius(y) ** 2 - x * x);
+}
+
 export function createBeanBodyGeometry() {
-  const profile = [
-    [0, -0.59], [0.17, -0.568], [0.31, -0.51], [0.43, -0.4],
-    [0.49, -0.27], [0.505, -0.13], [0.494, 0.02], [0.466, 0.18],
-    [0.46, 0.37], [0.47, 0.52], [0.443, 0.68], [0.393, 0.8],
-    [0.31, 0.89], [0.21, 0.949], [0.11, 0.98], [0, 0.99],
-  ].map(([radius, y]) => new THREE.Vector2(radius, y));
-  const geometry = new THREE.LatheGeometry(profile, 32);
+  const geometry = new THREE.LatheGeometry(profile, 64);
+  const vertices = geometry.getAttribute("position");
+  // Bake soft contact shadows into the mesh, independent of shadow-map quality.
+  const colors: number[] = [];
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i);
+    const y = vertices.getY(i);
+    const d = Math.hypot(x / faceWidth, (y - faceY) / faceHeight);
+    const faceShadow = vertices.getZ(i) < 0 ? 0.35 * Math.exp(-(((d - 1) / 0.14) ** 2)) : 0;
+    const bandShadow = 0.38 * Math.exp(-(((y - 0.59 - x * bandSlope) / 0.04) ** 2));
+    const shade = (1 - faceShadow) * (1 - bandShadow) * (0.62 + 0.38 * THREE.MathUtils.smoothstep(y, -0.6, 0.05));
+    colors.push(shade, shade, shade);
+  }
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geometry.computeBoundingBox();
   return geometry;
 }
 
-/** Slightly darker sculpted rim behind the inset face panel. */
+// The visible hemisphere hugs the torso. The hidden half closes inside it.
+function faceShell(width: number, height: number, relief: number) {
+  const shell = new THREE.SphereGeometry(1, 48, 32);
+  const position = shell.getAttribute("position");
+  const colors: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    const v = position.getY(i);
+    const x = width * position.getX(i);
+    const y = faceY + height * v;
+    const z = position.getZ(i);
+    const shade = 0.78 + 0.22 * THREE.MathUtils.smoothstep(Math.abs(z), 0, 0.62);
+    colors.push(shade, shade ** 1.2, shade ** 1.5);
+    position.setXYZ(i, x, y, -frontDepth(x, y) - 0.004 + relief * z);
+  }
+  shell.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  shell.computeVertexNormals();
+  return shell;
+}
+
 export function createBeanFaceRimGeometry() {
-  const geometry = new THREE.SphereGeometry(1, 28, 20);
-  geometry.scale(0.31, 0.3, 0.04);
-  geometry.computeBoundingBox();
-  return geometry;
+  return faceShell(faceWidth + 0.009, faceHeight + 0.009, 0.014);
 }
 
-/** Cream oval face panel, slightly flattened to sit on the front of the body. */
 export function createBeanFaceGeometry() {
-  const geometry = new THREE.SphereGeometry(1, 28, 20);
-  geometry.scale(0.28, 0.27, 0.05);
-  geometry.computeBoundingBox();
-  return geometry;
+  return faceShell(faceWidth, faceHeight, 0.048);
 }
 
-/** Small upright oval eye used by the bean face. */
+export function beanEyePose(side: -1 | 1, gazeX = 0, gazeY = 0) {
+  const x = side * 0.085 + THREE.MathUtils.clamp(gazeX, -1, 1) * 0.035;
+  const y = 0.323 + THREE.MathUtils.clamp(gazeY, -1, 1) * 0.041;
+  const depth = frontDepth(x, y);
+  return {
+    position: [x, y, -depth - 0.048] as const,
+    yaw: -Math.atan2(x, depth),
+  };
+}
+
 export function createBeanEyeGeometry() {
-  const geometry = new THREE.SphereGeometry(1, 18, 14);
-  geometry.scale(0.043, 0.088, 0.032);
-  geometry.computeBoundingBox();
-  return geometry;
+  return new THREE.SphereGeometry(1, 28, 20).scale(0.039, 0.084, 0.025);
 }
 
-/** Soft cloth headband with a flat silhouette that wraps the bean's head. */
+/** Rounded hems and a broad flat woven center, fitted to the tilted dome. */
 export function createBeanHeadbandGeometry() {
-  // Wider cloth band reads clearly from the rear gameplay camera as well as in menus.
-  const geometry = new THREE.TorusGeometry(0.424, 0.096, 12, 48);
-  geometry.rotateX(Math.PI / 2);
-  geometry.scale(1, 1.13, 1);
-  geometry.rotateZ(0.075);
-  geometry.computeBoundingBox();
-  return geometry;
+  const section: [number, number][] = [
+    [-0.014, -0.079], [0.005, -0.091], [0.023, -0.09], [0.035, -0.08],
+    [0.04, -0.065], [0.041, -0.042], [0.041, -0.02], [0.041, 0],
+    [0.041, 0.02], [0.041, 0.042], [0.04, 0.065], [0.035, 0.08],
+    [0.023, 0.09], [0.005, 0.091], [-0.014, 0.079],
+  ];
+  const band = new THREE.LatheGeometry(section.map(([r, y]) => new THREE.Vector2(r, y)), 64);
+  const vertices = band.getAttribute("position");
+  const uv = band.getAttribute("uv");
+  for (let i = 0; i < vertices.count; i++) {
+    const angle = uv.getX(i) * Math.PI * 2;
+    const [offset, height] = section[i % section.length]!;
+    const y = height + 0.5 * bandSlope * Math.sin(angle);
+    const radius = bodyRadius(0.68 + y) + offset;
+    vertices.setXYZ(i, radius * Math.sin(angle), y, radius * Math.cos(angle));
+  }
+  band.computeVertexNormals();
+  band.computeBoundingBox();
+  return band;
+}
+
+export function createWristbandGeometry() {
+  return new THREE.LatheGeometry([
+    [0.066, -0.04], [0.101, -0.05], [0.115, -0.045], [0.122, -0.032],
+    [0.123, 0], [0.122, 0.032], [0.115, 0.045], [0.101, 0.05], [0.066, 0.04],
+  ].map(([r, y]) => new THREE.Vector2(r, y)), 28);
 }
 
 /** Subtle deterministic terrycloth weave for the mascot's white headband. */
 export function createTerryclothTexture() {
-  const size = 64;
+  const size = 128;
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const index = (y * size + x) * 4;
-      const loop = ((x * 13 + y * 7) % 11) < 3;
+      const loop = ((x + Math.floor(y / 3) * 2) % 4) < 2 && y % 3 !== 0;
       const fleck = ((x * 17 + y * 29) % 37) === 0;
-      const shade = fleck ? 218 : loop ? 255 : 244;
+      const shade = fleck ? 203 : loop ? 255 : 232;
       data[index] = shade;
       data[index + 1] = Math.min(255, shade - 1);
       data[index + 2] = Math.min(255, shade - 7);
@@ -67,7 +133,7 @@ export function createTerryclothTexture() {
   const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(3, 1);
+  texture.repeat.set(6, 0.5);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
@@ -77,31 +143,28 @@ export function createTerryclothTexture() {
 
 /** Structured low-top court shoe upper; the long axis points toward the net (-Z). */
 export function createBeanShoeGeometry() {
-  const stations = [
-    { z: 0.255, y: -0.018, rx: 0.025, ry: 0.03 },
-    { z: 0.235, y: -0.005, rx: 0.075, ry: 0.052 },
-    { z: 0.18, y: 0.004, rx: 0.13, ry: 0.077 },
-    { z: 0.08, y: 0.008, rx: 0.168, ry: 0.094 },
-    { z: -0.07, y: 0.006, rx: 0.18, ry: 0.092 },
-    { z: -0.17, y: -0.002, rx: 0.17, ry: 0.084 },
-    { z: -0.245, y: -0.012, rx: 0.135, ry: 0.069 },
-    { z: -0.275, y: -0.018, rx: 0.065, ry: 0.046 },
-  ];
-  return createShoeLoft(stations, 32, 3.4);
+  return createShoeLoft([
+    { z: 0.239, y: 0.022, rx: 0.012, ry: 0.027 },
+    { z: 0.229, y: 0.025, rx: 0.064, ry: 0.068 },
+    { z: 0.203, y: 0.031, rx: 0.112, ry: 0.089 },
+    { z: 0.158, y: 0.04, rx: 0.147, ry: 0.105 },
+    { z: 0.083, y: 0.045, rx: 0.16, ry: 0.111 },
+    { z: 0, y: 0.032, rx: 0.164, ry: 0.1 },
+    { z: -0.095, y: 0.015, rx: 0.176, ry: 0.081 },
+    { z: -0.165, y: 0.01, rx: 0.176, ry: 0.075 },
+    { z: -0.217, y: 0.008, rx: 0.161, ry: 0.071 },
+    { z: -0.263, y: 0.004, rx: 0.128, ry: 0.061 },
+    { z: -0.295, y: 0, rx: 0.074, ry: 0.045 },
+    { z: -0.307, y: -0.006, rx: 0.008, ry: 0.021 },
+  ], 32, 2.5);
 }
 
-/** Flat, slightly wider rubber outsole with a defined edge. */
 export function createBeanShoeSoleGeometry() {
   return createShoeLoft([
-    { z: 0.26, y: -0.071, rx: 0.035, ry: 0.018 },
-    { z: 0.235, y: -0.071, rx: 0.105, ry: 0.026 },
-    { z: 0.17, y: -0.071, rx: 0.145, ry: 0.028 },
-    { z: 0.06, y: -0.071, rx: 0.18, ry: 0.029 },
-    { z: -0.08, y: -0.071, rx: 0.19, ry: 0.029 },
-    { z: -0.19, y: -0.071, rx: 0.174, ry: 0.028 },
-    { z: -0.255, y: -0.071, rx: 0.14, ry: 0.024 },
-    { z: -0.285, y: -0.071, rx: 0.07, ry: 0.018 },
-  ], 32, 4.4);
+    [0.249, 0.012], [0.242, 0.059], [0.214, 0.112], [0.165, 0.155],
+    [0.08, 0.172], [0, 0.174], [-0.095, 0.187], [-0.165, 0.187],
+    [-0.22, 0.173], [-0.267, 0.141], [-0.305, 0.082], [-0.318, 0.012],
+  ].map(([z, rx]) => ({ z: z!, rx: rx!, y: -0.055, ry: 0.035 })), 32, 4.5);
 }
 
 function createShoeLoft(
@@ -113,7 +176,7 @@ function createShoeLoft(
   const uvs: number[] = [];
   const indices: number[] = [];
   stations.forEach((station, ring) => {
-    for (let segment = 0; segment <= radialSegments; segment += 1) {
+    for (let segment = 0; segment < radialSegments; segment += 1) {
       const angle = (segment / radialSegments) * Math.PI * 2;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
@@ -121,31 +184,176 @@ function createShoeLoft(
       const x = Math.sign(cos) * Math.pow(Math.abs(cos), exponent);
       const y = Math.sign(sin) * Math.pow(Math.abs(sin), exponent);
       positions.push(x * station.rx, station.y + y * station.ry, station.z);
-      uvs.push(segment / radialSegments, ring / (stations.length - 1));
-      if (ring < stations.length - 1 && segment < radialSegments) {
-        const a = ring * (radialSegments + 1) + segment;
-        const b = a + radialSegments + 1;
-        indices.push(a, b, a + 1, a + 1, b, b + 1);
+      // Project the same two stripes onto both curved sides of the upper.
+      uvs.push((station.z + 0.32) / 0.6, (station.y + y * station.ry + 0.1) / 0.3);
+      if (ring < stations.length - 1) {
+        const a = ring * radialSegments + segment;
+        const b = ring * radialSegments + (segment + 1) % radialSegments;
+        indices.push(a, a + radialSegments, b, b, a + radialSegments, b + radialSegments);
       }
     }
   });
+  // Close the toe and heel when the avatar rotates past the camera.
+  for (const ring of [0, stations.length - 1]) {
+    const station = stations[ring]!;
+    const center = positions.length / 3;
+    positions.push(0, station.y, station.z);
+    uvs.push((station.z + 0.32) / 0.6, (station.y + 0.1) / 0.3);
+    for (let i = 0; i < radialSegments; i++) {
+      const a = ring * radialSegments + i;
+      const b = ring * radialSegments + (i + 1) % radialSegments;
+      if (ring === 0) indices.push(center, a, b);
+      else indices.push(center, b, a);
+    }
+  }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  const normals = geometry.getAttribute("normal");
+  for (let i = 0; i < radialSegments; i++) {
+    normals.setXYZ(i, 0, 0, 1);
+    normals.setXYZ((stations.length - 1) * radialSegments + i, 0, 0, -1);
+  }
   geometry.computeBoundingBox();
   return geometry;
 }
 
-/** Soft palm and short, rounded fingers for the racket grip. */
-export function createMascotPalmGeometry() {
-  const geometry = new THREE.SphereGeometry(1, 18, 14);
-  geometry.scale(0.105, 0.09, 0.072);
-  geometry.computeBoundingBox();
-  return geometry;
+export const GRIP_WRIST = new THREE.Vector3(0, 0.023, 0.1);
+
+// The Bean faces -Z. His left arm is at -X and his racket arm is at +X.
+export type HandSide = "left" | "right";
+
+export function createMascotPalmGeometry(side: HandSide) {
+  if (side === "left") {
+    // A continuous wrist and palm. The knuckles widen and flatten toward the digits.
+    const sections = [
+      new THREE.Vector3(0, -0.147, 0),
+      new THREE.Vector3(0.055, -0.142, 0.023),
+      new THREE.Vector3(0.088, -0.123, 0.038),
+      new THREE.Vector3(0.101, -0.087, 0.052),
+      new THREE.Vector3(0.094, -0.05, 0.064),
+      new THREE.Vector3(0.081, -0.01, 0.073),
+      new THREE.Vector3(0.079, 0.03, 0.075),
+      new THREE.Vector3(0.066, 0.06, 0.062),
+      new THREE.Vector3(0, 0.075, 0),
+    ];
+    const rings = new THREE.CatmullRomCurve3(sections).getPoints(32);
+    const palm = new THREE.LatheGeometry(rings.map(r => new THREE.Vector2(r.x, r.y)), 32);
+    const vertices = palm.getAttribute("position");
+    for (let i = 0; i < vertices.count; i++) {
+      const r = rings[i % rings.length]!;
+      const angle = palm.getAttribute("uv").getX(i) * Math.PI * 2;
+      const x = vertices.getX(i);
+      const arch = THREE.MathUtils.smoothstep(-r.y, 0.03, 0.12);
+      vertices.setY(i, r.y + arch * x * 0.065);
+      vertices.setZ(i, r.z * Math.cos(angle) + arch * (0.009 - 1.4 * x * x));
+    }
+    palm.computeVertexNormals();
+    return palm;
+  }
+
+  const palm = new THREE.SphereGeometry(1, 32, 24);
+  const vertices = palm.getAttribute("position");
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i);
+    const y = vertices.getY(i);
+    const z = vertices.getZ(i);
+    vertices.setXYZ(i, x * 0.092, 0.05 + y * (0.116 + 0.012 * x), 0.085 + z * 0.063 - 0.016 * x);
+  }
+  palm.computeVertexNormals();
+  return palm;
 }
 
-export function createMascotFingerGeometry() {
-  return new THREE.CapsuleGeometry(0.022, 0.075, 4, 8);
+type Point = [number, number, number];
+
+/** Sweep a tapered, closed fingertip along a bent knuckle path. */
+function roundedDigit(path: Point[], radius: number, taper = 0.18) {
+  const curve = new THREE.CatmullRomCurve3(path.map(point => new THREE.Vector3(...point)));
+  const rings = 24;
+  const sides = 16;
+  const capLength = radius / curve.getLength();
+  const frames = curve.computeFrenetFrames(4 * rings, false);
+  const digit = new THREE.SphereGeometry(1, sides, rings);
+  const vertices = digit.getAttribute("position");
+  const p = new THREE.Vector3();
+  for (let ring = 0; ring <= rings; ring++) {
+    // Sample the hemispherical ends more densely than the straight phalanges.
+    const fraction = ring / rings;
+    const t = (1 - Math.cos(Math.PI * fraction)) / 2;
+    const center = curve.getPointAt(t);
+    const frame = Math.round(t * 4 * rings);
+    const cap = Math.min(1, t / capLength, (1 - t) / capLength);
+    const thickness = radius * (1 - t * taper) * Math.sqrt(1 - (1 - cap) ** 2);
+    for (let j = 0; j <= sides; j++) {
+      const angle = -j * Math.PI * 2 / sides;
+      p.copy(center)
+        .addScaledVector(frames.normals[frame]!, Math.cos(angle) * thickness)
+        .addScaledVector(frames.binormals[frame]!, Math.sin(angle) * thickness);
+      vertices.setXYZ(ring * (sides + 1) + j, p.x, p.y, p.z);
+    }
+  }
+  digit.computeVertexNormals();
+  // Duplicate vertices on the UV seam should shade as one continuous finger.
+  const normals = digit.getAttribute("normal");
+  for (let ring = 0; ring <= rings; ring++) {
+    const start = ring * (sides + 1);
+    const end = start + sides;
+    if (ring === 0 || ring === rings) {
+      p.copy(frames.tangents[ring * 4]!).multiplyScalar(ring === 0 ? -1 : 1);
+      for (let j = start; j <= end; j++) normals.setXYZ(j, p.x, p.y, p.z);
+      continue;
+    }
+    p.fromBufferAttribute(normals, start).add(new THREE.Vector3().fromBufferAttribute(normals, end)).normalize();
+    normals.setXYZ(start, p.x, p.y, p.z);
+    normals.setXYZ(end, p.x, p.y, p.z);
+  }
+  return digit;
+}
+
+/** Index through little finger, then the opposing thumb. */
+export function createMascotFingers(side: HandSide) {
+  if (side === "left") {
+    // In the resting pose the palm faces -Z and the fingertips point down.
+    // The little finger curls more than the index as the hand relaxes.
+    const fingers = [
+      { x: -0.067, length: 0.234, curl: 0.036, radius: 0.027 },
+      { x: -0.02, length: 0.252, curl: 0.045, radius: 0.028 },
+      { x: 0.028, length: 0.233, curl: 0.055, radius: 0.026 },
+      { x: 0.071, length: 0.199, curl: 0.061, radius: 0.022 },
+    ].map(({ x, length, curl, radius }) => roundedDigit([
+      [x * 0.81, -0.067, 0.01],
+      [x, -0.119, 0.009],
+      [x * 1.05, -length * 0.73, 0.001],
+      [x * 1.08, -length * 0.91, -curl * 0.45],
+      [x * 1.06, -length, -curl],
+    ], radius));
+    fingers.push(roundedDigit([
+      [-0.032, -0.032, -0.006], [-0.073, -0.057, -0.022],
+      [-0.101, -0.084, -0.044], [-0.122, -0.11, -0.063],
+      [-0.128, -0.143, -0.077],
+    ], 0.038, 0.34));
+    return fingers;
+  }
+
+  // The handle runs along +Y. The right index sits nearest the strings.
+  // Round the knuckles over +X and stagger the tips on the other side.
+  const fingers = [
+    { y: 0.13, radius: 0.031, reach: 0.018 },
+    { y: 0.075, radius: 0.032, reach: 0.035 },
+    { y: 0.022, radius: 0.03, reach: 0.021 },
+    { y: -0.024, radius: 0.026, reach: -0.003 },
+  ].map(({ y, radius, reach }) => roundedDigit([
+    [0.008, y - 0.009, 0.092], [0.055, y, 0.057],
+    [0.056, y, -0.005], [0.027, y - 0.005, -0.049],
+    [-0.029, y - 0.013, -0.052], [-0.055, y - 0.016, -0.034],
+    [-0.06, y - 0.017, reach],
+  ], radius, 0.15));
+  fingers.push(roundedDigit([
+    [-0.015, 0.058, 0.085], [-0.059, 0.078, 0.055],
+    [-0.076, 0.098, 0.01], [-0.073, 0.098, -0.048],
+    [-0.041, 0.083, -0.083], [0.024, 0.047, -0.086],
+  ], 0.041, 0.28));
+  return fingers;
 }

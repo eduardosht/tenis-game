@@ -1,0 +1,114 @@
+.lobby-powers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(2px, .45vw, 8px);
+}
+.lobby-powers button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 3px;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  color: #173d32;
+  font: 800 clamp(.68rem, .85vw, .8rem)/1.15 var(--font-ui);
+  cursor: pointer;
+}
+.lobby-powers button:is(:hover, :focus-visible) { background: #def18e; }
+.lobby-powers button span {
+  position: relative;
+  width: min(100%, 54px);
+  aspect-ratio: 1;
+  border-radius: 8px;
+  box-shadow: 0 2px 5px #0b312a40;
+}
+.lobby-powers .power-icon { border-radius: inherit; }
+.lobby-powers kbd {
+  position: absolute;
+  left: -3px;
+  bottom: -3px;
+  min-width: 18px;
+  padding: 1px 3px;
+  border-radius: 5px;
+  border: 1px solid #fffbea;
+  background: #123a30;
+  color: #fffbea;
+  font: 850 12px/1.2 var(--font-data);
+}
+.ability-dialog {
+  width: min(640px, 94vw);
+  max-height: 94dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #a5c383;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #103f31, #07271f);
+  color: #fff9ed;
+  box-shadow: 0 20px 60px #05180f80;
+  overscroll-behavior: contain;
+}
+.ability-dialog::backdrop { background: #061e19a8; backdrop-filter: blur(5px); }
+.ability-content { display: grid; gap: 16px; padding: clamp(14px, 3vw, 24px); }
+.ability-dialog header, .ability-shortcuts, .ability-dialog button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ability-dialog header .power-icon { width: 54px; height: 54px; border-radius: 10px; }
+.ability-dialog h2 {
+  margin: 0 0 4px;
+  color: #fff9ed;
+  font: italic 900 clamp(1.25rem, 4vw, 2rem)/1.05 var(--font-display);
+  text-transform: uppercase;
+}
+.ability-dialog header span { color: #d3f575; font-size: .86rem; font-weight: 700; }
+.ability-dialog p { margin: 0; color: #fff9ed; font-size: .98rem; line-height: 1.48; }
+.ability-dialog video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #061c17;
+  border-radius: 12px;
+}
+.ability-dialog button {
+  justify-content: center;
+  padding: 0;
+  gap: 6px;
+  height: 40px;
+  border: 1px solid #ffffff4a;
+  border-radius: 10px;
+  color: inherit;
+  background: #ffffff0d;
+  cursor: pointer;
+  font-weight: 800;
+}
+.ability-dialog header button { flex: 0 0 40px; margin-left: auto; font: 700 26px/1 var(--font-ui); }
+.ability-dialog button:enabled:is(:hover, :focus-visible) { color: #113b2b; background: #d3f575; }
+.ability-shortcuts { justify-content: center; gap: 10px; font-size: .9rem; flex-wrap: wrap; }
+.ability-shortcuts button { width: 62px; height: 48px; gap: 4px; }
+.ability-shortcuts button.is-active { color: #113b2b; border-color: #d3f575; background: #d3f575; }
+.ability-shortcuts button[draggable="true"] { cursor: grab; }
+.ability-shortcuts button[draggable="true"]:active { cursor: grabbing; }
+.ability-shortcuts .power-icon { width: 25px; height: 25px; }
+.ability-shortcuts kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid #fffbea;
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  background: #fffbea;
+  color: #123a30;
+  font: 850 13px/1 var(--font-data);
+}
+.ability-shortcuts button.is-active kbd { border-color: #123a30; background: #123a30; color: #fffbea; }
+@media (max-width: 560px) {
+  .ability-dialog header .power-icon { display: none; }
+  .ability-shortcuts { gap: 6px; }
+  .ability-shortcuts button { flex: 1 1 48px; }
+  .ability-shortcuts .power-icon { width: 20px; height: 20px; }
+}

@@ -1,6 +1,20 @@
 # Backlog rastreável
 
-## Estado do backlog - 2026-12-19
+## Estado do backlog - 2026-12-20
+
+**US-UX-004, US-UX-005 e US-UX-031 — Sons dos botões e avisos de erro.** Implementados na branch local o toque de seleção e o de retorno. O diálogo de erro segue o tema claro (US-UX-002), com painel creme, fundo levemente desfocado, título, orientação e **OK**. Ao fechar o aviso, o foco volta ao campo de nick ou convite pendente. Ver [roteiro manual](manual-playtest.md) e [validação](e2e-validation.md). Aguardando avaliação e publicação.
+
+**US-ART-024, US-ART-025 e US-UX-031 — Música fora da quadra.** Faixa instrumental original implementada localmente no menu e no lobby, com volume independente e silêncio persistente. A abertura mantém o áudio próprio. Treino e partida permanecem sem música. Ver [roteiro de escuta](manual-playtest.md) e [validação](e2e-validation.md). Aguardando avaliação auditiva do responsável e publicação.
+
+**US-ART-004 e US-ART-005 — Modelo do Bean.** Após a revisão baseada nas ilustrações do menu e das salas, a terceira revisão local corrige a anatomia das mãos e as proporções dos dedos no lobby, no treino, na partida online e nos dois formatos da abertura. O Bean mantém a raquete na mão direita em todos os planos. Os pontos de contato, as regras e a simulação permanecem iguais. Os cinco clipes individuais de habilidades preservam a versão anterior. Ver [roteiro de revisão](manual-playtest.md) e [registro dos testes](e2e-validation.md). Aguardando avaliação visual e publicação.
+
+**US-UX-036 — Abertura animada do site.** Segunda montagem implementada na branch local. Nos dois cortes de 8,6 segundos, os Beans trocam sete golpes e usam os cinco poderes. A abertura inclui carregamento, reprodução em tela cheia, som opcional e opção de pular. O smash final revela o menu por fade, sem repetir o título em uma cartela. A entrada direta por convite foi preservada. Ver [validação local](e2e-validation.md) e [roteiro de revisão](manual-playtest.md). Aguarda avaliação do responsável e publicação.
+
+A revisão local AUD-012 inclui 15 sons originais para a arena, os golpes, os poderes e a arbitragem. A versão de 20/12 reduz o vento, acrescenta conversas distantes e traz duas reações de surpresa da torcida. Confira o [registro de validação](e2e-validation.md) e o [roteiro de escuta](manual-playtest.md). A avaliação auditiva da mixagem continua pendente.
+
+Na branch local, a sala de espera já apresenta um vídeo por poder em **Habilidades** (US-UX-013). A seção mantém os cinco atalhos reordenáveis de EP-21. A [validação local](e2e-validation.md) inclui 12 cenários de interface multiplayer no Chrome. A revisão ainda não foi publicada.
+
+Após a publicação `20261219152839`, a branch `codex/online-jump-colors-audio` registra novo trabalho solicitado em 19/12: salto no modo online, seleção de cor no lobby e reforço dos sons de partida. A implementação mantém a simulação e a Stamina autoritativas no servidor e não altera o placar ou cooldowns. A validação final local passou Vitest (206), typecheck (10/10), build (6/6), o cenário de dois clientes (1/1 após a revisão final do seletor de cor) e `git diff --check`. Uma suíte E2E serial anterior passou 20 cenários; 9 de carga foram ignorados pela configuração. Falta a escuta manual dos novos níveis/cues. Esta branch ainda não está publicada.
 
 O rebrand e a versão publicada foram aceitos. Em 18/12/2026, o responsável abriu a revisão de áudio (AUD-010) e solicitou correções de fluidez visual do rival, guia de controles e recurso único de Stamina. Esses itens foram integrados na PR #7, passaram nos CI #54/#55 e foram publicados na HostGator como release `20261219152839` a partir do SHA `bc3e968f5193b184a82db0b76b1d5e8e7ccaff67`. A validação manual da movimentação em partida online real fica pendente com o responsável; a revisão auditiva continua adiada. As 33 caixas do plano anterior mantêm suas disposições históricas. O estado de produção está em [current-release.md](../00-governance/current-release.md).
 
@@ -743,12 +757,12 @@ Como participante ou responsável pelo sistema, quero que catálogo inicial Curv
 - Aceite: Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash e Poison Shot; nenhuma regressão nos requisitos relacionados.
 
 
-#### US-ABL-002 — Três habilidades equipáveis
-Como participante ou responsável pelo sistema, quero que três habilidades equipáveis, para cumprir a especificação ABL-002.
+#### US-ABL-002 — Cinco habilidades equipadas simultaneamente (atualizado por DEC-ABL-017)
+Como participante, quero que os cinco poderes estejam equipados em toda partida online, para poder usar o catálogo completo.
 - TASK-ABL-002-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/abilities.md`.
 - TASK-ABL-002-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ABL-002-03: revisar integração e registrar evidência de aceite.
-- Aceite: Três habilidades equipáveis; nenhuma regressão nos requisitos relacionados.
+- Aceite: todos os cinco poderes estão equipados; as teclas 1–5 podem ser reordenadas; nenhuma partida pode desligar poderes; custos, cooldowns, efeitos e validação autoritativa permanecem iguais.
 
 
 #### US-ABL-003 — Sem restrição por categoria
@@ -855,12 +869,13 @@ Como participante ou responsável pelo sistema, quero que todos efeitos encerrad
 - Aceite: Todos efeitos encerrados ao fim do ponto; nenhuma regressão nos requisitos relacionados.
 
 
-#### US-ABL-016 — Criador pode desativar poderes
-Como participante ou responsável pelo sistema, quero que criador pode desativar poderes, para cumprir a especificação ABL-016.
+#### US-ABL-016 — Criador pode desativar poderes (supersedido por DEC-ABL-017)
+Como participante ou responsável pelo sistema, quero poderes sempre ativos em toda partida, para manter o catálogo multiplayer completo.
 - TASK-ABL-016-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/02-game-design/abilities.md`.
 - TASK-ABL-016-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ABL-016-03: revisar integração e registrar evidência de aceite.
-- Aceite: Criador pode desativar poderes; nenhuma regressão nos requisitos relacionados.
+- Status: comportamento anterior removido conforme DEC-ABL-017.
+- Aceite vigente: o criador não consegue desligar poderes; todos os cinco estão equipados.
 
 
 ## EP-08 — time-slow
@@ -1353,6 +1368,7 @@ Como participante ou responsável pelo sistema, quero que bean arredondado compa
 
 
 #### US-ART-005 — Olhos e boca com expressões simples
+- Revisão visual de 20/12/2026. Conferir o encaixe dos olhos com o painel creme durante rotações e mudanças de direção do olhar. A identidade do Bean sem boca foi preservada.
 Como participante ou responsável pelo sistema, quero que olhos e boca com expressões simples, para cumprir a especificação ART-005.
 - TASK-ART-005-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-005-02: criar teste de cenário válido e cenário inválido/limite aplicável.
@@ -1656,12 +1672,13 @@ Como participante ou responsável pelo sistema, quero que botão copiar link, pa
 - Aceite: Botão copiar link; nenhuma regressão nos requisitos relacionados.
 
 
-#### US-UX-013 — Painel de detalhes de habilidade ao selecionar
-Como participante ou responsável pelo sistema, quero que painel de detalhes de habilidade ao selecionar, para cumprir a especificação UX-013.
-- TASK-UX-013-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
-- TASK-UX-013-02: criar teste de cenário válido e cenário inválido/limite aplicável.
-- TASK-UX-013-03: revisar integração e registrar evidência de aceite.
-- Aceite: Painel de detalhes de habilidade ao selecionar; nenhuma regressão nos requisitos relacionados.
+#### US-UX-013 — Demonstrações dos poderes na sala
+Como jogador, quero ver um exemplo de cada habilidade antes de entrar na quadra.
+
+- [x] Exibir os cinco atalhos em uma linha abaixo do texto da seção e abrir um modal com título, descrição e demonstração do poder escolhido.
+- [x] Integrar cinco clipes locais, manter a troca de teclas antes da prontidão e permitir a consulta depois de confirmar.
+- [x] Permitir trocar de demonstração por keycaps numeradas sem fechar o modal e reordenar os atalhos no próprio modal com arraste ou setas.
+- [x] Validar a reprodução, o foco de teclado, a preferência por movimento reduzido e a troca de atalhos em dois clientes. Ver [registro de execução](e2e-validation.md) e [roteiro manual](manual-playtest.md).
 
 
 #### US-UX-014 — Reordenar atalhos de poderes
@@ -2367,7 +2384,7 @@ Como participante ou responsável pelo sistema, quero que contratos, critérios 
 
 - [x] **Disposto em 15/12/2026:** duas sessões locais e o movimento visual passaram. Playtest subjetivo de swing, bola/rastro e feedback sonoro foi adiado, pois a captura de áudio não está disponível e o jogo atual foi declarado final.
 - [x] **Disposto em 15/12/2026:** Chrome passou nos testes de gesto, volume, silêncio, persistência e encerramento. Edge e Firefox não foram executados e ficam adiados.
-- [x] **Concluído:** áudio ambiente por cenário e ausência de música estão implementados. E2E confirma início após gesto e parada ao sair do treino e multiplayer; a avaliação auditiva continua separada.
+- [x] **Concluído:** áudio ambiente por cenário e ausência de música em quadra estão implementados. E2E confirma início após gesto e parada ao sair do treino e multiplayer; a avaliação auditiva continua separada.
 - [x] **Descartado em 15/12/2026:** lazy loading e separação de Rapier já foram implementados. Não há orçamento aprovado de bytes ou tempo de carregamento. Manter os resultados e avisos registrados em [e2e-validation.md](e2e-validation.md).
 
 ### Diagnostico dos chunks 3D - 2026-12-10
@@ -2446,6 +2463,16 @@ A versão atual inclui efeitos e torcida com volumes separados, silêncio global
   - [x] Mantidos os sons existentes de Perfect/Good/Miss e a ambiência de torcida. Nenhum asset ou dependência nova.
   - [ ] Escuta manual para aprovar volume, distinção dos cues e emenda do loop antes de concluir/publicar.
 
+- [x] **AUD-011 — ambientação e efeitos de partida, solicitado em 19/12/2026:** reforçada a ambiência de público já licenciada, mantidos aplausos por ponto/game/set/partida, rebatida Perfect combina amostra de impacto e destaque tonal, e cada ponto recebe apito sintético de arbitragem. Web Audio usa síntese e os arquivos existentes; nenhuma dependência ou asset de terceiros foi adicionado. Mapeamento e limites têm cobertura unitária. A escuta manual dos níveis e do timbre continua pendente antes de publicar.
+
+- [x] **AUD-012 — Sons da quadra e das ações dos poderes.** O ambiente estéreo começa no treino e na partida após o gesto de entrada. A rebatida perfeita, o erro e o contato da raquete adversária têm sons próprios. O apito acompanha cada ponto confirmado, inclusive os que encerram game, set ou partida. A torcida reage após o apito com intensidade crescente.
+  - [x] Diferenciar preparação e voo de Curve Shot, ativação e transferência de Poison Shot, recuperação, deslocamento do Flash Dash e relógio de Time Slow com o ambiente desacelerado.
+  - [x] Cobrir no Chrome a saída durante Time Slow e a sequência de saque com curva, contato remoto e pontuação em duas sessões.
+  - [x] Após o relato de zumbido, substituir o fundo contínuo de vozes por brisa leve com quatro murmúrios espaçados. A nova faixa ficou cerca de 7 dB mais baixa.
+  - [x] Em 20/12, reduzir mais o vento e alternar conversas distantes sem idioma identificável. Tocar uma reação de surpresa discreta da torcida quando o jogador acerta uma bola com poder ou mergulho.
+  - [x] Sobrepor falas de quatro grupos na arquibancada para criar um murmúrio coletivo discreto durante a partida.
+  - [ ] Concluir a escuta de AUD-010 com a nova mixagem.
+
 ### Tarefas de pesquisa e integracao
 
 - TASK-AUD-001: mapear bibliotecas de audio compatíveis com navegadores e Three.js, avaliando Web Audio API, Howler.js e alternativas mantidas.
@@ -2453,3 +2480,18 @@ A versão atual inclui efeitos e torcida com volumes separados, silêncio global
 - TASK-AUD-003: definir catalogo de eventos, prioridades, variacoes, volumes, atenuacao e limitacao de repeticoes.
 - TASK-AUD-004: prototipar selecao de efeitos existentes para passos, raquete, quique, rede, publico e aplausos, sem produzir sons originais.
 - TASK-AUD-005: documentar origem, licenca, atribuicao e processo de atualizacao de cada arquivo incorporado.
+
+## EP-20 — Salto e cores na partida online
+
+- [x] **MOV-ONLINE-001 — salto autoritativo:** Espaço envia `jump` somente durante o ponto; o servidor verifica chão e Stamina, integra o arco com a gravidade configurada, replica a altura e a usa na janela vertical de contato. Mergulho continua indisponível online. Unidade cobre custo, bloqueio no ar e aterrissagem; E2E verifica salto em ambas as telas.
+- [x] **CHR-ONLINE-001 — cor escolhida no lobby:** opções azul/vermelha, seleção guardada pelo servidor e replicada aos dois clientes. A mesma cor é permitida quando escolhida pelos dois usuários. E2E verifica a mesma associação de jogador/cor nos dois clientes antes e durante a partida.
+- [x] **UX-034 — prévia animada da cor:** o seletor mostra apenas a miniatura 3D do personagem e as amostras de cor; o mesmo modelo Bean gira 360° em sete segundos, atualiza a cor sem recriar a cena e respeita movimento reduzido. E2E verifica que a prévia acompanha a escolha local; revisão visual manual pela responsável continua pendente.
+- A PR/branch permanece sem publicação até validação dos gates e revisão do responsável.
+
+## EP-21 — Cinco poderes e prontidão do convidado
+
+- [x] **ABL-002 / DEC-ABL-017:** todos os cinco poderes ficam equipados ao mesmo tempo; teclas 1–5 reordenáveis; sem opção de desligar poderes. Custos, cooldowns e regras permanecem inalterados. Loadout, slots e configuração são validados pelo servidor; protocolo atualizado para v2.
+- [x] **UX-035 / DEC-UX-035:** convidado não fica pronto automaticamente e recebe somente a ação **Estou pronto**; ao confirmar, a ação some. Início continua exclusivo do anfitrião e a frase genérica de espera foi removida.
+- [x] **UX-035:** seletor de cor usa toda a largura do cartão, com as opções em coluna ao lado da miniatura 3D.
+- [x] Testes unitários e documentação atualizados; Vitest 207/207, typecheck 10/10, build 6/6 e E2E multiplayer Chromium 11/11. O E2E ativa Poison Shot pela tecla 5 nos dois clientes. `local-rooms.spec.ts` executou sem cenários por exigir `LOCAL_MATCH_PROBE` e script de carga específicos; ver [registro](e2e-validation.md).
+- Sem autorização de publicação nesta etapa; validar em `http://localhost:5173`.

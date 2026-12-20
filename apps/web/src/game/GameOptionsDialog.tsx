@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { setAmbienceVolume, setMuted, setCrowdVolume, getGameSoundVolume, setGameSoundVolume } from "./game-audio";
+import { DEFAULT_MUSIC_VOLUME, setMusicVolume, setAmbienceVolume, setMuted, setCrowdVolume, getGameSoundVolume, setGameSoundVolume } from "./game-audio";
 
 const VOLUME_KEY = "tennis-duel-sfx-volume";
 const MOTION_KEY = "tennis-duel-reduce-motion";
@@ -14,6 +14,7 @@ function readStoredVolume() {
 }
 
 const AMBIENCE_KEY = "tennis-duel-ambience-volume";
+const MUSIC_KEY = "tennis-duel-music-volume";
 const CROWD_KEY = "tennis-duel-crowd-volume";
 const MUTE_KEY = "tennis-duel-muted";
 
@@ -26,6 +27,7 @@ export function restoreAudioPreferences() {
   setGameSoundVolume(readStoredVolume() / 100);
   setCrowdVolume(readChannel(CROWD_KEY, 68) / 100);
   setAmbienceVolume(readChannel(AMBIENCE_KEY, 35) / 100);
+  setMusicVolume(readChannel(MUSIC_KEY, DEFAULT_MUSIC_VOLUME * 100) / 100);
   setMuted(localStorage.getItem(MUTE_KEY) === "true");
 }
 
@@ -36,6 +38,7 @@ function readReducedMotion() {
 export function GameOptionsDialog({ onClose }: { onClose: () => void }) {
   const [crowd, updateCrowd] = useState(() => readChannel(CROWD_KEY, 68));
   const [ambience, updateAmbience] = useState(() => readChannel(AMBIENCE_KEY, 35));
+  const [music, updateMusic] = useState(() => readChannel(MUSIC_KEY, DEFAULT_MUSIC_VOLUME * 100));
   const [silent, updateSilent] = useState(() => localStorage.getItem(MUTE_KEY) === "true");
   const [volume, setVolume] = useState(readStoredVolume);
   const [reducedMotion, setReducedMotion] = useState(readReducedMotion);
@@ -80,7 +83,7 @@ export function GameOptionsDialog({ onClose }: { onClose: () => void }) {
         <label className="game-option-volume">
           <span><strong>Efeitos sonoros</strong><output>{volume}%</output></span>
           <input aria-label="Volume dos efeitos sonoros" type="range" min="0" max="100" step="1" value={volume} onChange={(event) => updateVolume(Number(event.target.value))} />
-          <small>Volume dos sons de rebatida, erro e quique.</small>
+          <small>Botões, golpes, bola, passos, poderes e apito.</small>
         </label>
         <label className="game-option-volume">
           <span><strong>Torcida</strong><output>{crowd}%</output></span>
@@ -96,6 +99,14 @@ export function GameOptionsDialog({ onClose }: { onClose: () => void }) {
             updateAmbience(target.valueAsNumber);
             setAmbienceVolume(target.valueAsNumber / 100);
             localStorage.setItem(AMBIENCE_KEY, target.value);
+          }} />
+        </label>
+        <label className="game-option-volume">
+          <span><strong>Música do menu e lobby</strong><output>{music}%</output></span>
+          <input aria-label="Volume da música" type="range" value={music} onChange={({ target }) => {
+            updateMusic(target.valueAsNumber);
+            setMusicVolume(target.valueAsNumber / 100);
+            localStorage.setItem(MUSIC_KEY, target.value);
           }} />
         </label>
         <label className="game-option-toggle">

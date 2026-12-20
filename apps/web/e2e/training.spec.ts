@@ -1,3 +1,5 @@
+import { openMenu } from "./open-menu";
+import { sampleAttribute, watchArenaAudio } from "./arena-audio";
 import { expect, test, type Page } from "@playwright/test";
 import { trainingDefaults } from "@tennis-duel/game-config";
 import type { TrainingTestSnapshot } from "../src/game/training-test-api";
@@ -41,7 +43,7 @@ async function sampleGaitMotionRanges(
 
 test("training opens a controls guide from the help button and keeps stamina above powers", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto("/?e2e=1");
+  await openMenu(page, "/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
 
   const helpButton = page.getByRole("button", { name: "Ajuda: como jogar" });
@@ -287,7 +289,7 @@ async function assertCharacterVisible(page: Page) {
 test("desktop training HUD controls do not overlap the settings panel", async ({ page }) => {
   for (const viewport of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(viewport);
-    await page.goto("/");
+    await openMenu(page);
     await page.getByRole("button", { name: /Treino/i }).click();
     await expect(page.locator(".training-panel")).toBeVisible();
     await expect(page.getByRole("button", { name: "Ajuda: como jogar" })).toBeVisible();
@@ -314,7 +316,7 @@ test("desktop training HUD controls do not overlap the settings panel", async ({
 });
 
 test("robot training mode starts from the opponent side and shows the robot", async ({ page }) => {
-  await page.goto("/?e2e=1");
+  await openMenu(page, "/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
   await expect(page.getByRole("group", { name: "Modo de treino" })).toBeVisible();
   await page.getByText("Partida contra robô", { exact: true }).click();
@@ -358,7 +360,7 @@ test("robot training mode starts from the opponent side and shows the robot", as
 });
 
 test("serve mode waits for the player's charged serve", async ({ page }) => {
-  await page.goto("/?e2e=1");
+  await openMenu(page, "/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
   await page.getByText("Saque", { exact: true }).click();
   await expect(page.locator(".countdown-overlay")).toBeHidden({ timeout: 8_000 });
@@ -451,7 +453,7 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
     }
   });
 
-  await page.goto("/?e2e=1");
+  await openMenu(page, "/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
   const countdown = page.locator(".countdown-overlay");
   await expect(countdown).toBeVisible();
@@ -738,7 +740,7 @@ test("training countdown, WASD movement, launcher and physics stay active", asyn
   await expect(page.locator(".training-score div").first().locator("strong")).not.toHaveText("0", {
     timeout: 7_000,
   });
-  await expect(page.locator(".training-error")).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   expect(await readTrainingSnapshot(page)).toMatchObject({ status: "ready", error: null });
   expect(uncaughtErrors).toEqual([]);
   expect(failedResponses).toEqual([]);
@@ -749,7 +751,7 @@ test("a timed training return clears the net into the opponent's half", async ({
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  await page.goto("/?e2e=1");
+  await openMenu(page, "/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
   await expect
     .poll(async () => readTrainingSnapshot(page))
@@ -807,7 +809,7 @@ test("middle click prepares a high smash and returns the ball with extra power",
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  await page.goto("/?e2e=1");
+  await openMenu(page, "/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
   await expect
     .poll(async () => readTrainingSnapshot(page))
@@ -956,7 +958,8 @@ test("middle click prepares a high smash and returns the ball with extra power",
 });
 
 test("Space jumps and F automatically plays a low dive shot with stamina and recovery", async ({ page }) => {
-  await page.goto("/?e2e=1");
+  await page.addInitScript(watchArenaAudio);
+  await openMenu(page, "/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
   await expect
     .poll(async () => readTrainingSnapshot(page))
@@ -985,6 +988,8 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
     .poll(async () => (await readTrainingSnapshot(page))?.playerMotion?.phase)
     .toBe("grounded");
 
+  const surprise = await sampleAttribute(page, "crowd-oh");
+  await expect(page.locator("html")).not.toHaveAttribute(surprise, /^[01]$/);
   const diveState = await page.evaluate(async ({ maxContactHeight, ballRadius, maxRacketReach, fixedStepSeconds, gravityY }) => {
     const testWindow = window as typeof window & {
       __TENNIS_TRAINING_TEST__?: { snapshot: () => TrainingSnapshot };
@@ -1095,6 +1100,7 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
   expect(movingDive.playerRootRotationX).toBeLessThan(-0.2);
   expect(movingDive.racketGripDistance).toBeLessThan(0.001);
   expect(hitSnapshot.hits).toBeGreaterThan(beforeDive.hits);
+  await expect(page.locator("html")).toHaveAttribute(surprise, /^[01]$/);
   expect(recoveryPosition.playerMotion?.phase).toBe("recovering");
   expect(recoveryPosition.racketGripDistance).toBeLessThan(0.001);
   expect(afterRecoveryDelay.player?.z).toBe(recoveryPosition.player?.z);
@@ -1104,7 +1110,7 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
 });
 
 test("mouse buttons choose the stroke even without a ball on that side", async ({ page }) => {
-  await page.goto("/?e2e=1");
+  await openMenu(page, "/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
   await expect.poll(async () => (await readTrainingSnapshot(page))?.countdown, { timeout: 10000 }).toBe(0);
   const canvas = page.locator("canvas");

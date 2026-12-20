@@ -2,6 +2,8 @@
 
 **Estado:** concluído. Em 2026-12-14, o responsável aceitou o rebrand como concluído para a versão atual. As observações deste resumo documentam o estado existente e podem orientar melhorias futuras.
 
+Os registros abaixo são históricos, anteriores à decisão DEC-ABL-017 (19/12/2026): a lobby atual sempre oferece os cinco poderes e não permite desligá-los.
+
 ## Conferência manual local em 13/12/2026
 
 - Lobby em 1280 × 720 com título e ações visíveis após ajuste. Em 1920 × 1080, título e botão de início dentro da área útil. Desligar poderes ocultou o seletor e religar restaurou os espaços.

@@ -7,7 +7,10 @@ import {
   createBeanFaceRimGeometry,
   createBeanHeadbandGeometry,
   createBeanShoeGeometry,
-  createMascotFingerGeometry,
+  createBeanShoeSoleGeometry,
+  createWristbandGeometry,
+  beanEyePose,
+  createMascotFingers,
   createMascotPalmGeometry,
 } from "./mascot-model.js";
 
@@ -19,6 +22,16 @@ function bounds(geometry: THREE.BufferGeometry) {
   const box = geometry.boundingBox;
   if (!box) throw new Error("Expected generated mascot geometry to have bounds.");
   return box.getSize(new THREE.Vector3());
+}
+
+// Compare the same cross section, independent of the finger's sideways spread.
+function diameter(finger: THREE.SphereGeometry) {
+  const { widthSegments, heightSegments } = finger.parameters;
+  const start = (widthSegments + 1) * (heightSegments / 2);
+  const vertices = finger.getAttribute("position");
+  const a = new THREE.Vector3().fromBufferAttribute(vertices, start);
+  const b = new THREE.Vector3().fromBufferAttribute(vertices, start + widthSegments / 2);
+  return a.distanceTo(b);
 }
 
 afterEach(() => {
@@ -44,20 +57,116 @@ describe("rounded mascot model geometry", () => {
     const eye = bounds(createBeanEyeGeometry());
 
     expect(face.x).toBeGreaterThan(eye.x * 5);
-    expect(face.y).toBeGreaterThan(eye.y * 3);
-    expect(face.z).toBeLessThan(face.x * 0.25);
+    expect(face.y).toBeGreaterThan(eye.y * 2.5);
+    expect(face.z).toBeLessThan(face.x * 0.35);
     expect(faceRim.x).toBeGreaterThan(face.x);
     expect(faceRim.y).toBeGreaterThan(face.y);
     expect(eye.y).toBeGreaterThan(eye.x);
   });
 
-  it("uses a soft palm and distinct short finger geometry for the racket grip", () => {
-    const palm = bounds(createMascotPalmGeometry());
-    const finger = bounds(createMascotFingerGeometry());
+  it("keeps both eyes in front of the curved panel and torso throughout the gaze range", () => {
+    const parts = [createBeanBodyGeometry(), createBeanFaceRimGeometry(), createBeanFaceGeometry(), createBeanEyeGeometry()];
+    geometries.push(...parts);
+    const material = new THREE.MeshBasicMaterial();
+    const meshes = parts.map(part => new THREE.Mesh(part, material));
+    const eye = meshes[3]!;
+    for (const side of [-1, 1] as const) {
+      for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
+        const pose = beanEyePose(side, x, y);
+        eye.position.set(...pose.position);
+        eye.rotation.y = pose.yaw;
+        eye.updateMatrixWorld();
+        const ray = new THREE.Raycaster(new THREE.Vector3(eye.position.x, eye.position.y, -2), new THREE.Vector3(0, 0, 1));
+        const distances = meshes.map(mesh => ray.intersectObject(mesh)[0]!.distance);
+        const [body, rim, panel, pupil] = distances;
+        expect(pupil!).toBeLessThan(panel! - 0.015);
+        expect(panel!).toBeLessThan(rim!);
+        expect(rim!).toBeLessThan(body!);
+      }
+    }
+    material.dispose();
+  });
 
-    expect(palm.x).toBeGreaterThan(palm.y);
+  it("keeps the narrow trim clear of the tilted headband and spaces the eyes within the oval", () => {
+    const face = bounds(createBeanFaceGeometry());
+    const rim = createBeanFaceRimGeometry();
+    const size = bounds(rim);
+    expect(size.x - face.x).toBeLessThan(0.025);
+    const eyes = beanEyePose(1).position[0] - beanEyePose(-1).position[0];
+    expect(eyes / face.x).toBeGreaterThan(0.25);
+    expect(eyes / face.x).toBeLessThan(0.32);
+    const band = createBeanHeadbandGeometry();
+    geometries.push(band);
+    const cloth = band.getAttribute("position");
+    const panel = rim.getAttribute("position");
+    for (let i = 0; i < cloth.count; i++) {
+      if (cloth.getZ(i) >= 0) continue;
+      let top = -Infinity;
+      for (let j = 0; j < panel.count; j++) {
+        if (Math.abs(panel.getX(j) - cloth.getX(i)) < 0.015) top = Math.max(top, panel.getY(j));
+      }
+      expect(0.68 + cloth.getY(i)).toBeGreaterThan(top);
+    }
+  });
+
+  it("places the left thumb outside the index with fingers down and palm facing -Z", () => {
+    const palm = bounds(createMascotPalmGeometry("left"));
+    const fingers = createMascotFingers("left");
+    expect(fingers).toHaveLength(5);
+    const box = (i: number) => {
+      const finger = fingers[i]!;
+      bounds(finger);
+      return finger.boundingBox!;
+    };
+    const index = box(0);
+    const middle = box(1);
+    const ring = box(2);
+    const little = box(3);
+    const thumb = box(4);
+    expect(thumb.min.x).toBeLessThan(-palm.x / 2);
+    expect(thumb.max.x).toBeLessThan(0);
+    expect(index.min.x).toBeLessThan(middle.min.x);
+    expect(middle.min.x).toBeLessThan(ring.min.x);
+    expect(ring.min.x).toBeLessThan(little.min.x);
+    expect(middle.min.y).toBeLessThan(Math.min(index.min.y, ring.min.y));
+    expect(little.min.y).toBeGreaterThan(Math.max(index.min.y, ring.min.y));
+    expect(thumb.min.y).toBeGreaterThan(little.min.y);
+    expect(diameter(fingers[3]!)).toBeLessThan(diameter(fingers[1]!));
+    for (const finger of fingers.slice(0, 4)) {
+      const path = finger.getAttribute("position");
+      expect(path.getZ(path.count - 1)).toBeLessThan(path.getZ(0));
+    }
+  });
+
+  it("wraps four bent fingers and an opposing thumb around the shaft", () => {
+    const palm = bounds(createMascotPalmGeometry("right"));
     expect(palm.y).toBeGreaterThan(palm.z);
-    expect(finger.y).toBeGreaterThan(finger.x * 2);
+    const fingers = createMascotFingers("right");
+    expect(fingers).toHaveLength(5);
+    const boxes = fingers.map(finger => {
+      bounds(finger);
+      expect(Array.from(finger.getAttribute("position").array).every(Number.isFinite)).toBe(true);
+      return finger.boundingBox!;
+    });
+    for (const [index, box] of boxes.slice(0, 4).entries()) {
+      expect(box.min.z).toBeLessThan(-0.04);
+      expect(box.max.z).toBeGreaterThan(0.04);
+      expect(box.min.x).toBeLessThan(-0.03);
+      expect(box.max.x).toBeGreaterThan(0.05);
+      if (index) expect(box.max.y).toBeLessThan(boxes[index - 1]!.max.y);
+    }
+    // From the right palm the fingers curl around +X, the thumb around -X.
+    for (const [i, finger] of fingers.entries()) {
+      const path = finger.getAttribute("position");
+      const start = new THREE.Vector3().fromBufferAttribute(path, 0);
+      const end = new THREE.Vector3().fromBufferAttribute(path, path.count - 1);
+      expect(start.z).toBeGreaterThan(0);
+      if (i === 4) expect(end.x).toBeGreaterThan(0);
+      else expect(end.x).toBeLessThan(0);
+    }
+    expect(diameter(fingers[3]!)).toBeLessThan(diameter(fingers[1]!));
+    expect(boxes[4]!.min.x).toBeLessThan(boxes[0]!.min.x);
+    expect(boxes[4]!.min.z).toBeLessThan(boxes[0]!.min.z);
   });
 
   it("creates a wraparound headband and rounded tennis shoe proportions", () => {
@@ -69,5 +178,25 @@ describe("rounded mascot model geometry", () => {
     expect(headband.z).toBeGreaterThan(0.8);
     expect(shoe.z).toBeGreaterThan(shoe.x);
     expect(shoe.x).toBeGreaterThan(shoe.y);
+  });
+
+  it("fits the cuff over the arm and closes the shoe from every viewing angle", () => {
+    const cuff = bounds(createWristbandGeometry());
+    expect(cuff.x).toBeGreaterThan(0.21);
+    expect(cuff.y).toBeLessThan(cuff.x / 2);
+    for (const part of [createBeanShoeGeometry(), createBeanShoeSoleGeometry()]) {
+      geometries.push(part);
+      const edges = new Map<string, number>();
+      const index = part.getIndex()!;
+      for (let i = 0; i < index.count; i += 3) {
+        for (let j = 0; j < 3; j++) {
+          const a = index.getX(i + j);
+          const b = index.getX(i + (j + 1) % 3);
+          const edge = a < b ? `${a}-${b}` : `${b}-${a}`;
+          edges.set(edge, (edges.get(edge) ?? 0) + 1);
+        }
+      }
+      expect(new Set(edges.values())).toEqual(new Set([2]));
+    }
   });
 });

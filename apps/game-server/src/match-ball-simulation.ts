@@ -109,12 +109,14 @@ export class MatchBallSimulation {
     quality: Exclude<HitQuality, "Miss"> = "Good",
     chargeRatio?: number,
     modifiers: { curveDirection?: -1 | 0 | 1; poisoned?: boolean } = {},
+    verticalOffset = 0,
   ): BallLaunchResult {
-    if (!isFiniteVector2(playerPosition) || !isFiniteVector2(aim) || !Number.isFinite(speed) || speed <= 0) {
+    if (!isFiniteVector2(playerPosition) || !isFiniteVector2(aim) || !Number.isFinite(speed) || speed <= 0 ||
+      !Number.isFinite(verticalOffset) || verticalOffset < 0) {
       return { launched: false, reason: "invalid_shot" };
     }
     const isReturn = this.active;
-    const contact = isReturn ? this.getRacketContact(playerId, playerPosition) : null;
+    const contact = isReturn ? this.getRacketContact(playerId, playerPosition, verticalOffset) : null;
     if (isReturn && !contact) {
       return { launched: false, reason: "ball_out_of_reach" };
     }
@@ -266,15 +268,15 @@ export class MatchBallSimulation {
     return this.getRacketContact(playerId, playerPosition) !== null;
   }
 
-  getRacketContact(playerId: MatchPlayerId, playerPosition: Vector2): RacketContact | null {
-    if (!this.active || !isFiniteVector2(playerPosition)) return null;
+  getRacketContact(playerId: MatchPlayerId, playerPosition: Vector2, verticalOffset = 0): RacketContact | null {
+    if (!this.active || !isFiniteVector2(playerPosition) || !Number.isFinite(verticalOffset) || verticalOffset < 0) return null;
     const localPlayer = this.toPlayerLocal(playerId, playerPosition);
     const reach = assistedReach;
     const bounds = {
       minX: localPlayer.x + reach.minX,
       maxX: localPlayer.x + reach.maxX,
-      minY: reach.minY,
-      maxY: reach.maxY,
+      minY: reach.minY + verticalOffset,
+      maxY: reach.maxY + verticalOffset,
       minZ: localPlayer.z + reach.minZ,
       maxZ: localPlayer.z + reach.maxZ,
     };

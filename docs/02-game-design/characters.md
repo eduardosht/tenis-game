@@ -38,7 +38,9 @@ Raquetes diferentes exclusivamente cosméticas
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
 ## CHR-008
-Cores predefinidas azul e vermelho
+Escolher no lobby entre azul e vermelho
+
+Cada jogador escolhe uma das duas cores no lobby. O estado autoritativo da sala replica a escolha para os dois clientes; a mesma cor pode ser escolhida pelos dois jogadores.
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 

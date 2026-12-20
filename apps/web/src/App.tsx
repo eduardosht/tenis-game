@@ -1,6 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { useTrainingStore } from "./game/training-store";
+import { enterMenuMusic, playButtonSound, unlockGameAudio } from "./game/game-audio";
 import { GameOptionsDialog, restoreAudioPreferences } from "./game/GameOptionsDialog";
+import { GameIntro } from "./GameIntro";
 import "./App.css";
 
 const TrainingScene = lazy(() => import("./game/TrainingScene").then((module) => ({ default: module.TrainingScene })));
@@ -14,17 +16,35 @@ export function App() {
   const [isLeavingHome, setIsLeavingHome] = useState(false);
   const [isReturningHome, setIsReturningHome] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [showIntro, setShowIntro] = useState(() => screen === "home" && !shouldReduceGameMotion());
+
+  useLayoutEffect(restoreAudioPreferences, []);
+  useEffect(() => {
+    function soundOnClick(event: MouseEvent) {
+      if (!(event.target instanceof Element)) return;
+      const button = event.target.closest("button, [role='button'], [data-ui-sound], input[type='radio']");
+      if (!button || button.matches(":disabled, [aria-disabled='true']")) return;
+      playButtonSound(button.getAttribute("data-ui-sound") === "back");
+    }
+    document.addEventListener("click", soundOnClick, true);
+    return () => document.removeEventListener("click", soundOnClick, true);
+  }, []);
+  useEffect(() => {
+    if (screen === "home" && !showIntro) return enterMenuMusic();
+  }, [screen, showIntro]);
 
   useEffect(() => {
-    restoreAudioPreferences();
     document.documentElement.dataset.reduceMotion = String(window.localStorage.getItem("tennis-duel-reduce-motion") === "true");
-    window.requestAnimationFrame(() => {
+    if (showIntro) return;
+    const frame = window.requestAnimationFrame(() => {
       document.querySelector<HTMLElement>(".home-page, .training-screen, .lobby-page")?.focus({ preventScroll: true });
     });
-  }, [screen]);
+    return () => window.cancelAnimationFrame(frame);
+  }, [screen, showIntro]);
 
   function openScreen(next: "training" | "multiplayer") {
     if (isLeavingHome) return;
+    if (next === "training") unlockGameAudio();
     setIsLeavingHome(true);
     window.setTimeout(() => {
       setScreen(next);
@@ -54,7 +74,9 @@ export function App() {
     </Suspense>;
   }
 
-  return <main className={`home-page${isLeavingHome ? " is-leaving" : ""}`} tabIndex={-1}>
+  return <>
+  {showIntro && <GameIntro onFinish={() => setShowIntro(false)} />}
+  <main className={`home-page${isLeavingHome ? " is-leaving" : ""}`} tabIndex={-1} inert={showIntro}>
     <div className="home-arena" aria-hidden="true">
 <img src="/images/rebrand/menu-main-background.jpg" alt="" />
     </div>
@@ -94,7 +116,8 @@ export function App() {
       <span>Tennis Duel <b>·</b> 2026</span>
     </footer>
     {optionsOpen && <GameOptionsDialog onClose={() => setOptionsOpen(false)} />}
-  </main>;
+  </main>
+  </>;
 }
 
 function shouldReduceGameMotion() {

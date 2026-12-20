@@ -22,7 +22,12 @@ export function PowerIcon({ id }: { id: string }) {
   return <img className="power-icon" src={`/powers/${key}.svg`} alt={art[key][0]} draggable={false} />;
 }
 
-type Power = keyof typeof art;
+export type Power = keyof typeof art;
+
+export function powerName(id: string) {
+  const key = powerId(id);
+  return key ? art[key][0] : id;
+}
 
 function PowerFace({ id, remaining }: { id: Power; remaining: number }) {
   const progress = 1 - Math.min(1, remaining / abilityRules[id].cooldownMs);

@@ -1,4 +1,7 @@
-import { enterArenaAudio, getAbilitySoundCue, playStep, playGameSound, setGameAudioTimeScale, unlockGameAudio } from "./game-audio";
+import { GameErrorDialog } from "./GameErrorDialog";
+import { BeanFace, BeanHand, Wristband } from "./BeanDetails";
+import { Racket, HeldRacket } from "./Racket";
+import { enterArenaAudio, getAbilitySoundCue, playCrowdSurprise, playStep, playGameSound, setGameAudioTimeScale, unlockGameAudio } from "./game-audio";
 import { RenderStats, showStats } from "./RenderStats";
 import { abilityRules } from "@tennis-duel/game-config";
 import { PowerHud, PowerIcon, PowerPicker, RecoveryPulse } from "./PowerHud";
@@ -45,27 +48,16 @@ import {
   type BallTrailSample,
 } from "./ball-trail";
 import {
+  GRIP_WRIST,
   createBeanBodyGeometry,
-  createBeanEyeGeometry,
-  createBeanFaceGeometry,
-  createBeanFaceRimGeometry,
   createBeanHeadbandGeometry,
   createBeanShoeGeometry,
   createBeanShoeSoleGeometry,
   createTerryclothTexture,
-  createMascotFingerGeometry,
-  createMascotPalmGeometry,
 } from "./mascot-model";
 import {
-  createRacketAccentGeometry,
-  createRacketButtCapGeometry,
-  createRacketFrameGeometry,
-  createRacketGripWrapGeometry,
-  createRacketHandleGeometry,
   placeRacketElbow,
   RACKET_GRIP_ANCHOR,
-  createRacketStringGeometry,
-  createRacketThroatGeometry,
 } from "./racket-model";
 import {
   advancePlayerHeading,
@@ -195,6 +187,9 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
   const ballsLaunched = useTrainingStore((state) => state.ballsLaunched);
   const hits = useTrainingStore((state) => state.hits);
   const misses = useTrainingStore((state) => state.errors);
+  useEffect(() => {
+    if (misses > 0) playGameSound("miss");
+  }, [misses]);
   const accuracy = useTrainingStore((state) => getTrainingAccuracy(state.hits, state.errors));
   const feedback = useTrainingStore((state) => state.lastFeedback);
   const setLauncherSpeed = useTrainingStore((state) => state.setLauncherSpeed);
@@ -266,7 +261,7 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
       </Canvas>
 
       <header className="training-topbar">
-        <button className="quiet-button" onClick={onExit} type="button">
+        <button className="quiet-button" data-ui-sound="back" onClick={onExit} type="button">
           ← Menu
         </button>
         <div className="training-title">
@@ -400,8 +395,11 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
           }} />
           <small>{infiniteStamina ? "Stamina infinita. Movimento e poderes não consomem a barra." : "Poderes e movimentos consomem a mesma Stamina."}</small>
         </section>
-        {error && <p className="training-error">{error}</p>}
       </aside>
+      {error && (
+        <GameErrorDialog key={error} title={ready ? "Ajuste o lançador" : "Treino interrompido"}
+          description={ready ? error : "Não foi possível executar o treino. Volte ao menu e tente novamente."} />
+      )}
 
       <PowerHud abilities={equippedAbilities} cooldowns={abilityCooldowns} stamina={stamina} infinite={infiniteStamina} />
       <ControlsHelp trainingMode={mode} />
@@ -943,6 +941,7 @@ function TrainingWorld({
       <group ref={playerRef}>
           {recovering && <RecoveryPulse />}
         <Mascot
+          ballRef={ballRef}
           torsoRef={torsoRef}
           leftArmRef={leftArmRef}
           leftElbowRef={leftElbowRef}
@@ -957,11 +956,11 @@ function TrainingWorld({
           rightKneeRef={rightKneeRef}
         />
         <group ref={racketRef}>
-          <Racket />
+          <Racket scale={config.racket.modelScale} />
         </group>
       </group>
       <group ref={robotRef} position={[0, 0, -halfCourt.halfLength + 0.75]} visible={mode === "robot"}>
-        {mode === "robot" && <PracticePartner runtimeRef={runtimeRef} />}
+        {mode === "robot" && <PracticePartner runtimeRef={runtimeRef} ballRef={ballRef} />}
       </group>
       <mesh ref={ballRef} visible={false} castShadow>
         <sphereGeometry args={[config.ball.visualRadius * 1.32, 16, 12]} />
@@ -1218,6 +1217,7 @@ function activateTrainingAbility(runtime: Runtime, slot: number): void {
     runtime.ballAge = 0;
     runtime.rallyHits += 1;
     playGameSound("good");
+    playCrowdSurprise();
     runtime.lastHitBy = "player";
     runtime.ballAttempted = true;
     runtime.robotHasValidBounce = false;
@@ -1794,6 +1794,7 @@ function updateServeAction(runtime: Runtime, deltaSeconds: number) {
       ? createCurveFlight(runtime.physics.ballBody.translation(), shot.velocity, config.physics.gravity.y, config.ball.radius, runtime.aim.x < 0 ? -1 : 1)
       : null;
     runtime.poisonedBall = runtime.armedAbilities.has("poisonShot");
+    playTrainingShotEffects(runtime, false);
     runtime.armedAbilities.clear();
     runtime.groundBounces = 0;
     runtime.wasGrounded = false;
@@ -1929,7 +1930,7 @@ function updateRobotReturn(runtime: Runtime) {
   const wasPoisoned = runtime.poisonedRobot;
   runtime.physics.ballBody.setLinvel(returnShot.velocity, true);
   runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
-  playGameSound("good");
+  playGameSound("opponent-hit");
   runtime.lastHitBy = "robot";
   runtime.ballAge = 0;
   runtime.groundBounces = 0;
@@ -1940,6 +1941,7 @@ function updateRobotReturn(runtime: Runtime) {
   runtime.robotTarget = null;
   runtime.robotHasValidBounce = false;
   if (runtime.poisonedBall) {
+    playGameSound("poison-transfer");
     runtime.poisonedRobot = true;
     useTrainingStore.getState().setRobotPoisoned(true);
   } else if (wasPoisoned) {
@@ -2004,6 +2006,13 @@ function handleSwingContact(
   if (swing.elapsed >= config.racket.swingDurationSeconds) {
     runtime.armedAbilities.clear();
     runtime.swing = null;
+  }
+}
+
+function playTrainingShotEffects(runtime: Runtime, diving: boolean) {
+  if (runtime.curve) playGameSound("curve-flight");
+  if (diving || runtime.curve || runtime.poisonedBall || runtime.timeSlowEndsAt > runtime.elapsed) {
+    playCrowdSurprise();
   }
 }
 
@@ -2074,7 +2083,7 @@ function applyHit(
   runtime.physics.ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
   runtime.ballAge = 0;
   runtime.rallyHits += 1;
-  playGameSound("good", swing.kind);
+  playGameSound(quality === "Perfect" ? "perfect" : "good", swing.kind === "regular" ? swing.strokeSide : swing.kind);
   runtime.lastHitBy = "player";
   runtime.ballAttempted = true;
   const curveShot = runtime.armedAbilities.has("curveShot");
@@ -2082,6 +2091,7 @@ function applyHit(
       ? createCurveFlight(runtime.physics.ballBody.translation(), shot.velocity, config.physics.gravity.y, config.ball.radius, runtime.aim.x < 0 ? -1 : 1)
       : null;
   runtime.poisonedBall = runtime.armedAbilities.has("poisonShot");
+  playTrainingShotEffects(runtime, swing.kind === "dive");
   runtime.armedAbilities.clear();
   runtime.groundBounces = 0;
   runtime.wasGrounded = false;
@@ -2349,6 +2359,7 @@ function updateVisuals(
       .set(0.49, -0.05, -0.04)
       .applyEuler(torsoRotation)
       .add(torsoPosition);
+    armHand.add(armDirection.copy(GRIP_WRIST).applyQuaternion(racketLocalQuaternion));
     placeRacketElbow(rightElbowPosition, armShoulder, armHand);
     if (rightElbow) rightElbow.position.copy(rightElbowPosition);
     if (rightUpperArm) {
@@ -2447,17 +2458,19 @@ function updateVisuals(
 }
 
 /** Lower-detail opponent for the far baseline. */
-function PracticePartner({ runtimeRef }: { runtimeRef: RefObject<Runtime | null> }) {
+function PracticePartner({ runtimeRef, ballRef }: { runtimeRef: RefObject<Runtime | null>; ballRef: RefObject<THREE.Mesh | null> }) {
   const body = useMemo(createBeanBodyGeometry, []);
   const band = useMemo(createBeanHeadbandGeometry, []);
   const shoes = useMemo(createBeanShoeGeometry, []);
+  const soles = useMemo(createBeanShoeSoleGeometry, []);
+  const cloth = useMemo(createTerryclothTexture, []);
   const torso = useRef<THREE.Group>(null);
   const arm = useRef<THREE.Group>(null);
   const feet = useRef<THREE.Group>(null);
   const poisonIcon = useRef<THREE.Group>(null);
   const bodyMaterial = useRef<THREE.MeshStandardMaterial>(null);
   const motion = useRef({ x: 0, z: -halfCourt.halfLength + 0.75, stride: 0, returns: 0, hitAt: -1 });
-  useEffect(() => () => { body.dispose(); band.dispose(); shoes.dispose(); }, [body, band, shoes]);
+  useEffect(() => () => { body.dispose(); band.dispose(); shoes.dispose(); soles.dispose(); cloth.dispose(); }, [body, band, shoes, soles, cloth]);
   useFrame(() => {
     const runtime = runtimeRef.current;
     if (!runtime || !torso.current || !arm.current || !feet.current) return;
@@ -2496,31 +2509,35 @@ function PracticePartner({ runtimeRef }: { runtimeRef: RefObject<Runtime | null>
         <mesh position={[0.06, 0.02, -0.13]}><sphereGeometry args={[0.035, 8, 6]} /><meshBasicMaterial color="#33452d" /></mesh>
       </group>
       <group ref={torso} position={[0, 0.9, 0]}>
-        <mesh geometry={body} castShadow><meshStandardMaterial ref={bodyMaterial} color="#f34038" /></mesh>
-        <mesh geometry={band} position={[0, 0.68, 0]}><meshStandardMaterial color="#fffaf1" /></mesh>
-        <mesh position={[0, 0.36, -0.446]} scale={[0.31, 0.26, 0.066]}>
-          <sphereGeometry args={[1, 16, 10]} /><meshStandardMaterial color="#fff8e8" />
-        </mesh>
-        {[-1, 1].map(side => <mesh key={side} position={[side * 0.11, 0.37, -0.51]} scale={[0.046, 0.1, 0.035]}>
-          <sphereGeometry args={[1, 10, 8]} /><meshBasicMaterial color="#11181e" />
-        </mesh>)}
+        <mesh geometry={body} castShadow><meshStandardMaterial ref={bodyMaterial} vertexColors color="#f34038" roughness={0.42} /></mesh>
+        <mesh geometry={band} position={[0, 0.68, 0]}><meshStandardMaterial map={cloth} /></mesh>
+        <BeanFace ball={ballRef} color="#f34038" />
         <mesh position={[-0.51, -0.12, -0.1]} rotation={[0.5, 0, -0.68]}>
-          <capsuleGeometry args={[0.122, 0.38, 4, 8]} /><meshStandardMaterial color="#ed4439" />
+          <capsuleGeometry args={[0.104, 0.38, 6, 16]} /><meshStandardMaterial color="#ed4439" />
         </mesh>
+        <group position={[-0.68, -0.31, -0.2]} rotation={[0.5, 0, -0.68]}>
+          <Wristband position={[0, 0.066, 0]} texture={cloth} />
+          <BeanHand side="left" color="#ed4439" />
+        </group>
         <group ref={arm} position={[0.39, 0, -0.1]}>
           <mesh position={[0.12, -0.06, -0.22]} rotation={[1.3, -0.5, 0]}>
-            <capsuleGeometry args={[0.12, 0.37, 4, 8]} /><meshStandardMaterial color="#f34038" />
+            <capsuleGeometry args={[0.104, 0.37, 6, 16]} /><meshStandardMaterial color="#f34038" />
           </mesh>
-          <group position={[0.6, 0.45, -0.53]} rotation={[-0.2, 0, -0.56]}>
-            <mesh><torusGeometry args={[0.31, 0.033, 6, 24]} /><meshStandardMaterial color="#102e26" /></mesh>
-            <mesh position={[0, -0.51, 0]}><cylinderGeometry args={[0.035, 0.045, 0.44, 8]} /><meshStandardMaterial color="#fff3db" /></mesh>
+          <Wristband position={[0.215, -0.078, -0.401]} rotation={[1.3, -0.5, 0]} texture={cloth} />
+          <group position={[0.25, -0.09, -0.47]} rotation={[-0.2, 0, -0.56]}>
+            <HeldRacket color="#f34038" scale={0.77} />
           </group>
         </group>
       </group>
       <group ref={feet}>
-        {[-1, 1].map(side => <mesh key={side} geometry={shoes} position={[side * 0.24, 0.12, 0]} scale={1.24} castShadow>
-          <meshStandardMaterial color="#fff6e7" />
-        </mesh>)}
+        {[-1, 1].map(side => <group key={side} position={[side * 0.24, 0.12, 0]}>
+          <mesh position={[0, 0.18, 0.065]} castShadow>
+            <capsuleGeometry args={[0.11, 0.15, 6, 16]} />
+            <meshStandardMaterial color="#f34038" />
+          </mesh>
+          <TennisShoe geometry={shoes} soleGeometry={soles} side={side < 0 ? "left" : "right"}
+            shoeName="practice-tennis-shoe" position={[0, 0, 0]} />
+        </group>)}
       </group>
     </group>
   );
@@ -2567,6 +2584,7 @@ function TrainingDashTrail({ runtimeRef }: { runtimeRef: RefObject<Runtime | nul
 }
 
 function Mascot({
+  ballRef,
   torsoRef,
   leftArmRef,
   leftElbowRef,
@@ -2580,6 +2598,7 @@ function Mascot({
   leftKneeRef,
   rightKneeRef,
 }: {
+  ballRef: RefObject<THREE.Mesh | null>;
   torsoRef: RefObject<THREE.Group | null>;
   leftArmRef: RefObject<THREE.Group | null>;
   leftElbowRef: RefObject<THREE.Group | null>;
@@ -2593,53 +2612,31 @@ function Mascot({
   leftKneeRef: RefObject<THREE.Group | null>;
   rightKneeRef: RefObject<THREE.Group | null>;
 }) {
-  const blue = "#1265f1";
-  const cream = "#fff9ed";
+  const blue = "#0866df";
   const bodyGeometry = useMemo(createBeanBodyGeometry, []);
-  const faceGeometry = useMemo(createBeanFaceGeometry, []);
-  const faceRimGeometry = useMemo(createBeanFaceRimGeometry, []);
-  const eyeGeometry = useMemo(createBeanEyeGeometry, []);
   const headbandGeometry = useMemo(createBeanHeadbandGeometry, []);
   const headbandTexture = useMemo(createTerryclothTexture, []);
   const shoeGeometry = useMemo(createBeanShoeGeometry, []);
   const shoeSoleGeometry = useMemo(createBeanShoeSoleGeometry, []);
-  const palmGeometry = useMemo(createMascotPalmGeometry, []);
-  const fingerGeometry = useMemo(createMascotFingerGeometry, []);
 
   useEffect(() => () => {
     bodyGeometry.dispose();
-    faceGeometry.dispose();
-    faceRimGeometry.dispose();
-    eyeGeometry.dispose();
     headbandGeometry.dispose();
     headbandTexture.dispose();
     shoeGeometry.dispose();
     shoeSoleGeometry.dispose();
-    palmGeometry.dispose();
-    fingerGeometry.dispose();
-  }, [bodyGeometry, faceGeometry, faceRimGeometry, eyeGeometry, headbandGeometry, headbandTexture, shoeGeometry, shoeSoleGeometry, palmGeometry, fingerGeometry]);
+  }, [bodyGeometry, headbandGeometry, headbandTexture, shoeGeometry, shoeSoleGeometry]);
 
   return (
     <group>
       <group ref={torsoRef} position={[0, 0.88, 0]}>
         <mesh name="mascot-bean-body" geometry={bodyGeometry} castShadow receiveShadow>
-          <meshStandardMaterial color={blue} roughness={0.72} />
+          <meshStandardMaterial color={blue} vertexColors roughness={0.41} />
         </mesh>
         <mesh name="mascot-headband" geometry={headbandGeometry} position={[0, 0.68, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#fffaf0" map={headbandTexture} roughness={0.96} side={THREE.DoubleSide} />
+          <meshStandardMaterial map={headbandTexture} bumpMap={headbandTexture} bumpScale={0.003} roughness={0.96} side={THREE.DoubleSide} />
         </mesh>
-        <mesh name="mascot-face-rim" geometry={faceRimGeometry} position={[-0.045, 0.39, -0.455]} castShadow>
-          <meshStandardMaterial color="#326d9a" roughness={0.78} />
-        </mesh>
-        <mesh name="mascot-face-panel" geometry={faceGeometry} position={[-0.045, 0.39, -0.495]} castShadow>
-          <meshStandardMaterial color="#fffaf0" roughness={0.58} />
-        </mesh>
-        <mesh name="mascot-eye" geometry={eyeGeometry} position={[-0.145, 0.4, -0.543]} castShadow>
-          <meshStandardMaterial color="#10171c" roughness={0.2} />
-        </mesh>
-        <mesh name="mascot-eye" geometry={eyeGeometry} position={[0.055, 0.4, -0.543]} castShadow>
-          <meshStandardMaterial color="#10171c" roughness={0.2} />
-        </mesh>
+        <BeanFace ball={ballRef} color={blue} />
         <group
           ref={leftArmRef}
           position={[-0.49, -0.05, -0.04]}
@@ -2650,10 +2647,9 @@ function Mascot({
             <meshStandardMaterial color={blue} roughness={0.72} />
           </mesh>
           <group ref={leftElbowRef} position={[0, -0.31, -0.035]}>
-            <mesh position={[0, -0.3, -0.04]} castShadow>
-              <sphereGeometry args={[0.092, 14, 10]} />
-              <meshStandardMaterial color={blue} roughness={0.72} />
-            </mesh>
+            <group position={[0, -0.286, -0.04]} rotation={[0, -0.6, 0]}>
+              <BeanHand side="left" color={blue} />
+            </group>
             <mesh position={[0, -0.025, 0]} castShadow>
               <sphereGeometry args={[0.075, 16, 12]} />
               <meshStandardMaterial color={blue} roughness={0.72} />
@@ -2662,10 +2658,7 @@ function Mascot({
               <capsuleGeometry args={[0.082, 0.21, 6, 12]} />
               <meshStandardMaterial color={blue} roughness={0.72} />
             </mesh>
-            <mesh position={[0, -0.205, -0.025]} castShadow>
-              <cylinderGeometry args={[0.094, 0.094, 0.07, 20, 1, true]} />
-              <meshStandardMaterial color="#fffaf0" roughness={0.92} side={THREE.DoubleSide} />
-            </mesh>
+            <Wristband position={[0, -0.205, -0.025]} texture={headbandTexture} />
           </group>
         </group>
       </group>
@@ -2681,122 +2674,36 @@ function Mascot({
         <sphereGeometry args={[0.071, 16, 12]} />
         <meshStandardMaterial color={blue} roughness={0.72} />
       </mesh>
-      <mesh ref={rightWristbandRef} castShadow>
-        <cylinderGeometry args={[0.093, 0.093, 0.075, 20, 1, true]} />
-        <meshStandardMaterial color="#fffaf0" roughness={0.92} side={THREE.DoubleSide} />
-      </mesh>
+      <Wristband ref={rightWristbandRef} texture={headbandTexture} />
       <group ref={rightHandRef}>
-        <mesh name="mascot-grip-palm" geometry={palmGeometry} position={[0.018, 0.015, 0.075]} castShadow>
-          <meshStandardMaterial color={blue} roughness={0.72} />
-        </mesh>
-        {[-0.045, -0.012, 0.021, 0.054].map((x, index) => (
-          <mesh
-            name="mascot-grip-finger"
-            key={`gripping-finger-${index}`}
-            geometry={fingerGeometry}
-            position={[x, 0.045 - index * 0.031, 0.052]}
-            rotation={[0, 0, 0]}
-            castShadow
-          >
-            <meshStandardMaterial color={blue} roughness={0.72} />
-          </mesh>
-        ))}
-        <mesh
-          name="mascot-grip-finger"
-          geometry={fingerGeometry}
-          position={[0.09, -0.012, 0.06]}
-          rotation={[0, 0, -0.86]}
-          castShadow
-        >
-          <meshStandardMaterial color={blue} roughness={0.72} />
-        </mesh>
+        <BeanHand side="right" color={blue} />
       </group>
       <group ref={leftLegRef} position={[-0.22, 0.35, 0.06]} rotation={[0, 0, LEFT_LEG_READY_ROTATION_Z]}>
         <mesh position={[0, -0.09, 0]} castShadow>
-          <capsuleGeometry args={[0.115, 0.14, 4, 8]} />
-          <meshStandardMaterial color={cream} roughness={0.85} />
+          <capsuleGeometry args={[0.112, 0.14, 6, 16]} />
+          <meshStandardMaterial color={blue} roughness={0.5} />
         </mesh>
         <group ref={leftKneeRef} position={[0, -0.18, 0]}>
-          <mesh position={[0, -0.1, 0]} castShadow>
-            <capsuleGeometry args={[0.095, 0.14, 4, 8]} />
-            <meshStandardMaterial color={cream} roughness={0.85} />
+          <mesh position={[0, -0.015, 0]} castShadow>
+            <capsuleGeometry args={[0.103, 0.055, 6, 16]} />
+            <meshStandardMaterial color={blue} roughness={0.5} />
           </mesh>
           <TennisShoe geometry={shoeGeometry} soleGeometry={shoeSoleGeometry} side="left" shoeName="mascot-tennis-shoe" />
         </group>
       </group>
       <group ref={rightLegRef} position={[0.22, 0.35, 0.06]} rotation={[0, 0, RIGHT_LEG_READY_ROTATION_Z]}>
         <mesh position={[0, -0.09, 0]} castShadow>
-          <capsuleGeometry args={[0.115, 0.14, 4, 8]} />
-          <meshStandardMaterial color={cream} roughness={0.85} />
+          <capsuleGeometry args={[0.112, 0.14, 6, 16]} />
+          <meshStandardMaterial color={blue} roughness={0.5} />
         </mesh>
         <group ref={rightKneeRef} position={[0, -0.18, 0]}>
-          <mesh position={[0, -0.1, 0]} castShadow>
-            <capsuleGeometry args={[0.095, 0.14, 4, 8]} />
-            <meshStandardMaterial color={cream} roughness={0.85} />
+          <mesh position={[0, -0.015, 0]} castShadow>
+            <capsuleGeometry args={[0.103, 0.055, 6, 16]} />
+            <meshStandardMaterial color={blue} roughness={0.5} />
           </mesh>
           <TennisShoe geometry={shoeGeometry} soleGeometry={shoeSoleGeometry} side="right" shoeName="mascot-tennis-shoe" />
         </group>
       </group>
-    </group>
-  );
-}
-
-function Racket() {
-  const frameGeometry = useMemo(createRacketFrameGeometry, []);
-  const accentGeometry = useMemo(createRacketAccentGeometry, []);
-  const stringGeometry = useMemo(createRacketStringGeometry, []);
-  const leftThroatGeometry = useMemo(() => createRacketThroatGeometry(-1), []);
-  const rightThroatGeometry = useMemo(() => createRacketThroatGeometry(1), []);
-  const handleGeometry = useMemo(createRacketHandleGeometry, []);
-  const gripWrapGeometry = useMemo(createRacketGripWrapGeometry, []);
-  const buttCapGeometry = useMemo(createRacketButtCapGeometry, []);
-
-  useEffect(() => () => {
-    frameGeometry.dispose();
-    accentGeometry.dispose();
-    stringGeometry.dispose();
-    leftThroatGeometry.dispose();
-    rightThroatGeometry.dispose();
-    handleGeometry.dispose();
-    gripWrapGeometry.dispose();
-    buttCapGeometry.dispose();
-  }, [
-    frameGeometry,
-    accentGeometry,
-    stringGeometry,
-    leftThroatGeometry,
-    rightThroatGeometry,
-    handleGeometry,
-    gripWrapGeometry,
-    buttCapGeometry,
-  ]);
-
-  return (
-    <group scale={config.racket.modelScale}>
-      <mesh geometry={frameGeometry} castShadow receiveShadow>
-        <meshStandardMaterial color="#263b32" roughness={0.34} metalness={0.28} />
-      </mesh>
-      <mesh geometry={accentGeometry} position={[0, 0, 0.066]} castShadow>
-        <meshStandardMaterial color="#cafa12" roughness={0.38} metalness={0.12} />
-      </mesh>
-      <mesh name="mascot-racket-strings" geometry={stringGeometry} position={[0, 0, 0.076]} frustumCulled={false}>
-        <meshBasicMaterial color="#fff4d7" side={THREE.DoubleSide} toneMapped={false} />
-      </mesh>
-      <mesh geometry={leftThroatGeometry} castShadow>
-        <meshStandardMaterial color="#263b32" roughness={0.32} metalness={0.25} />
-      </mesh>
-      <mesh geometry={rightThroatGeometry} castShadow>
-        <meshStandardMaterial color="#263b32" roughness={0.32} metalness={0.25} />
-      </mesh>
-      <mesh geometry={handleGeometry} position={[0, -0.8, 0.02]} castShadow>
-        <meshStandardMaterial color="#333b35" roughness={0.62} />
-      </mesh>
-      <mesh geometry={gripWrapGeometry} position={[0, 0, 0.02]} castShadow>
-        <meshStandardMaterial color="#ddd5bd" roughness={0.94} />
-      </mesh>
-      <mesh geometry={buttCapGeometry} position={[0, -1.08, 0.02]} castShadow>
-        <meshStandardMaterial color="#293a32" roughness={0.52} />
-      </mesh>
     </group>
   );
 }

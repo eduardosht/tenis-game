@@ -1,0 +1,58 @@
+.game-error-dialog {
+  width: min(390px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px clamp(20px, 5vw, 32px) 28px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #fff;
+  border-radius: 22px;
+  background: #fffdf5;
+  color: #153a31;
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: 0 16px 48px #102a2533, 0 3px 10px #102a2514;
+}
+.game-error-dialog::backdrop { background: rgb(18 34 36 / 26%); backdrop-filter: blur(4px); }
+.game-error-emblem svg {
+  display: block;
+  width: 48px;
+  margin: auto;
+  filter: drop-shadow(0 3px 3px #63810026);
+}
+.game-error-dialog h2 {
+  margin: 12px 0 6px;
+  color: inherit;
+  font: 800 clamp(1.375rem, 5vw, 1.55rem)/1.15 var(--font-ui);
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.game-error-dialog p {
+  margin: 0;
+  color: #486158;
+  font: 500 1rem/1.45 var(--font-ui);
+  text-wrap: balance;
+}
+.game-error-dialog button {
+  width: min(148px, 100%);
+  min-height: 44px;
+  margin-top: 22px;
+  border: 0;
+  border-radius: 999px;
+  color: #10372b;
+  background: #dcf560;
+  box-shadow: 0 2px 0 #b6d440;
+  font: 800 1rem/1 var(--font-ui);
+  cursor: pointer;
+}
+.game-error-dialog button:hover { background: #d2f139; }
+.game-error-dialog button:focus-visible { outline: 2px solid #225b46; outline-offset: 4px; }
+.game-error-dialog button:active { transform: translateY(2px); box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion="true"]) .game-error-dialog[open] {
+    animation: error-dialog-in 180ms ease-out;
+  }
+}
+@keyframes error-dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(.96); }
+}

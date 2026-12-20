@@ -1,0 +1,91 @@
+body:has(.game-intro) { overflow: hidden; }
+
+.game-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 42%, #245944, #082c24 65%, #051e19);
+  color: #fff9e8;
+  transition: opacity 500ms ease-in-out;
+}
+
+.game-intro.is-leaving { opacity: 0; pointer-events: none; }
+.game-intro.is-leaving .intro-controls { visibility: hidden; }
+
+.game-intro video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Keep racket contact in frame on tall or ultrawide displays. */
+@media (min-aspect-ratio: 8/5) and (max-aspect-ratio: 19/10) {
+  .game-intro .intro-landscape { object-fit: cover; }
+}
+@media (min-aspect-ratio: 4/9) and (max-aspect-ratio: 3/5) {
+  .game-intro .intro-portrait { object-fit: cover; }
+}
+
+.intro-loader {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  font-size: .85rem;
+  font-weight: 600;
+  letter-spacing: .025em;
+}
+
+.intro-loader .brand-ball {
+  margin-bottom: 8px;
+  background: #c8fa37;
+  animation: intro-bounce .65s infinite alternate cubic-bezier(.32, 0, .64, .44);
+}
+
+@keyframes intro-bounce {
+  from { transform: translateY(-32px) rotate(-70deg); }
+  to { transform: translateY(0) rotate(100deg); }
+}
+
+.intro-loader strong {
+  font: italic 1000 clamp(2rem, 6vw, 4rem)/1 var(--font-display);
+  letter-spacing: -.06em;
+  transform: skew(-8deg);
+  text-shadow: 0 4px #062920;
+}
+
+.intro-loader em { color: #c8fa37; }
+
+.intro-controls {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 10px;
+}
+
+.intro-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  height: 44px;
+  cursor: pointer;
+  background: rgb(5 30 24 / 75%);
+  border: 1px solid rgb(255 249 232 / 45%);
+  border-radius: 99px;
+  color: inherit;
+  font-size: .88rem;
+  font-weight: 800;
+}
+
+.intro-controls button:last-child { padding: 0 14px 0 18px; }
+.intro-controls button:hover, .intro-controls button:focus-visible { color: #c8fa37; border-color: currentColor; }
+.intro-controls svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

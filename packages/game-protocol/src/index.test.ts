@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isInput, isSelectLoadoutMessage, MESSAGE_TYPES, type Input, type PrivateState, type Snapshot } from "./index.js";
+import { isInput, isSelectColorMessage, isSelectLoadoutMessage, MESSAGE_TYPES, type Input, type PrivateState, type Snapshot } from "./index.js";
 
 describe("documented game protocol contracts", () => {
   it("accepts a sequenced movement state with sprint and current aim", () => {
@@ -59,11 +59,29 @@ describe("documented game protocol contracts", () => {
     expect(privateState.ackSeq).toBe(8);
     expect(MESSAGE_TYPES).toContain("privateState");
     expect(MESSAGE_TYPES).toContain("selectLoadout");
+    expect(MESSAGE_TYPES).toContain("selectColor");
   });
 
   it("validates loadout selection without accepting client-owned identity fields", () => {
-    expect(isSelectLoadoutMessage({ timeSlowSlot: 2 })).toBe(true);
-    expect(isSelectLoadoutMessage({ timeSlowSlot: 3 })).toBe(false);
-    expect(isSelectLoadoutMessage({ timeSlowSlot: 1, playerId: "player1" })).toBe(false);
+    const allAbilities = ["timeSlow", "curveShot", "recovery", "flashDash", "poisonShot"];
+    expect(isSelectLoadoutMessage({ abilities: allAbilities })).toBe(true);
+    expect(isSelectLoadoutMessage({ abilities: allAbilities.slice(0, 3) })).toBe(false);
+    expect(isSelectLoadoutMessage({ abilities: ["timeSlow", "curveShot", "recovery", "flashDash", "flashDash"] })).toBe(false);
+    expect(isSelectLoadoutMessage({ abilities: allAbilities, playerId: "player1" })).toBe(false);
+    expect(isSelectLoadoutMessage({ timeSlowSlot: 2 })).toBe(false);
+  });
+
+  it("accepts ability activation for each of the five equipped powers", () => {
+    for (const slot of [0, 1, 2, 3, 4]) {
+      expect(isInput({ seq: slot + 1, tick: 1, action: "ability", slot })).toBe(true);
+    }
+    expect(isInput({ seq: 6, tick: 1, action: "ability", slot: 5 })).toBe(false);
+  });
+
+  it("validates a lobby color without accepting client-owned identity fields", () => {
+    expect(isSelectColorMessage({ color: "blue" })).toBe(true);
+    expect(isSelectColorMessage({ color: "red" })).toBe(true);
+    expect(isSelectColorMessage({ color: "green" })).toBe(false);
+    expect(isSelectColorMessage({ color: "blue", playerId: "player1" })).toBe(false);
   });
 });
