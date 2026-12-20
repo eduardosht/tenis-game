@@ -42,6 +42,7 @@ export function updateLimbGeometry(
   joint: Vector3,
   end: Vector3,
   kind: "arm" | "leg",
+  endTangent?: Vector3,
 ) {
   const arm = kind === "arm";
   const radius = arm ? 0.108 : 0.123;
@@ -108,6 +109,7 @@ export function updateLimbGeometry(
         center.z + r * (normal.z * x + binormal.z * y));
     }
   }
+  endTangent?.copy(tangent).normalize();
   vertices.needsUpdate = true;
   geometry.computeVertexNormals();
   geometry.computeBoundingBox();

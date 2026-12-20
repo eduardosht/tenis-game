@@ -33,13 +33,18 @@ export function createBeanPoseSolver() {
   const torso = new Vector3(), torsoRotation = new Quaternion(), upper = new Quaternion();
   const euler = new Euler(), axis = new Vector3(), pole = new Vector3(), offset = new Vector3();
 
+  let previousTime: number | undefined;
+  let stance = 0;
+
   function leg(out: Foot, side: number, x: number, z: number, knee: number, plant: number, load: number) {
     upper.setFromEuler(euler.set(x, 0, z + side * LEG_SPREAD));
     out.start.set(side * 0.22, 0.35, 0.06);
     out.joint.set(0, -0.18, 0).applyQuaternion(upper).add(out.start);
     out.rotation.setFromEuler(euler.set(knee, 0, 0)).premultiply(upper);
     out.shoe.set(0, -0.09, -0.07).applyQuaternion(out.rotation).add(out.joint);
-    out.start.y += 0.12;
+    // The old hip pivot drives the foot, but the open thigh ring must stay
+    // inside the body even when the serve or smash lifts the torso.
+    out.start.set(side * 0.18 + torso.x, torso.y - 0.31, torso.z + 0.035);
     out.joint.y += 0.085;
 
     // Blend into the split stance. Keep the front sole level while the hips
@@ -50,7 +55,6 @@ export function createBeanPoseSolver() {
     out.rotation.slerp(upper.setFromEuler(euler.set(-lift, 0, 0)), plant);
     out.end.set(-side * 0.016, 0.075, 0.07).applyQuaternion(out.rotation).add(out.shoe);
     if (plant === 0) return knee;
-    out.start.lerp(offset.set(side * 0.18 + torso.x, torso.y - 0.31, torso.z + 0.035), plant);
     // Aim the knee along the shoe, with a rounded bend in front of the ankle.
     if (front) {
       offset.set(0.51, 0.385 - 0.049 * load, -0.47 - 0.035 * load);
@@ -63,7 +67,7 @@ export function createBeanPoseSolver() {
     return lerp(knee, bend, plant);
   }
 
-  function solveElbow() {
+  function solveElbow(turn: number) {
     const { start, joint, end } = rightArm;
     axis.subVectors(end, start);
     const distance = axis.length();
@@ -74,6 +78,9 @@ export function createBeanPoseSolver() {
     pole.addScaledVector(axis, -pole.dot(axis));
     const bend = 0.275 * (1 - smoothstep(distance, 0.32, 0.77)) + 0.036;
     joint.lerpVectors(start, end, 0.5).addScaledVector(pole, bend / Math.max(0.55, pole.length()));
+    // Leave room for the forearm as it crosses the rounded belly.
+    joint.z -= turn * 0.105;
+    joint.x += turn * 0.055;
   }
 
   return function resolveBeanPose(
@@ -85,7 +92,14 @@ export function createBeanPoseSolver() {
     const groundedForehand = input.actionPhase === "grounded" && input.swingKind === "regular"
       && input.swingSide === "forehand" && input.serveProgress === undefined;
     const stationary = 1 - Math.min(1, Math.hypot(input.movement.x, input.movement.z));
-    const strength = groundedForehand ? stationary : 0;
+    // Release support on input immediately. Only blend the visual weight,
+    // so a key press during the swing cannot snap the open stance shut.
+    const dt = previousTime === undefined ? 0 : Math.max(0, input.elapsedSeconds - previousTime);
+    stance = previousTime === undefined || !groundedForehand
+      ? stationary
+      : stance + MathUtils.clamp(stationary - stance, -dt * 7, dt * 7);
+    previousTime = input.elapsedSeconds;
+    const strength = groundedForehand ? smoothstep(stance, 0, 1) : 0;
     const prepare = smoothstep(input.chargeRatio, 0, 1);
     const plant = strength * lerp(prepare, 1, smoothstep(phase, 0, 0.26)) * (1 - smoothstep(phase, 0.67, 1));
     const low = 1 - smoothstep(input.contactHeight ?? 1.12, 0.45, 1.1);
@@ -122,7 +136,7 @@ export function createBeanPoseSolver() {
     grip.copy(gripOffset).applyQuaternion(gripRotation).add(racket.position);
     rightArm.end.copy(GRIP_WRIST).applyQuaternion(gripRotation).add(grip);
     rightArm.start.set(0.38, -0.05, -0.04).applyQuaternion(torsoRotation).add(torso);
-    solveElbow();
+    solveElbow(turn);
 
     const leftKneeRotationX = leg(leftLeg, -1, base.leftLegRotationX, base.leftLegRotationZ, base.leftKneeRotationX, plant, load);
     const rightKneeRotationX = leg(rightLeg, 1, base.rightLegRotationX, base.rightLegRotationZ, base.rightKneeRotationX, plant, load);
@@ -130,7 +144,7 @@ export function createBeanPoseSolver() {
     return {
       ...base, bodyPosition, bodyRotation, leftArmRotationX, leftArmRotationZ,
       leftKneeRotationX, rightKneeRotationX, leftArm, rightArm, leftLeg, rightLeg,
-      support: plant > 0.99 ? "right" : null, leftPalm, grip, gripRotation,
+      support: stationary === 1 && plant > 0.99 ? "right" : null, leftPalm, grip, gripRotation,
     };
   };
 }

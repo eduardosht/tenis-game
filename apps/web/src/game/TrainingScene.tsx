@@ -66,7 +66,7 @@ import {
 
 import { BeanLimb } from "./BeanLimb";
 import { updateLimbGeometry } from "./bean-limb";
-import { createBeanPoseSolver, LEFT_ARM_REST, LEG_SPREAD, type BeanVisualPose, type Limb } from "./bean-pose";
+import { createBeanPoseSolver, LEFT_ARM_REST, LEG_SPREAD, type BeanVisualPose } from "./bean-pose";
 
 const {
   release: SERVE_RELEASE_SECONDS,
@@ -2472,19 +2472,18 @@ function poseTrainingRig(rig: TrainingRig, pose: BeanVisualPose) {
   place(rig.rightHand.current, pose.grip, pose.gripRotation);
   place(rig.leftShoe.current, pose.leftLeg.shoe, pose.leftLeg.rotation);
   place(rig.rightShoe.current, pose.rightLeg.shoe, pose.rightLeg.rotation);
-  const band = (mesh: THREE.Mesh | null, arm: Limb) => {
-    if (!mesh) return;
-    rig.direction.subVectors(arm.end, arm.joint).normalize();
-    mesh.position.copy(arm.end).addScaledVector(rig.direction, -0.062);
-    mesh.quaternion.setFromUnitVectors(armUp, rig.direction);
-  };
-  band(rig.leftBand.current, pose.leftArm);
-  band(rig.rightBand.current, pose.rightArm);
   for (const name of ["leftArm", "rightArm", "leftLeg", "rightLeg"] as const) {
     const mesh = rig[name].current;
     if (!mesh) continue;
     const { start, joint, end } = pose[name];
-    updateLimbGeometry(mesh.geometry, start, joint, end, name.endsWith("Arm") ? "arm" : "leg");
+    const arm = name === "leftArm" || name === "rightArm";
+    updateLimbGeometry(mesh.geometry, start, joint, end, arm ? "arm" : "leg", rig.direction);
+    if (arm) {
+      const band = name === "leftArm" ? rig.leftBand.current : rig.rightBand.current;
+      if (!band) continue;
+      band.position.copy(end).addScaledVector(rig.direction, -0.062);
+      band.quaternion.setFromUnitVectors(armUp, rig.direction);
+    }
   }
 }
 

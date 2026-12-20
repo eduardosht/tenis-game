@@ -62,3 +62,18 @@ it("rounds the inside continuously as the elbow reaches the minimum safe radius"
   }
   geometry.dispose();
 });
+
+it("aligns the wristband to the actual final tangent after limiting a tight bend", () => {
+  const geometry = createLimbGeometry();
+  const direction = new Vector3();
+  updateLimbGeometry(geometry, new Vector3(0, 0.15, 0), new Vector3(0.22, 0.09, 0),
+    new Vector3(0, 0, 0), "arm", direction);
+  const positions = geometry.getAttribute("position");
+  const delta = new Vector3();
+  for (let i = positions.count - SIDES; i < positions.count; i++) {
+    delta.add(new Vector3().fromBufferAttribute(positions, i));
+    delta.sub(new Vector3().fromBufferAttribute(positions, i - SIDES));
+  }
+  expect(direction.dot(delta.normalize())).toBeCloseTo(1, 5);
+  geometry.dispose();
+});

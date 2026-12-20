@@ -12,7 +12,7 @@ const ready: CharacterAnimationInput = {
   actionPhase: "grounded", jumpHeight: 0, diveProgress: 0, chargeRatio: 0,
 };
 
-function sample(height: number, phase = 0.5, overrides: Partial<CharacterAnimationInput> = {}) {
+function sample(height: number, phase = 0.5, overrides: Partial<CharacterAnimationInput> = {}, solve = createBeanPoseSolver()) {
   const input: CharacterAnimationInput = {
     ...ready, swingKind: "regular", swingSide: "forehand", swingProgress: phase,
     contactHeight: height, chargeRatio: 1, ...overrides,
@@ -23,7 +23,7 @@ function sample(height: number, phase = 0.5, overrides: Partial<CharacterAnimati
     chargeRatio: input.chargeRatio, contactTarget: { x: 0.54, y: height, z: -0.94 },
   });
   const before = structuredClone({ base, racket });
-  const pose = createBeanPoseSolver()(base, input, racket);
+  const pose = solve(base, input, racket);
   expect({ base, racket }).toEqual(before);
   return { pose, racket, base };
 }
@@ -90,6 +90,49 @@ it("hides the open ends inside the shoulders and directs the shins into the coll
       expect(ankle.z).toBeCloseTo(0.07, 2);
       expect(ankle.y).toBeGreaterThan(0.05);
       expect(leg.start.y).toBeGreaterThan(leg.end.y);
+    }
+  }
+});
+
+it("releases support immediately but blends the visual stance when the player starts moving", () => {
+  for (const phase of [0, 0.5]) {
+    const solve = createBeanPoseSolver();
+    const held = sample(0.5, phase, { gaitPhase: 0 }, solve).pose;
+    const shoe = held.rightLeg.shoe.clone();
+    const hand = held.leftArm.end.clone();
+    const moving = { movement: { x: 1, z: 0 }, gaitPhase: 0 };
+    const next = sample(0.5, phase, { ...moving, elapsedSeconds: 1 / 60 }, solve).pose;
+    expect(next.support).toBeNull();
+    expect(next.rightLeg.shoe.distanceTo(shoe)).toBeLessThan(0.12);
+    expect(next.leftArm.end.distanceTo(hand)).toBeLessThan(0.3);
+    for (let i = 2; i <= 12; i++) {
+      sample(0.5, phase, { ...moving, elapsedSeconds: i / 60 }, solve);
+    }
+    const settled = sample(0.5, phase, moving).pose;
+    expect(next.rightLeg.shoe.distanceTo(settled.rightLeg.shoe)).toBeLessThan(0.001);
+  }
+});
+
+it("keeps the low elbow in front of the belly, with space for the forearm", () => {
+  const { pose } = sample(0.5);
+  const center = new Vector3().copy(pose.bodyPosition);
+  center.y += 0.88;
+  expect(pose.rightArm.joint.distanceTo(center)).toBeGreaterThan(0.6);
+});
+
+it("attaches both thighs inside the moving torso on serve, smash and backhand", () => {
+  for (const input of [
+    { swingKind: undefined, serveProgress: 0.65 },
+    { swingKind: "smash" as const },
+    { swingSide: "backhand" as const, swingProgress: 0.25 },
+    { actionPhase: "jumping" as const, jumpHeight: 0.5 },
+  ]) {
+    const { pose } = sample(0.5, 0, input);
+    const center = new Vector3().copy(pose.bodyPosition);
+    center.y += 0.88;
+    // An inscribed sphere of radius 0.5 m contains the complete first ring.
+    for (const leg of [pose.leftLeg, pose.rightLeg]) {
+      expect(leg.start.distanceTo(center) + 0.123).toBeLessThan(0.5);
     }
   }
 });
