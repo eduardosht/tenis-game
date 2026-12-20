@@ -8,7 +8,7 @@ import { PowerHud, PowerIcon, PowerPicker, RecoveryPulse } from "./PowerHud";
 import { ControlsHelp } from "./ControlsHelp";
 import { assistedReach } from "@tennis-duel/game-config";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { createRef, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import {
   createCurveFlight, curveVelocityX, flashReturn, type CurveFlight,
@@ -48,7 +48,6 @@ import {
   type BallTrailSample,
 } from "./ball-trail";
 import {
-  GRIP_WRIST,
   createBeanBodyGeometry,
   createBeanHeadbandGeometry,
   createBeanShoeGeometry,
@@ -56,19 +55,17 @@ import {
   createTerryclothTexture,
 } from "./mascot-model";
 import {
-  placeRacketElbow,
   RACKET_GRIP_ANCHOR,
 } from "./racket-model";
 import {
   advancePlayerHeading,
-  calculateCharacterPose,
+  calculateCharacterPose, type CharacterAnimationInput,
   calculatePlayerRootRotation,
   getMovementHeadingTarget,
 } from "./character-animation";
 
-const LEFT_ARM_READY_ROTATION_Z = -0.45;
-const LEFT_LEG_READY_ROTATION_Z = -0.12;
-const RIGHT_LEG_READY_ROTATION_Z = 0.12;
+import { createBeanPoseSolver, LEFT_ARM_REST, LEG_SPREAD, type BeanVisualPose, type Limb } from "./bean-pose";
+
 const {
   release: SERVE_RELEASE_SECONDS,
   contact: SERVE_CONTACT_SECONDS,
@@ -141,8 +138,6 @@ type TrainingSceneProps = {
 
 const config = trainingDefaults;
 const armUp = new THREE.Vector3(0, 1, 0);
-const armShoulder = new THREE.Vector3(0.49, 0.83, -0.04);
-const armHand = new THREE.Vector3();
 const armDirection = new THREE.Vector3();
 const gripAnchor = new THREE.Vector3(
   RACKET_GRIP_ANCHOR.x,
@@ -150,7 +145,7 @@ const gripAnchor = new THREE.Vector3(
   RACKET_GRIP_ANCHOR.z,
 ).multiplyScalar(config.racket.modelScale);
 const segmentMidpoint = new THREE.Vector3();
-const rightElbowPosition = new THREE.Vector3();
+
 
 const halfCourt = {
   halfWidth: config.court.singlesWidth / 2,
@@ -426,21 +421,11 @@ function TrainingWorld({
   const playerRef = useRef<THREE.Group | null>(null);
   const robotRef = useRef<THREE.Group | null>(null);
   const torsoRef = useRef<THREE.Group | null>(null);
-  const leftArmRef = useRef<THREE.Group | null>(null);
-  const leftElbowRef = useRef<THREE.Group | null>(null);
+  const rig = useMemo(createTrainingRig, []);
   const ballRef = useRef<THREE.Mesh | null>(null);
   const ballShadowRef = useRef<THREE.Mesh | null>(null);
   const landingMarkerRef = useRef<THREE.Group | null>(null);
   const racketRef = useRef<THREE.Group | null>(null);
-  const rightUpperArmRef = useRef<THREE.Mesh | null>(null);
-  const rightForearmRef = useRef<THREE.Mesh | null>(null);
-  const rightElbowRef = useRef<THREE.Mesh | null>(null);
-  const rightHandRef = useRef<THREE.Group | null>(null);
-  const rightWristbandRef = useRef<THREE.Mesh | null>(null);
-  const leftLegRef = useRef<THREE.Group | null>(null);
-  const rightLegRef = useRef<THREE.Group | null>(null);
-  const leftKneeRef = useRef<THREE.Group | null>(null);
-  const rightKneeRef = useRef<THREE.Group | null>(null);
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
   const cameraTarget = useMemo(() => new THREE.Vector3(...GAMEPLAY_CAMERA.target), []);
@@ -484,7 +469,7 @@ function TrainingWorld({
             }
           : null,
         racketVisual: getRacketVisualSnapshot(racketRef.current),
-        racketGripDistance: getRacketGripDistance(racketRef.current, rightHandRef.current),
+        racketGripDistance: getRacketGripDistance(racketRef.current, rig.rightHand.current),
         camera: {
           position: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
           target: { x: cameraTarget.x, y: cameraTarget.y, z: cameraTarget.z },
@@ -526,22 +511,16 @@ function TrainingWorld({
         characterVisual: getCharacterVisualSnapshot(playerRef.current, camera),
         mascotParts: getMascotPartsSnapshot(playerRef.current),
         characterMotion: {
-          leftLegRotationX: leftLegRef.current?.rotation.x ?? null,
-          rightLegRotationX: rightLegRef.current?.rotation.x ?? null,
-          leftLegRotationZ: leftLegRef.current?.rotation.z ?? null,
-          rightLegRotationZ: rightLegRef.current?.rotation.z ?? null,
-          leftKneeRotationX: leftKneeRef.current?.rotation.x ?? null,
-          rightKneeRotationX: rightKneeRef.current?.rotation.x ?? null,
-          leftArmRotationX: leftArmRef.current?.rotation.x ?? null,
-          leftArmRotationZ: leftArmRef.current?.rotation.z ?? null,
-          leftElbowRotationX: leftElbowRef.current?.rotation.x ?? null,
-          rightElbowPosition: rightElbowRef.current
-            ? {
-                x: rightElbowRef.current.position.x,
-                y: rightElbowRef.current.position.y,
-                z: rightElbowRef.current.position.z,
-              }
-            : null,
+          leftLegRotationX: rig.pose?.leftLegRotationX ?? null,
+          rightLegRotationX: rig.pose?.rightLegRotationX ?? null,
+          leftLegRotationZ: rig.pose ? rig.pose.leftLegRotationZ - LEG_SPREAD : null,
+          rightLegRotationZ: rig.pose ? rig.pose.rightLegRotationZ + LEG_SPREAD : null,
+          leftKneeRotationX: rig.pose?.leftKneeRotationX ?? null,
+          rightKneeRotationX: rig.pose?.rightKneeRotationX ?? null,
+          leftArmRotationX: rig.pose?.leftArmRotationX ?? null,
+          leftArmRotationZ: rig.pose ? rig.pose.leftArmRotationZ + LEFT_ARM_REST : null,
+          leftElbowRotationX: rig.pose?.leftElbowRotationX ?? null,
+          rightElbowPosition: rig.pose ? { ...rig.pose.rightArm.joint } : null,
           torsoRotationX: torsoRef.current?.rotation.x ?? null,
           torsoRotationY: torsoRef.current?.rotation.y ?? null,
           torsoRotationZ: torsoRef.current?.rotation.z ?? null,
@@ -838,23 +817,13 @@ function TrainingWorld({
         runtime,
         playerRef.current,
         torsoRef.current,
-        leftArmRef.current,
-        leftElbowRef.current,
-        leftLegRef.current,
-        rightLegRef.current,
-        leftKneeRef.current,
-        rightKneeRef.current,
+        rig,
         ballRef.current,
         ballTrailGeometry,
         camera.position,
         ballShadowRef.current,
         landingMarkerRef.current,
         racketRef.current,
-        rightUpperArmRef.current,
-        rightForearmRef.current,
-        rightElbowRef.current,
-        rightHandRef.current,
-        rightWristbandRef.current,
       );
       if (robotRef.current) {
         robotRef.current.visible = mode === "robot";
@@ -940,21 +909,7 @@ function TrainingWorld({
       <TrainingDashTrail runtimeRef={runtimeRef} />
       <group ref={playerRef}>
           {recovering && <RecoveryPulse />}
-        <Mascot
-          ballRef={ballRef}
-          torsoRef={torsoRef}
-          leftArmRef={leftArmRef}
-          leftElbowRef={leftElbowRef}
-          rightUpperArmRef={rightUpperArmRef}
-          rightForearmRef={rightForearmRef}
-          rightElbowRef={rightElbowRef}
-          rightHandRef={rightHandRef}
-          rightWristbandRef={rightWristbandRef}
-          leftLegRef={leftLegRef}
-          rightLegRef={rightLegRef}
-          leftKneeRef={leftKneeRef}
-          rightKneeRef={rightKneeRef}
-        />
+        <Mascot ballRef={ballRef} torsoRef={torsoRef} rig={rig} />
         <group ref={racketRef}>
           <Racket scale={config.racket.modelScale} />
         </group>
@@ -1590,7 +1545,7 @@ function updateLimbSegment(
   segment.scale.set(1, length / restLength, 1);
 }
 
-function getCharacterPose(runtime: Runtime, serveElapsed = runtime.serveAction?.elapsed) {
+function getCharacterInput(runtime: Runtime, serveElapsed = runtime.serveAction?.elapsed): CharacterAnimationInput {
   const keys = runtime.keys;
   const infiniteStamina = useTrainingStore.getState().infiniteStamina;
   const movement = runtime.serveAction ? { x: 0, z: 0 } : {
@@ -1598,7 +1553,7 @@ function getCharacterPose(runtime: Runtime, serveElapsed = runtime.serveAction?.
     z: Number(keys.has("KeyS")) - Number(keys.has("KeyW")),
   };
   const isMoving = movement.x !== 0 || movement.z !== 0;
-  return calculateCharacterPose(config.player.animation, {
+  return {
     elapsedSeconds: runtime.elapsed,
     gaitPhase: runtime.gaitPhase,
     movement,
@@ -1622,7 +1577,7 @@ function getCharacterPose(runtime: Runtime, serveElapsed = runtime.serveAction?.
       : runtime.chargeKind
         ? { swingKind: runtime.chargeKind, swingSide: runtime.chargeButton === 0 ? "backhand" : "forehand" }
         : {}),
-  });
+  };
 }
 
 function getChargeRatio(runtime: Runtime) {
@@ -1807,12 +1762,12 @@ function updateServeAction(runtime: Runtime, deltaSeconds: number) {
 }
 
 function getServeHandPosition(runtime: Runtime, elapsed = 0) {
-  const pose = getCharacterPose(runtime, elapsed);
+  const pose = calculateCharacterPose(config.player.animation, getCharacterInput(runtime, elapsed));
   const { bodyPosition: offset, bodyRotation: turn } = pose;
   return new THREE.Vector3(0, -0.38, -0.04)
     .applyAxisAngle(new THREE.Vector3(1, 0, 0), pose.leftElbowRotationX)
     .add(new THREE.Vector3(0, -0.31, -0.035))
-    .applyEuler(new THREE.Euler(pose.leftArmRotationX, 0, LEFT_ARM_READY_ROTATION_Z + pose.leftArmRotationZ))
+    .applyEuler(new THREE.Euler(pose.leftArmRotationX, 0, LEFT_ARM_REST + pose.leftArmRotationZ))
     .add(new THREE.Vector3(-0.49, -0.05, -0.04))
     .applyEuler(new THREE.Euler(turn.x, turn.y, turn.z))
     .add(new THREE.Vector3(offset.x, 0.88 + offset.y, offset.z))
@@ -2259,25 +2214,18 @@ function updateVisuals(
   runtime: Runtime,
   player: THREE.Group | null,
   torso: THREE.Group | null,
-  leftArm: THREE.Group | null,
-  leftElbow: THREE.Group | null,
-  leftLeg: THREE.Group | null,
-  rightLeg: THREE.Group | null,
-  leftKnee: THREE.Group | null,
-  rightKnee: THREE.Group | null,
+  rig: TrainingRig,
   ball: THREE.Mesh | null,
   ballTrailGeometry: THREE.BufferGeometry,
   cameraPosition: THREE.Vector3,
   shadow: THREE.Mesh | null,
   landingMarker: THREE.Group | null,
   racket: THREE.Group | null,
-  rightUpperArm: THREE.Mesh | null,
-  rightForearm: THREE.Mesh | null,
-  rightElbow: THREE.Mesh | null,
-  rightHand: THREE.Group | null,
-  rightWristband: THREE.Mesh | null,
 ) {
-  const characterPose = getCharacterPose(runtime);
+  const input = getCharacterInput(runtime);
+  const racketPose = getRacketPose(runtime);
+  const characterPose = rig.solve(calculateCharacterPose(config.player.animation, input), input, racketPose);
+  rig.pose = characterPose;
   if (player) {
     player.position.set(
       runtime.player.x,
@@ -2298,82 +2246,11 @@ function updateVisuals(
       characterPose.bodyRotation.z,
     );
   }
-  if (leftArm) {
-    leftArm.rotation.x = characterPose.leftArmRotationX;
-    leftArm.rotation.z = LEFT_ARM_READY_ROTATION_Z + characterPose.leftArmRotationZ;
-  }
-  if (leftElbow) leftElbow.rotation.x = characterPose.leftElbowRotationX;
-  if (leftLeg) {
-    leftLeg.rotation.x = characterPose.leftLegRotationX;
-    leftLeg.rotation.z = LEFT_LEG_READY_ROTATION_Z + characterPose.leftLegRotationZ;
-  }
-  if (leftKnee) leftKnee.rotation.x = characterPose.leftKneeRotationX;
-  if (rightLeg) {
-    rightLeg.rotation.x = characterPose.rightLegRotationX;
-    rightLeg.rotation.z = RIGHT_LEG_READY_ROTATION_Z + characterPose.rightLegRotationZ;
-  }
-  if (rightKnee) rightKnee.rotation.x = characterPose.rightKneeRotationX;
-
-  const racketPose = getRacketPose(runtime);
   if (racket) {
-    racket.position.set(
-      racketPose.position.x,
-      racketPose.position.y,
-      racketPose.position.z,
-    );
-    racket.rotation.set(
-      racketPose.rotation.x,
-      racketPose.rotation.y,
-      racketPose.rotation.z,
-    );
+    racket.position.copy(racketPose.position);
+    racket.quaternion.copy(characterPose.gripRotation);
   }
-  const racketLocalRotation = new THREE.Euler(
-    racketPose.rotation.x,
-    racketPose.rotation.y,
-    racketPose.rotation.z,
-  );
-  const racketLocalQuaternion = new THREE.Quaternion().setFromEuler(racketLocalRotation);
-  armHand.copy(gripAnchor).applyQuaternion(racketLocalQuaternion).add(
-    new THREE.Vector3(
-      racketPose.position.x,
-      racketPose.position.y,
-      racketPose.position.z,
-    ),
-  );
-  if (rightHand) {
-    rightHand.position.copy(armHand);
-    rightHand.quaternion.copy(racketLocalQuaternion);
-  }
-  if (rightUpperArm || rightForearm || rightElbow) {
-    const torsoPosition = new THREE.Vector3(
-      characterPose.bodyPosition.x,
-      0.88 + characterPose.bodyPosition.y,
-      characterPose.bodyPosition.z,
-    );
-    const torsoRotation = new THREE.Euler(
-      characterPose.bodyRotation.x,
-      characterPose.bodyRotation.y,
-      characterPose.bodyRotation.z,
-    );
-    armShoulder
-      .set(0.49, -0.05, -0.04)
-      .applyEuler(torsoRotation)
-      .add(torsoPosition);
-    armHand.add(armDirection.copy(GRIP_WRIST).applyQuaternion(racketLocalQuaternion));
-    placeRacketElbow(rightElbowPosition, armShoulder, armHand);
-    if (rightElbow) rightElbow.position.copy(rightElbowPosition);
-    if (rightUpperArm) {
-      updateLimbSegment(rightUpperArm, armShoulder, rightElbowPosition, 0.36);
-    }
-    if (rightForearm) {
-      updateLimbSegment(rightForearm, rightElbowPosition, armHand, 0.34);
-    }
-    if (rightWristband) {
-      rightWristband.position.copy(armHand).lerp(rightElbowPosition, 0.2);
-      armDirection.subVectors(armHand, rightElbowPosition).normalize();
-      rightWristband.quaternion.setFromUnitVectors(armUp, armDirection);
-    }
-  }
+  poseTrainingRig(rig, characterPose);
   if (ball) {
     ball.visible = runtime.ballActive;
     const ballMaterial = ball.material as THREE.MeshStandardMaterial;
@@ -2583,34 +2460,57 @@ function TrainingDashTrail({ runtimeRef }: { runtimeRef: RefObject<Runtime | nul
   </>;
 }
 
-function Mascot({
-  ballRef,
-  torsoRef,
-  leftArmRef,
-  leftElbowRef,
-  rightUpperArmRef,
-  rightForearmRef,
-  rightElbowRef,
-  rightHandRef,
-  rightWristbandRef,
-  leftLegRef,
-  rightLegRef,
-  leftKneeRef,
-  rightKneeRef,
-}: {
+function createTrainingRig() {
+  return {
+    solve: createBeanPoseSolver(),
+    pose: null as BeanVisualPose | null,
+    leftArm: createRef<THREE.Group>(),
+    rightArm: createRef<THREE.Group>(),
+    leftLeg: createRef<THREE.Group>(),
+    rightLeg: createRef<THREE.Group>(),
+    leftHand: createRef<THREE.Group>(),
+    rightHand: createRef<THREE.Group>(),
+    leftShoe: createRef<THREE.Group>(),
+    rightShoe: createRef<THREE.Group>(),
+    leftBand: createRef<THREE.Mesh>(),
+    rightBand: createRef<THREE.Mesh>(),
+    direction: new THREE.Vector3(),
+  };
+}
+
+type TrainingRig = ReturnType<typeof createTrainingRig>;
+
+function poseTrainingRig(rig: TrainingRig, pose: BeanVisualPose) {
+  const place = (group: THREE.Group | null, position: THREE.Vector3, rotation: THREE.Quaternion) => {
+    if (!group) return;
+    group.position.copy(position);
+    group.quaternion.copy(rotation);
+  };
+  place(rig.leftHand.current, pose.leftArm.end, pose.leftPalm);
+  place(rig.rightHand.current, pose.grip, pose.gripRotation);
+  place(rig.leftShoe.current, pose.leftLeg.end, pose.leftLeg.rotation);
+  place(rig.rightShoe.current, pose.rightLeg.end, pose.rightLeg.rotation);
+  const band = (mesh: THREE.Mesh | null, arm: Limb) => {
+    if (!mesh) return;
+    rig.direction.subVectors(arm.end, arm.joint).normalize();
+    mesh.position.copy(arm.end).addScaledVector(rig.direction, -0.062);
+    mesh.quaternion.setFromUnitVectors(armUp, rig.direction);
+  };
+  band(rig.leftBand.current, pose.leftArm);
+  band(rig.rightBand.current, pose.rightArm);
+  for (const name of ["leftArm", "rightArm", "leftLeg", "rightLeg"] as const) {
+    const group = rig[name].current;
+    if (!group) continue;
+    const { start, joint, end } = pose[name];
+    updateLimbSegment(group.children[0] as THREE.Mesh, start, joint, 0.36);
+    updateLimbSegment(group.children[1] as THREE.Mesh, joint, end, 0.34);
+  }
+}
+
+function Mascot({ ballRef, torsoRef, rig }: {
   ballRef: RefObject<THREE.Mesh | null>;
   torsoRef: RefObject<THREE.Group | null>;
-  leftArmRef: RefObject<THREE.Group | null>;
-  leftElbowRef: RefObject<THREE.Group | null>;
-  rightUpperArmRef: RefObject<THREE.Mesh | null>;
-  rightForearmRef: RefObject<THREE.Mesh | null>;
-  rightElbowRef: RefObject<THREE.Mesh | null>;
-  rightHandRef: RefObject<THREE.Group | null>;
-  rightWristbandRef: RefObject<THREE.Mesh | null>;
-  leftLegRef: RefObject<THREE.Group | null>;
-  rightLegRef: RefObject<THREE.Group | null>;
-  leftKneeRef: RefObject<THREE.Group | null>;
-  rightKneeRef: RefObject<THREE.Group | null>;
+  rig: TrainingRig;
 }) {
   const blue = "#0866df";
   const bodyGeometry = useMemo(createBeanBodyGeometry, []);
@@ -2637,73 +2537,29 @@ function Mascot({
           <meshStandardMaterial map={headbandTexture} bumpMap={headbandTexture} bumpScale={0.003} roughness={0.96} side={THREE.DoubleSide} />
         </mesh>
         <BeanFace ball={ballRef} color={blue} />
-        <group
-          ref={leftArmRef}
-          position={[-0.49, -0.05, -0.04]}
-          rotation={[0, 0, LEFT_ARM_READY_ROTATION_Z]}
-        >
-          <mesh position={[0, -0.12, 0]} castShadow>
-            <capsuleGeometry args={[0.105, 0.24, 6, 12]} />
-            <meshStandardMaterial color={blue} roughness={0.72} />
-          </mesh>
-          <group ref={leftElbowRef} position={[0, -0.31, -0.035]}>
-            <group position={[0, -0.286, -0.04]} rotation={[0, -0.6, 0]}>
-              <BeanHand side="left" color={blue} />
-            </group>
-            <mesh position={[0, -0.025, 0]} castShadow>
-              <sphereGeometry args={[0.075, 16, 12]} />
-              <meshStandardMaterial color={blue} roughness={0.72} />
-            </mesh>
-            <mesh position={[0, -0.13, -0.025]} castShadow>
-              <capsuleGeometry args={[0.082, 0.21, 6, 12]} />
-              <meshStandardMaterial color={blue} roughness={0.72} />
-            </mesh>
-            <Wristband position={[0, -0.205, -0.025]} texture={headbandTexture} />
-          </group>
-        </group>
       </group>
-      <mesh ref={rightUpperArmRef} castShadow>
-        <capsuleGeometry args={[0.1, 0.17, 6, 12]} />
-        <meshStandardMaterial color={blue} roughness={0.72} />
-      </mesh>
-      <mesh ref={rightForearmRef} castShadow>
-        <capsuleGeometry args={[0.075, 0.176, 6, 12]} />
-        <meshStandardMaterial color={blue} roughness={0.72} />
-      </mesh>
-      <mesh ref={rightElbowRef} castShadow>
-        <sphereGeometry args={[0.071, 16, 12]} />
-        <meshStandardMaterial color={blue} roughness={0.72} />
-      </mesh>
-      <Wristband ref={rightWristbandRef} texture={headbandTexture} />
-      <group ref={rightHandRef}>
-        <BeanHand side="right" color={blue} />
-      </group>
-      <group ref={leftLegRef} position={[-0.22, 0.35, 0.06]} rotation={[0, 0, LEFT_LEG_READY_ROTATION_Z]}>
-        <mesh position={[0, -0.09, 0]} castShadow>
-          <capsuleGeometry args={[0.112, 0.14, 6, 16]} />
-          <meshStandardMaterial color={blue} roughness={0.5} />
-        </mesh>
-        <group ref={leftKneeRef} position={[0, -0.18, 0]}>
-          <mesh position={[0, -0.015, 0]} castShadow>
-            <capsuleGeometry args={[0.103, 0.055, 6, 16]} />
+      {(["leftArm", "rightArm", "leftLeg", "rightLeg"] as const).map(name => (
+        <group key={name} ref={rig[name]}>
+          <mesh castShadow>
+            <capsuleGeometry args={[name.endsWith("Arm") ? 0.104 : 0.116, 0.16, 6, 16]} />
             <meshStandardMaterial color={blue} roughness={0.5} />
           </mesh>
-          <TennisShoe geometry={shoeGeometry} soleGeometry={shoeSoleGeometry} side="left" shoeName="mascot-tennis-shoe" />
-        </group>
-      </group>
-      <group ref={rightLegRef} position={[0.22, 0.35, 0.06]} rotation={[0, 0, RIGHT_LEG_READY_ROTATION_Z]}>
-        <mesh position={[0, -0.09, 0]} castShadow>
-          <capsuleGeometry args={[0.112, 0.14, 6, 16]} />
-          <meshStandardMaterial color={blue} roughness={0.5} />
-        </mesh>
-        <group ref={rightKneeRef} position={[0, -0.18, 0]}>
-          <mesh position={[0, -0.015, 0]} castShadow>
-            <capsuleGeometry args={[0.103, 0.055, 6, 16]} />
+          <mesh castShadow>
+            <capsuleGeometry args={[name.endsWith("Arm") ? 0.085 : 0.108, 0.17, 6, 16]} />
             <meshStandardMaterial color={blue} roughness={0.5} />
           </mesh>
-          <TennisShoe geometry={shoeGeometry} soleGeometry={shoeSoleGeometry} side="right" shoeName="mascot-tennis-shoe" />
         </group>
-      </group>
+      ))}
+      <Wristband ref={rig.leftBand} texture={headbandTexture} />
+      <Wristband ref={rig.rightBand} texture={headbandTexture} />
+      <group ref={rig.leftHand}><BeanHand side="left" color={blue} /></group>
+      <group ref={rig.rightHand}><BeanHand side="right" color={blue} /></group>
+      {(["left", "right"] as const).map(side => (
+        <group key={side} ref={side === "left" ? rig.leftShoe : rig.rightShoe}>
+          <TennisShoe geometry={shoeGeometry} soleGeometry={shoeSoleGeometry} side={side}
+            shoeName="mascot-tennis-shoe" position={[0, 0, 0]} />
+        </group>
+      ))}
     </group>
   );
 }
