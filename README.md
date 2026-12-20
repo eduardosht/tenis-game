@@ -4,13 +4,13 @@ Jogo web arcade de tênis 3D para desktop, com treino local e partidas privadas 
 
 ## Estado da versão atual
 
-A página inicial da branch local abre com uma troca de sete golpes dos Beans em 8,6 segundos. O smash final revela o menu. Use **Pular** ou Esc para ir direto ao menu. Os links de convite e a preferência por movimento reduzido levam direto à tela de destino.
+A página inicial abre com uma troca de sete golpes dos Beans em 8,6 segundos. O smash final revela o menu. Use **Pular** ou Esc para ir direto ao menu. Os links de convite e a preferência por movimento reduzido levam direto à tela de destino.
 
 O menu e a sala de espera têm música instrumental em loop. Ajuste **Música do menu e lobby** nas opções da tela inicial. Se o navegador bloquear o áudio automático, clique ou pressione uma tecla. A música pausa no treino e na partida online.
 
-A versão publicada e o rebrand estão aceitos. A branch `codex/online-jump-colors-audio` trata ajustes posteriores de salto online, cor do personagem, áudio e lobby: os cinco poderes ficam equipados em toda partida (teclas 1–5), o convidado confirma prontidão manualmente e o seletor de cor ocupa toda a largura com as opções em coluna. Esta revisão está em validação e ainda não foi publicada. Custos, cooldowns, efeitos e autoridade do servidor permanecem iguais.
+Na partida online, os dois jogadores veem as cores escolhidas no lobby e podem saltar. Os cinco poderes ficam equipados em toda partida. No lobby é possível assistir às demonstrações e reordenar os atalhos de 1 a 5. O convidado confirma a prontidão antes de o anfitrião iniciar.
 
-A versão atual da `main` foi publicada na HostGator. Consulte o [estado da versão atual](docs/00-governance/current-release.md) para o commit, release e validações da implantação.
+[Jogue o Tennis Duel](https://tennis.wezoa.com.br/) ou consulte o [estado da versão atual](docs/00-governance/current-release.md) para conferir a publicação na HostGator e as validações.
 
 ## Ambiente
 

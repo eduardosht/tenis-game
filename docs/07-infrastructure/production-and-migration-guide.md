@@ -1,12 +1,12 @@
 # Infraestrutura de produção e guia de migração
 
-**Última atualização:** 19/12/2026
-**Estado:** revisão `bc3e968f5193b184a82db0b76b1d5e8e7ccaff67` publicada na VPS HostGator, release `20261219152839`.
+**Última atualização:** 20/12/2026
+**Estado:** revisão `fb3c35fe672a77705886866ce01ddd98cded9e87` publicada na VPS HostGator, release `20261220140841`.
 **Escopo:** hospedagem do frontend e do servidor de partidas do Tennis Duel.
 
 Este documento registra a infraestrutura atualmente em uso, os caminhos e comandos operacionais e o procedimento para reconstruí-la ou migrá-la. Ele descreve o que foi efetivamente configurado e separa os itens ainda não implantados.
 
-A primeira publicação da HostGator precedeu o código atual. A revisão atual da `main`, SHA `bc3e968f5193b184a82db0b76b1d5e8e7ccaff67`, foi publicada em 19/12/2026 como release `20261219152839`. Consulte [Estado da versão atual](../00-governance/current-release.md) para o estado de CI e a evidência funcional.
+Consulte o [estado da versão atual](../00-governance/current-release.md) para conferir o CI e as verificações públicas.
 
 ## 1. Estado atual
 
@@ -21,7 +21,7 @@ A primeira publicação da HostGator precedeu o código atual. A revisão atual 
 | Usuário de implantação | `tennis-game-vps-deploy` (UID 1001, grupo `sudo`) |
 | Acesso remoto | SSH na porta `22022`, autenticação por chave Ed25519 |
 | Frontend | `https://tennis.wezoa.com.br` |
-| Release ativo | `20261219152839` (`bc3e968f5193b184a82db0b76b1d5e8e7ccaff67`) |
+| Release ativo | `20261220140841` (`fb3c35fe672a77705886866ce01ddd98cded9e87`) |
 | API de salas e WebSocket | `https://matches.wezoa.com.br` e `wss://matches.wezoa.com.br` |
 | Proxy e arquivos estáticos | Nginx; frontend em `/var/www/tennis-duel/current` |
 | Processo do jogo | Node.js/Colyseus gerenciado por `systemd`, porta `2567` apenas em loopback |
@@ -30,6 +30,8 @@ A primeira publicação da HostGator precedeu o código atual. A revisão atual 
 O apex `wezoa.com.br` e os demais serviços/domínios existentes foram mantidos fora da publicação do jogo. A configuração do Tennis Duel usa somente os dois subdomínios acima. O Nginx do projeto foi instalado como site separado para preservar o serviço preexistente `api.fujisys.com.br`.
 
 ### Evidência funcional
+
+A [PR #9](https://github.com/eduardosht/tenis-game/pull/9) foi integrada à `main` como `fb3c35fe672a77705886866ce01ddd98cded9e87` e publicada em 20/12/2026 na HostGator como release `20261220140841`. O [site](https://tennis.wezoa.com.br/) e a [API de partidas](https://matches.wezoa.com.br/health) responderam HTTP 200. Os quatro cenários no Chrome em produção passaram. Foram verificados a abertura com transição para o menu, os avisos de nick e convite, os cinco vídeos de habilidades e uma partida privada com dois clientes, incluindo cores, movimento, salto, gasto de Stamina, poderes, reconexão e saída.
 
 Em 11/12/2026, o smoke público da primeira versão comprovou, em duas sessões, criação da sala, entrada pelo convite, prontidão e início da partida. Esse registro é histórico e não se refere à revisão atual.
 
