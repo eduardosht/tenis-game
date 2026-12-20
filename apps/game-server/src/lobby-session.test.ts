@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isSelectColorMessage } from "@tennis-duel/game-protocol";
 import {
   isCreateOptions,
   isJoinOptions,
@@ -12,16 +13,20 @@ const settings = { setsPerMatch: 3, gamesPerSet: 6 } as const;
 
 describe("authoritative lobby session", () => {
   it("validates versioned lobby options and rejects malformed or extra fields", () => {
-    expect(isCreateOptions({ protocolVersion: 1, displayName: "Ana", matchSettings: settings })).toBe(true);
-    expect(isJoinOptions({ protocolVersion: 1, displayName: "Bia" })).toBe(true);
-    expect(isJoinOptions({ protocolVersion: 2, displayName: "Bia" })).toBe(false);
-    expect(isJoinOptions({ protocolVersion: 1, displayName: " Bia " })).toBe(false);
-    expect(isJoinOptions({ protocolVersion: 1, displayName: "Bia", playerId: "host" })).toBe(false);
+    expect(isCreateOptions({ protocolVersion: 2, displayName: "Ana", matchSettings: settings })).toBe(true);
+    expect(isJoinOptions({ protocolVersion: 2, displayName: "Bia" })).toBe(true);
+    expect(isJoinOptions({ protocolVersion: 1, displayName: "Bia" })).toBe(false);
+    expect(isJoinOptions({ protocolVersion: 2, displayName: " Bia " })).toBe(false);
+    expect(isJoinOptions({ protocolVersion: 2, displayName: "Bia", playerId: "host" })).toBe(false);
+    expect(isMatchSettings({ ...settings, powersEnabled: false })).toBe(false);
     expect(isMatchSettings({ setsPerMatch: 2, gamesPerSet: 6 })).toBe(false);
     expect(isReadyMessage({ ready: true })).toBe(true);
     expect(isReadyMessage({ ready: true, sessionId: "spoofed" })).toBe(false);
     expect(isStartMessage({})).toBe(true);
     expect(isStartMessage({ playerId: "host" })).toBe(false);
+    expect(isSelectColorMessage({ color: "blue" })).toBe(true);
+    expect(isSelectColorMessage({ color: "green" })).toBe(false);
+    expect(isSelectColorMessage({ color: "blue", playerId: "host" })).toBe(false);
   });
 
   it("assigns the host and opponent from server sessions, with a two-player limit", () => {
@@ -62,7 +67,21 @@ describe("authoritative lobby session", () => {
     expect(lobby.getSnapshot().phase).toBe("in_progress");
   });
 
-  it("stores each player's Time Slow slot and resets readiness after a change", () => {
+  it("equips all five powers by default and permits reordering them before readiness", () => {
+    const lobby = new LobbySession();
+    lobby.addPlayer("host", "Ana");
+    lobby.addPlayer("guest", "Bia");
+    lobby.setSettings("host", settings);
+    expect(lobby.getSnapshot().players[0]?.abilities).toEqual(["timeSlow", "curveShot", "recovery", "flashDash", "poisonShot"]);
+    lobby.setReady("host", true);
+    lobby.setReady("guest", true);
+
+    expect(lobby.setLoadout("guest", ["curveShot", "recovery", "timeSlow", "poisonShot", "flashDash"])).toEqual({ ok: true });
+    expect(lobby.getSnapshot().players.find((player) => player.sessionId === "guest")?.abilities).toEqual(["curveShot", "recovery", "timeSlow", "poisonShot", "flashDash"]);
+    expect(lobby.getSnapshot().players.every((player) => !player.ready)).toBe(true);
+  });
+
+  it("assigns default colors and keeps each player's selected color authoritative", () => {
     const lobby = new LobbySession();
     lobby.addPlayer("host", "Ana");
     lobby.addPlayer("guest", "Bia");
@@ -70,9 +89,14 @@ describe("authoritative lobby session", () => {
     lobby.setReady("host", true);
     lobby.setReady("guest", true);
 
-    expect(lobby.setLoadout("guest", ["curveShot", "recovery", "timeSlow"])).toEqual({ ok: true });
-    expect(lobby.getSnapshot().players.find((player) => player.sessionId === "guest")?.timeSlowSlot).toBe(2);
+    expect(lobby.getSnapshot().players.map((player) => player.color)).toEqual(["blue", "red"]);
+    expect(lobby.setColor("host", "red")).toEqual({ ok: true });
+    expect(lobby.setColor("guest", "red")).toEqual({ ok: true });
+    expect(lobby.getSnapshot().players.map((player) => player.color)).toEqual(["red", "red"]);
+    expect(lobby.setColor("guest", "blue")).toEqual({ ok: true });
+    expect(lobby.getSnapshot().players.map((player) => player.color)).toEqual(["red", "blue"]);
     expect(lobby.getSnapshot().players.every((player) => !player.ready)).toBe(true);
+    expect(lobby.setColor("missing", "red")).toEqual({ ok: false, error: "invalid_message" });
   });
 
   it("closes when the host leaves before start and removes a guest without carrying readiness forward", () => {

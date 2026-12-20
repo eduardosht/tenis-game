@@ -6,6 +6,7 @@ export type GameplayInputPolicyResult =
 
 const SUPPORTED_GAMEPLAY_ACTIONS = new Set<InputAction>([
   "move",
+  "jump",
   "chargeStart",
   "chargeRelease",
   "chargeCancel",
@@ -36,6 +37,9 @@ export function checkGameplayInputPolicy(
       scorePhase === "between-games" || scorePhase === "between-sets"
       ? { allowed: true }
       : { allowed: false, error: "invalid_phase" };
+  }
+  if (action === "jump" && scorePhase !== "playing") {
+    return { allowed: false, error: "invalid_phase" };
   }
   if (scorePhase !== "playing") return { allowed: false, error: "invalid_phase" };
 

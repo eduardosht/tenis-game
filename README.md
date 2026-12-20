@@ -4,7 +4,11 @@ Jogo web arcade de tênis 3D para desktop, com treino local e partidas privadas 
 
 ## Estado da versão atual
 
-A versão publicada e o rebrand estão aceitos. Uma solicitação posterior está implementada e em revisão na branch `codex/audio-feedback`: animação visual do adversário, guia de controles e uso de Stamina como recurso único para movimentos, golpes e poderes. Essa revisão não altera autoridade do servidor, física ou cooldowns, e ainda não está publicada. A revisão de áudio dos poderes e da pontuação continua registrada no backlog.
+A página inicial da branch local abre com uma troca de sete golpes dos Beans em 8,6 segundos. O smash final revela o menu. Use **Pular** ou Esc para ir direto ao menu. Os links de convite e a preferência por movimento reduzido levam direto à tela de destino.
+
+O menu e a sala de espera têm música instrumental em loop. Ajuste **Música do menu e lobby** nas opções da tela inicial. Se o navegador bloquear o áudio automático, clique ou pressione uma tecla. A música pausa no treino e na partida online.
+
+A versão publicada e o rebrand estão aceitos. A branch `codex/online-jump-colors-audio` trata ajustes posteriores de salto online, cor do personagem, áudio e lobby: os cinco poderes ficam equipados em toda partida (teclas 1–5), o convidado confirma prontidão manualmente e o seletor de cor ocupa toda a largura com as opções em coluna. Esta revisão está em validação e ainda não foi publicada. Custos, cooldowns, efeitos e autoridade do servidor permanecem iguais.
 
 A versão atual da `main` foi publicada na HostGator. Consulte o [estado da versão atual](docs/00-governance/current-release.md) para o commit, release e validações da implantação.
 
@@ -33,5 +37,7 @@ Abra `http://localhost:5173`. O [guia de retomada](docs/START-HERE.md) explica o
 - [Arquitetura](docs/05-architecture/system-architecture.md)
 - [Direção visual](docs/03-art-direction/art-bible.md)
 - [Infraestrutura de produção](docs/07-infrastructure/production-and-migration-guide.md)
+
+O contrato multiplayer atual usa `protocolVersion: 2`; os cinco poderes ficam equipados em toda partida online e usam as teclas 1–5. Veja [requisitos aprovados](docs/00-governance/requirements-matrix.md), [decisões](docs/00-governance/decision-log.md) e [contrato multiplayer](docs/06-multiplayer/game-protocol.md).
 
 O código do jogo é proprietário. Verifique as licenças de dependências e assets antes da distribuição.

@@ -4,6 +4,65 @@ O responsável declarou a versão atual concluída em 2026-12-14. Este roteiro p
 
 As observações históricas abaixo refletem os recursos disponíveis em cada data. A DEC-RES-002 de 18/12/2026 removeu o saldo separado de energia especial e definiu Stamina única; a validação dessa revisão está registrada em apêndice próprio.
 
+## Sons dos botões e avisos de erro
+
+1. Clique no ícone e no texto de **Jogar online** em tentativas separadas. Confira um toque por ação. Compare com **Voltar**, **Menu** no treino e **Sair da partida**. Repita com Enter e com os efeitos em 0%. Confira também **Silenciar tudo**.
+2. Tente criar uma sala com o nick vazio. Confira o painel creme sobre a tela levemente desfocada. Em janela larga e estreita, o título, a orientação e o botão único **OK** devem ficar legíveis, sem cortes nem rolagem horizontal. Confirme que o clique, Enter ou Esc fecham o aviso e deixam o nick pronto para digitar. Repita com um nome válido e o convite vazio. O nome deve ser preservado.
+3. Tente entrar em uma sala inexistente. Feche o aviso e confira se pode tentar novamente. Bloqueie o vídeo de uma habilidade, abra a demonstração e confirme que é possível abrir outra após **OK**.
+4. Verifique que um erro de rebatida ou poder em recarga não abre um diálogo e que sair de uma partida normalmente não exibe erro de conexão.
+
+## Modelo do Bean (ART-004 e ART-005)
+
+1. Compare o modelo com as [ilustrações de referência](../03-art-direction/art-bible.md#forma-e-material). Observe o topo arredondado, o rosto oval, os olhos próximos e a inclinação da faixa. Na abertura horizontal e vertical, confira o saque, o close do Bean vermelho em Time Slow e o fim do smash. Os olhos devem permanecer à frente do rosto quando o tronco gira.
+2. Abra uma sala e alterne as cores. Acompanhe uma volta completa da miniatura. Observe os dedos em volta do cabo, o polegar cruzado, a mão livre, o encaixe das munhequeiras e as cordas dentro do aro. Confira a cor das pernas, os cadarços, o acabamento da sola e as duas listras verdes de cada lado do tênis.
+3. No treino, carregue e solte forehand, backhand e smash. Salte e mergulhe. Observe se a mão acompanha o cabo até o fim do movimento. No modo robô, confira o olhar do adversário durante a troca de bola.
+4. Com dois clientes, observe o mesmo personagem de cada lado da rede. Compare a cor, a empunhadura e o olhar. Quando a bola sair de jogo, os olhos devem voltar ao centro.
+5. Confira os lados pela perspectiva do Bean. De frente, a raquete deve aparecer à esquerda da tela e a mão livre à direita. De costas, a raquete aparece à direita. Confira também os planos do Bean vermelho na abertura, em especial o close de Time Slow.
+6. Com a mão esquerda abaixada e a palma voltada para a frente, confirme que o polegar aponta para fora, ao lado do indicador. Compare o comprimento do médio e do mínimo, a espessura das pontas e a continuidade entre palma e punho. Na direita, confira se o indicador fica mais próximo das cordas e o polegar cruza os dedos sobre o cabo.
+
+## Abertura do site (UX-036)
+
+1. Recarregue a página inicial com a rede limitada. Confira a bola animada enquanto o arquivo é transferido. O menu deve ficar inacessível até o fim da transição. Teste **Pular** e Esc durante a espera e durante a animação.
+2. Reproduza a abertura inteira em paisagem e em retrato. Confira os sete contatos da bola com as raquetes, a curva do saque, a corrida elétrica, o rastro violeta, o relógio e a recuperação verde. Ative o som e compare as batidas, os poderes e a reação da torcida com a imagem.
+3. No smash final, confira se a bola preenche a tela e o fade revela diretamente o título do menu, sem cartela intermediária. Entre no treino e volte. A abertura não deve se repetir. Verifique o acesso direto por convite e repita com movimento reduzido nas opções ou no sistema.
+4. Bloqueie o arquivo de vídeo ou a reprodução automática. Confira se o menu continua acessível e se o som do filme termina ao sair.
+
+## Música do menu e lobby (ART-024, ART-025 e UX-031)
+
+1. Confira se a música espera o término da abertura ou o botão **Pular**. Com reprodução automática bloqueada, interaja com o menu. Abra as opções e confira o volume inicial de 24%.
+2. Ouça uma volta completa da faixa, cerca de 68 segundos. Passe do menu à criação de sala e entre por convite em outro navegador. Confira se a trilha mantém a continuidade e se há apenas uma faixa tocando por página. Alterne entre abas para conferir a pausa e a retomada.
+3. Inicie o treino e uma partida online em duas páginas. Confira se a música desaparece ao entrar na quadra e permanece pausada durante os pontos e a reconexão. Saia para o menu ou a sala e confira a retomada da faixa.
+4. Ajuste apenas **Música do menu e lobby**, confira o silêncio em 0% e selecione outro nível. Marque **Silenciar tudo** e recarregue a página. Desmarque e confira a retomada no volume salvo.
+
+## Escuta da arena e dos poderes (AUD-012)
+
+1. Recarregue a página e abra o treino com o som ligado. Ao longo dos 24 segundos da faixa, confira se várias pessoas parecem conversar ao mesmo tempo ao fundo, sem que se destaque uma voz isolada ou se identifique o idioma. Verifique se a brisa é sutil e se há zumbido, cortes ou estalos na repetição. Repita na partida online. Volte ao menu e confirme que o som da arena termina e a música retorna se estiver habilitada.
+2. Compare saque, golpe comum, smash, quique e erro. Em um **Perfeito**, procure o impacto da raquete seguido de um brilho curto. No treino com robô e no online, confira se a rebatida do outro lado soa mais distante.
+3. Ative **Time Slow**. Confira o relógio e o ambiente abafado. Rebata antes dos cinco segundos e confira o retorno da velocidade normal e o fim do relógio. Repita deixando o efeito expirar e saindo durante o efeito.
+4. Em **Curve Shot**, diferencie a ativação do som de curva em voo. Confira a subida de tons em **Recovery**, o deslocamento elétrico e a batida em **Flash Dash**, as bolhas ao armar **Poison Shot** e o efeito de transferência na devolução válida. Uma tentativa bloqueada pela recarga não deve disparar o efeito.
+5. Jogue com dois clientes. Compare primeira falta, ponto curto, rally de ao menos cinco quiques e encerramentos de game, set e partida. Cada ponto deve ter um apito seguido de aplausos. A primeira falta não pontua. Confira se a torcida cresce nos encerramentos e se é possível ouvir a bola com clareza na troca seguinte.
+6. Nas opções, zere um canal de cada vez e volte à quadra. **Ambiente da arena** controla o fundo contínuo, **Torcida** controla aplausos e **Efeitos sonoros** controla ações e apito. Verifique também **Silenciar tudo** após recarregar a página.
+7. Confira o “ohh” discreto da torcida logo após uma bola com curva, veneno, Flash Dash ou rebatida de quem ativou Time Slow. Repita com **F** no treino, acertando a devolução em mergulho. Confira se armar o poder, usar Recovery, errar a bola ou dar uma rebatida comum deixa a torcida quieta. Zere **Torcida** e confirme que o “ohh” desaparece e a brisa permanece.
+
+## Demonstrações de habilidades na sala (UX-013)
+
+1. Crie ou entre em uma sala. Confira os cinco ícones em uma linha abaixo da descrição de **Habilidades**. Abra um poder e use as keycaps numeradas no rodapé do modal para alternar entre nome, custo, recarga, descrição e vídeo sem fechar.
+2. Confira a desaceleração até a rebatida em Time Slow, a curva em S, a recuperação de 50% para 55% de Stamina, o teleporte com devolução reta e a passagem do veneno da bola para o adversário.
+3. Pause e retome o vídeo. Feche por Escape, pelo × e pelo fundo. Verifique o retorno do foco ao atalho. Com movimento reduzido, confirme que o vídeo espera o comando de reprodução.
+4. Antes de confirmar prontidão, reordene duas teclas arrastando os keycaps ou focando uma tecla e usando seta esquerda/direita; confira o HUD ao iniciar. Depois de confirmar prontidão, abra uma demonstração, alterne pelos keycaps e confira que a prontidão é preservada e a ordem não pode ser editada.
+
+## Verificação local — layout da cor, prontidão e cinco poderes (19/12/2026)
+
+Abra uma sala em `http://localhost:5173` com duas sessões. O bloco de escolha de cor deve preencher a largura do cartão; a miniatura 3D fica à esquerda e as duas amostras aparecem em coluna à direita. Alterar a cor deve manter a seleção sincronizada nos dois clientes. O convidado entra ainda como **Aguardando** e vê somente **Estou pronto** como ação da sala; após confirmar, não deve aparecer uma ação de cancelar. Só o anfitrião inicia a partida. A frase genérica “A partida começa quando os dois confirmarem.” não deve aparecer.
+
+No seletor **Habilidades**, confirme cinco atalhos equipados e reordenáveis. Ao iniciar, o HUD e a ajuda devem mostrar as teclas 1–5. Cada jogador pode ativar os cinco poderes, sujeitos aos custos de Stamina, cooldowns e regras já definidos em `packages/game-config/src/training.ts`; poderes não podem ser desligados nas opções da sala. Esta alteração incrementa o protocolo para versão 2.
+
+## Verificação solicitada — salto, cor online e áudio (19/12/2026)
+
+Em uma sala local com dois clientes, confira a miniatura 3D do Bean girando no seletor de cor. Alterne azul/vermelho e confirme que só a cor do corpo do personagem muda; verifique também que a mesma cor é usada pelo avatar nos dois lados. Com movimento reduzido ativo, confirme que a miniatura fica parada. Durante o ponto, pressione Espaço: ambos devem ver o salto e a Stamina do jogador deve diminuir pelo custo configurado; no intervalo, o servidor não deve aceitar um novo salto. Mergulho continua disponível somente no treino.
+
+Após um gesto que libere áudio, escute a ambiência de arena durante o rally, aplausos em pontos e encerramentos, o impacto mais destacado em `Perfect` e o apito ao fechar um ponto. Verifique os controles independentes de volume e mute. Esta revisão ainda requer aceite auditivo manual; os testes automatizados não medem qualidade de mixagem ou naturalidade do timbre.
+
 ## Escopo original do roteiro
 
 O roteiro foi criado para experimentar uma sessão individual na quadra 3D. Ele reutiliza o Game Core e a física Rapier para movimento, colisões e golpes. Os defaults ficam centralizados em `packages/game-config/src/training.ts`. Embora tenham sido provisórios durante os primeiros testes, são os valores finais da versão atual.
@@ -53,12 +112,12 @@ O Vite usa o carregador nativo de configuração do Node.js 24 e mantém o cache
 - Na raquete (ART-018), confira aro oval, cordas, ponte, grip e continuidade visual durante carga, contato e mergulho. A escala visual `0.90` e o sensor `0.34 x 0.32 x 0.19 m` devem manter contato previsivel sem ampliar o alcance configurado.
 ## Testes automatizados relacionados
 
-### Menu e partida online (2026-12-11)
+### Menu e partida online (2026-12-11, fluxo anterior)
 
 - Home: conferir wallpaper da arena e ações no centro inferior; abrir em desktop e viewport estreito.
 - Criação: o anfitrião informa nick e formato, cria uma sala e copia o convite.
 - Convite: abrir o link diretamente em nova sessão; conferir que a tela pede apenas nick e mostra **Entrar e ficar pronto**, sem configurações/criação.
-- Sala: confirmar prontidão automática do convidado, prontidão manual do anfitrião, e lados opostos já no lobby e após iniciar.
+- Sala: confirmar a prontidão automática que existia naquela versão, a prontidão manual do anfitrião e lados opostos já no lobby e após iniciar. O fluxo atual é manual para ambos e está descrito no roteiro de 19/12 acima.
 - Movimento: mover cada lado individualmente, conferir atualização nos dois clientes, diagonais, soltura das teclas, atraso e ausência de saltos.
 - Saída: convidado sai normalmente; confirmar que não aparece alerta técnico de código `4000` e que o anfitrião recebe o estado de partida interrompida.
 - O E2E local passou para menu e rota de convite. O fluxo de sala conectada em duas sessões continua aguardando um ambiente local com os pacotes de workspace instalados; acompanhar em [validação E2E online](e2e-validation.md).
@@ -548,7 +607,7 @@ Os testes automatizados no Chrome verificam o mapeamento de eventos, a decodific
 
 A captura de áudio do ambiente não está disponível nesta sessão. Ficaram adiados a distinção auditiva de Perfect/Good/Miss e quique/rede/falta/fora/dois quiques, o nível durante rallies e a emenda/repetição do loop. Edge e Firefox também não foram validados. Não há alteração de mixagem autorizada nesta versão.
 
-O áudio ambiente por cenário já está implementado. E2E confirma início após gesto no treino e no multiplayer, além de encerramento ao sair. A versão não contém trilha musical.
+O áudio ambiente por cenário já está implementado. E2E confirma início após gesto no treino e no multiplayer, além de encerramento ao sair. A música fica restrita ao menu e ao lobby.
 
 ### Tentativa de validação visual do rastro - 2026-12-12
 

@@ -10,14 +10,17 @@ declare global {
   interface ColyseusPlayerState {
     id: "player1" | "player2";
     displayName: string;
+    color: "blue" | "red";
     ready: boolean;
-    timeSlowSlot: number;
     ability1: string;
     ability2: string;
     ability3: string;
+    ability4: string;
+    ability5: string;
     poisoned: boolean;
     x: number;
     z: number;
+    jumpHeight: number;
     sprinting: boolean;
     swingType: "" | "regular" | "backhand" | "smash";
     swingStartTick: number;
@@ -29,7 +32,6 @@ declare global {
     serverTick: number;
     setsPerMatch: number;
     gamesPerSet: number;
-    powersEnabled: boolean;
     ballActive: boolean;
     ballX: number;
     ballY: number;

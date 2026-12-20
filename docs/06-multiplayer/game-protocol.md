@@ -1,8 +1,8 @@
 # Contratos multiplayer — RECOMMENDED
 
-## Estado implementado da partida - 2026-12-13
+## Estado implementado da partida - 2026-12-19
 
-Política de fase aplicada no servidor: movimento e cancelamento de carga são aceitos durante intervalos da partida; início e liberação de golpe exigem um ponto em jogo; `ability` é validado no servidor conforme os recursos e o equipamento do jogador. `jump` e `dive` seguem fora do recorte online.
+Política de fase aplicada no servidor: movimento e cancelamento de carga são aceitos durante intervalos da partida; início/liberação de golpe e `jump` exigem um ponto em jogo; `ability` é validado no servidor conforme os recursos e o equipamento do jogador. O servidor executa o salto com gravidade e velocidade vertical configuradas, cobra a Stamina e replica a altura; `dive` permanece fora do recorte online.
 
 A saída voluntária durante a partida mantém o estado `interrupted` sem vitória automática. Em queda de conexão durante o jogo, `onDrop` reserva a vaga por 30 s reais. A fase `reconnecting` congela a simulação e impede ações até o retorno. Se o prazo terminar, o servidor publica `completed` e o adversário vence. A retomada preserva o placar, limpa efeitos e reinicia o ponto com a stamina e os tempos de recarga do início do ponto. A queda em intervalo preserva o tempo restante e os recursos desse intervalo.
 
@@ -16,22 +16,26 @@ O contrato abaixo continua sendo a referência recomendada; esta seção registr
 
 A sala usa o acumulador de passo fixo do Colyseus a 60 Hz. Cada passo ativo mantém dois subpassos físicos de 1/120 s e o envio privado a cada dois passos. A versão instalada do Colyseus limita a recuperação a cinco passos por chamada. O contador de simulação replicado permite estimar a frequência observada durante a partida. Essa medida não equivale à taxa de renderização ou ao número de mensagens recebidas.
 
-O servidor aceita `tick` observado até 120 ticks atrás ou 6 à frente; limita mensagens de movimento a 60 por segundo (burst 60) e comandos pontuais a 8 por segundo (burst 10), rejeita input decodificado acima de 1.024 caracteres JSON e limita cada mensagem bruta WebSocket a 4 KiB. `move` continua coalescido/amostrado a no máximo 30 Hz. O cliente prediz o movimento local e reconcilia posição/stamina com o estado privado e a sequência confirmada pelo servidor, reaplicando comandos pendentes; o rival continua interpolado e a bola usa buffer de snapshots com extrapolação curta por velocidade/gravidade para renderização, sempre corrigida pelo servidor. Cargas agora são canceladas em perda de foco/ponteiro e expiram no servidor após o limite máximo mais 5 s. Ainda faltam `jump`/`dive` online e colisão física da raquete animada. O limite bruto ainda precisa ser validado com o handshake/patch do Colyseus e o ciclo de dois clientes.
+O servidor aceita `tick` observado até 120 ticks atrás ou 6 à frente; limita mensagens de movimento a 60 por segundo (burst 60) e comandos pontuais a 8 por segundo (burst 10), rejeita input decodificado acima de 1.024 caracteres JSON e limita cada mensagem bruta WebSocket a 4 KiB. `move` continua coalescido/amostrado a no máximo 30 Hz. O cliente prediz o movimento local e reconcilia posição/stamina com o estado privado e a sequência confirmada pelo servidor, reaplicando comandos pendentes; o rival continua interpolado, inclusive a altura de salto replicada, e a bola usa buffer de snapshots com extrapolação curta por velocidade/gravidade para renderização, sempre corrigida pelo servidor. Cargas agora são canceladas em perda de foco/ponteiro e expiram no servidor após o limite máximo mais 5 s. O salto autoritativo está disponível apenas durante o ponto e ajusta a zona vertical de contato da raquete pela altura do jogador. Mergulho e colisão física da raquete animada seguem fora do recorte. O limite bruto ainda precisa ser validado com o handshake/patch do Colyseus e o ciclo de dois clientes.
 
-Mensagens versionadas, validadas em runtime; identidade derivada da sessão, nunca do payload. A primeira fatia do servidor usa versão provisória `1` para as opções de criação/entrada e rejeita campos extras nos comandos do lobby.
+Mensagens versionadas, validadas em runtime; identidade derivada da sessão, nunca do payload. A versão atual do contrato comum de sala é `2`; clientes `1` são rejeitados. Esta versão formaliza o loadout online com os cinco poderes e remove a configuração `powersEnabled`. O servidor segue autoridade para equipamento, stamina, cooldown e ativação.
 
 O nome de exibição aceita provisoriamente de 1 a 24 caracteres sem espaço externo ou caracteres de controle. O payload de configuração é `{ setsPerMatch: 1 | 3 | 5, gamesPerSet: 1 | 3 | 6 }`; prontidão é `{ ready: boolean }`; início exige objeto vazio. A sala não usa identidade enviada pelo cliente.
 
 ```ts
+type AbilityId = "timeSlow" | "curveShot" | "recovery" | "flashDash" | "poisonShot";
+type AbilityLoadout = [AbilityId, AbilityId, AbilityId, AbilityId, AbilityId]; // cada ID uma vez; posição define tecla 1–5
+type MatchSettings = {setsPerMatch: 1 | 3 | 5; gamesPerSet: 1 | 3 | 6};
+type SelectLoadout = {abilities: AbilityLoadout}; // permitido no lobby; todos os cinco seguem equipados
 type InputBase = {seq:number; tick:number}; // tick observado; o servidor define o tick de execução
 type Input =
   | (InputBase & {action:"move"; direction:{x:number;z:number}; sprint:boolean; aim?:{x:number;z:number}})
-  | (InputBase & {action:"chargeStart"; shotType:"regular"|"smash"})
+  | (InputBase & {action:"chargeStart"; shotType:"regular"|"backhand"|"smash"})
   | (InputBase & {action:"chargeRelease"})
   | (InputBase & {action:"chargeCancel"})
   | (InputBase & {action:"jump"})
   | (InputBase & {action:"dive"; direction?:{x:number;z:number}})
-  | (InputBase & {action:"ability"; slot:0|1|2});
+  | (InputBase & {action:"ability"; slot:0|1|2|3|4});
 type ProposedSnapshot = {serverTick:number; phase:string; ball:{position:number[];velocity:number[]}; players:{id:string;position:number[];velocity:number[];animation:string}[]; score:{points:number[];games:number[];sets:number[]}; effects:string[]};
 type PrivateState = {ackSeq:number; position:Vector2; serverTick:number; stamina:number; cooldownMs:number[]};
 ```
@@ -40,7 +44,7 @@ type PrivateState = {ackSeq:number; position:Vector2; serverTick:number; stamina
 |---|---|---|
 | createRoom | cliente → servidor | sessão única, formato válido |
 | joinRoom | cliente → servidor | convite válido, vaga disponível |
-| selectLoadout | cliente → servidor | lobby, três poderes distintos |
+| selectLoadout | cliente → servidor | lobby, permutação dos cinco poderes; nenhum pode ser removido |
 | ready/start | cliente → servidor | ambos prontos, start só anfitrião |
 | input | cliente → servidor | sequência crescente, tick estrutural, ação/campos válidos; fase e recursos verificados na sala |
 | snapshot/patch | servidor → cliente | versão, tick crescente, base conhecida |
@@ -65,17 +69,20 @@ Para comparação de valores candidatos, trade-offs e critérios de aceite, cons
 
 ### Semântica proposta para comandos
 
+Esta proposta conserva o histórico de decisões. Para a implementação vigente, leia a seção de estado atual acima: poderes online estão ativos, loadout é uma permutação dos cinco e o protocolo de sala é v2.
+
 | Ação atual | Interpretação proposta no servidor | Campos e validação |
 |---|---|---|
 | `move` | Estado contínuo de direção, corrida e mira até ser substituído pelo próximo comando | `direction` finita, normalizada/clampada pelo servidor; `sprint` booleano; `aim` validada e limitada à quadra adversária. Definir se direção zero é comando de parada. |
-| `chargeStart` | Começa uma tentativa de golpe normal ou smash | Proposta: identificar o tipo (`regular`/`smash`) e capturar a tentativa atual. A mira continua recebida como estado contínuo e validado. O contrato atual não distingue claramente o tipo. |
+| `chargeStart` | Começa uma tentativa de forehand, backhand ou smash | `shotType` é `regular`, `backhand` ou `smash`; o servidor captura a tentativa atual. A mira continua recebida como estado contínuo e validado. |
 | `chargeRelease` | Finaliza carga e solicita o golpe iniciado pelo mesmo jogador | Exigir tentativa ativa, fase permitida e ordem de sequência; servidor calcula a carga observada e usa a mira validada mais recente. Limitar a duração da carga no servidor e rejeitar liberação sem início; `chargeCancel` descarta a tentativa sem disparar. |
 | `chargeCancel` | Cancela uma carga sem executar o golpe | Permitido ao perder foco, receber `pointercancel` ou abandonar a tentativa; sem carga ativa, é idempotente. O servidor também expira cargas esquecidas após a carga máxima mais uma tolerância de 5 s. |
 | `smash` | Removido como ação independente pelo baseline aprovado | Informar `shotType: "smash"` em `chargeStart`; entradas antigas com `action: "smash"` são rejeitadas pelo validador. |
-| `jump` / `dive` | Solicita ação uma vez; física e stamina decidem se é permitida | Sem custos/resultado fornecidos pelo cliente; validar fase, cooldown/recuperação, chão e recurso no servidor. |
-| `ability` | Solicita ativação de poder equipado | `slot` limitado a `0..2`; servidor valida poder escolhido, stamina, cooldown, fase e alvo. Habilidades não entram na primeira fatia jogável sem serem planejadas separadamente. |
+| `jump` | Solicita salto uma vez | Só durante o ponto; servidor valida chão e Stamina e integra a altura com os valores de `trainingDefaults`. |
+| `dive` | Ação futura, ainda indisponível no online | O servidor continua rejeitando o comando enquanto não houver implementação aprovada. |
+| `ability` | Solicita ativação de poder equipado | `slot` limitado a `0..4`; o servidor valida poder escolhido, stamina, cooldown, fase e alvo. Todos os cinco poderes ficam equipados e são reordenáveis no lobby. |
 
-O validador estrutural exige `seq` inteiro seguro positivo, `tick` inteiro seguro não negativo, direção por eixo em `[-1, 1]` e `shotType` em `chargeStart`; `smash` não é uma ação independente. `InputSessionGuard` verifica sequência crescente e a sala coalesce o movimento a no máximo 30 amostras/s. Permanecem pendentes janela temporal de tick, limite bruto de payload, rate limit de transporte/eventos, negociação de versão e compensação de contato. A mira é finita e assistida, mas ainda precisa de limites de protocolo específicos.
+O validador estrutural exige `seq` inteiro seguro positivo, `tick` inteiro seguro não negativo, direção por eixo em `[-1, 1]` e `shotType` em `chargeStart`; `smash` não é uma ação independente. `InputSessionGuard` verifica sequência crescente e a sala coalesce o movimento a no máximo 30 amostras/s. O protocolo comum de sala está na versão 2. A mira é finita e assistida; a janela de tick, limites de payload e taxa e compensação de contato são aplicados pela implementação documentada acima.
 
 ### Estado replicado proposto
 
@@ -86,7 +93,7 @@ O validador estrutural exige `seq` inteiro seguro positivo, `tick` inteiro segur
 
 ### Decisões pendentes antes do transporte
 
-- Se protocolo `1` continua compatível ou se gameplay requer versão/envelope novo; comportamento para cliente incompatível.
+- **Resolvido em 19/12/2026 (DEC-ABL-017):** o contrato comum usa protocolo `2`; a versão `1` é rejeitada após mudança incompatível no loadout e em `MatchSettings`.
 - Tipo do golpe no contrato, semântica de direção/mira e liberação sem carga ativa.
 - Tipo inteiro e inicial de `seq`/`tick`, janela permitida, limites de comando por segundo, tamanho máximo de payload, rate limiting (limitação de frequência) e reação a flood.
 - Limites dos vetores por eixo e política para normalizar, limitar ou rejeitar direção/mira fora do intervalo.

@@ -4,7 +4,7 @@ Status: APPROVED — requisitos da entrevista v1.0.
 
 ## Guia de controles na partida
 
-O botão `?` no canto inferior direito abre o modal de controles. Ele apresenta as ações em linhas com keycaps pequenos e ícones de mouse, e fecha pelo `Escape` ou pelo botão `×`. No treino, o guia mostra WASD para mover, Shift para correr, Espaço para saltar, F para mergulhar, mouse para mirar e teclas 1–5 para poderes. Nos modos Rebatida e Partida contra robô, os botões esquerdo/direito/meio fazem backhand/forehand/smash; no modo Saque, segurar e soltar o botão esquerdo executa o saque. No online, o guia mostra WASD, Shift, mouse e teclas 1–3 quando poderes estão habilitados; salto e mergulho não são listados porque ainda não estão disponíveis no recorte online.
+O botão `?` no canto inferior direito abre o modal de controles. Ele apresenta as ações em linhas com keycaps pequenos e ícones de mouse, e fecha pelo `Escape` ou pelo botão `×`. No treino, o guia mostra WASD para mover, Shift para correr, Espaço para saltar, F para mergulhar, mouse para mirar e teclas 1–5 para poderes. Nos modos Rebatida e Partida contra robô, os botões esquerdo/direito/meio fazem backhand/forehand/smash; no modo Saque, segurar e soltar o botão esquerdo executa o saque. No online, o guia mostra WASD, Shift, Espaço para saltar, mouse e teclas 1–3 quando poderes estão habilitados. O servidor valida o salto no ponto em jogo e cobra o custo de salto configurado na Stamina. Mergulho online permanece indisponível.
 
 ## MOV-001
 WASD com diagonais

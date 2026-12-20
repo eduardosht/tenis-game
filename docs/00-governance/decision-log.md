@@ -2,6 +2,20 @@
 
 Entradas anteriores preservam o histórico das versões anteriores. Para o sistema de recurso e HUD vigente, DEC-RES-002 substitui as decisões de ganho e custos por energia especial.
 
+## DEC-ABL-017 — Cinco poderes equipados no multiplayer
+
+- **Data/aprovação:** 2026-12-19; confirmado pelo responsável durante esta implementação.
+- **Decisão anterior:** cada jogador escolhia três poderes entre os cinco, e o anfitrião podia desligá-los para a partida.
+- **Nova decisão:** os cinco poderes ficam equipados simultaneamente em toda partida online e podem ser reordenados nas teclas 1 a 5. A opção de desligar poderes é removida.
+- **Impactos:** loadout e teclas do protocolo comportam os cinco poderes; a mensagem de configuração da partida deixa de conter `powersEnabled`; o contrato incompatível passa à versão 2 e rejeita clientes de versão 1. O servidor continua autoridade para validar equipamento, stamina, cooldown e ativação. Custos, cooldowns, efeitos e regras dos poderes não mudam.
+- **Escopo:** implementado e validado localmente (Vitest 207/207, typecheck 10/10, build 6/6 e E2E multiplayer 11/11) na branch `codex/online-jump-colors-audio`; sem publicação nesta etapa.
+
+## DEC-UX-035 — Prontidão do convidado e seletor de cor
+
+- **Data/aprovação:** 2026-12-19; solicitado pelo responsável.
+- **Decisão:** ao entrar, o convidado não fica pronto automaticamente; recebe a ação única **Estou pronto** e, depois da confirmação, não vê ação para cancelar prontidão. Somente o anfitrião inicia a partida. Remover a frase genérica “A partida começa quando os dois confirmarem.” O seletor de cor ocupa toda a largura disponível e mostra as opções em coluna ao lado da miniatura.
+- **Escopo:** implementado e validado no E2E multiplayer 11/11 na branch `codex/online-jump-colors-audio`; sem publicação nesta etapa.
+
 ## DEC-RES-002 — Unificar Stamina e custos dos poderes
 
 - **Data/aprovação:** 2026-12-18; solicitado pelo responsável.

@@ -61,7 +61,7 @@ Todos os custos são porcentagens da stamina máxima, debitadas da mesma barra u
 - Exibir uma única barra discreta de Stamina diretamente acima dos poderes, centralizados na parte inferior da tela. A mesma barra mostra o recurso usado por movimento, golpes e poderes.
 - Mostrar o custo percentual da stamina máxima e o cooldown em cada espaço equipado; custos e cooldowns do adversário permanecem privados.
 - Um botão com `?` no canto inferior direito abre o modal **CONTROLES**. A lista usa ícones/keycaps pequenos e descreve os comandos disponíveis no modo atual.
-- Treino: teclas 1 a 5 para os poderes. Online: teclas 1 a 3 quando os poderes estão habilitados.
+- Treino e online: teclas 1 a 5 para os cinco poderes; no online todos permanecem equipados em toda partida conforme DEC-ABL-017.
 
 ## Melhorias futuras
 

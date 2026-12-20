@@ -2,15 +2,15 @@
 
 Status: APPROVED — requisitos da entrevista v1.0.
 
-No treino, as teclas 1 a 5 ativam Time Slow, Curve Shot, Recovery, Flash Dash e Poison Shot, respectivamente. O painel permite trocar a ordem. No multiplayer, cada jogador equipa três poderes nas teclas 1 a 3. O relógio sobre cada ícone indica a recarga desde a ativação. O treino oferece **Stamina infinita**, que cobre movimento, golpes e poderes sem desativar recargas. Os cooldowns finais desta versão e os custos percentuais de stamina estão em `packages/game-config/src/training.ts` e resumidos em [Comportamento dos poderes](ability-design-decisions.md#cooldowns-finais-da-versão-atual).
+No treino e no multiplayer, as teclas 1 a 5 ativam Time Slow, Curve Shot, Recovery, Flash Dash e Poison Shot, respectivamente. Os cinco poderes ficam equipados em toda partida online; o jogador pode reordenar os atalhos no lobby, sem remover habilidades do equipamento. O anfitrião não pode desligar poderes. O relógio sobre cada ícone indica a recarga desde a ativação. O treino oferece **Stamina infinita**, que cobre movimento, golpes e poderes sem desativar recargas. Os cooldowns finais desta versão e os custos percentuais de stamina estão em `packages/game-config/src/training.ts` e resumidos em [Comportamento dos poderes](ability-design-decisions.md#cooldowns-finais-da-versão-atual). A decisão multiplayer mais recente está em [DEC-ABL-017](../00-governance/decision-log.md#dec-abl-017--cinco-poderes-equipados-no-multiplayer).
 
 ## ABL-001
 Catálogo inicial Curve Shot, Time Slow, Recovery, Flash Dash e Poison Shot
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
-## ABL-002
-Três habilidades equipáveis no multiplayer e cinco no treino
+## ABL-002 — Atualizado por DEC-ABL-017
+Cinco habilidades equipadas simultaneamente no multiplayer e no treino
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
@@ -79,8 +79,8 @@ Todos efeitos encerrados ao fim do ponto
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
-## ABL-016
-Criador pode desativar poderes
+## ABL-016 — Supersedido por DEC-ABL-017
+Poderes ficam sempre ativos em partidas multiplayer; não há controle do criador para desligá-los.
 
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 

@@ -4,8 +4,8 @@ import "./controls-help.css";
 export function ControlsHelp({
   mode = "training",
   trainingMode = "rally",
-  powerKeyCount = mode === "training" ? 5 : 3,
-}: { mode?: "training" | "online"; trainingMode?: "rally" | "serve" | "robot"; powerKeyCount?: 0 | 3 | 5 }) {
+  powerKeyCount = 5,
+}: { mode?: "training" | "online"; trainingMode?: "rally" | "serve" | "robot"; powerKeyCount?: 0 | 5 }) {
   const [open, setOpen] = useState(false);
   const helpButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -83,7 +83,7 @@ export function ControlsHelp({
                 <span className="controls-help-key-set"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
               </ControlRow>
               <ControlRow label="Correr"><kbd className="controls-help-wide-key">Shift</kbd></ControlRow>
-              {mode === "training" && <ControlRow label="Saltar"><kbd className="controls-help-wide-key">Espaço</kbd></ControlRow>}
+              <ControlRow label="Saltar"><kbd className="controls-help-wide-key">Espaço</kbd></ControlRow>
               {mode === "training" && <ControlRow label="Mergulhar"><kbd>F</kbd></ControlRow>}
               <ControlRow label="Mirar"><MouseGlyph mode="aim" /></ControlRow>
               {mode === "training" && trainingMode === "serve" ? (

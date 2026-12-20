@@ -19,6 +19,7 @@ export type MovementPlayerSnapshot = Readonly<{
   sessionId: string;
   id: MatchPlayerId;
   position: Vector2;
+  jumpHeight: number;
   sprinting: boolean;
   poisoned: boolean;
   ackSeq: number;
@@ -52,6 +53,8 @@ type RuntimePlayer = {
   poisoned: boolean;
   ackSeq: number;
   aim: Vector2;
+  jumpHeight: number;
+  jumpVelocity: number;
 };
 
 const movementSettings = {
@@ -91,6 +94,8 @@ export class MatchMovementSession {
         poisoned: false,
         ackSeq: 0,
         aim: { x: 0, z: -trainingDefaults.court.length * 0.35 },
+        jumpHeight: 0,
+        jumpVelocity: 0,
       });
     }
   }
@@ -151,6 +156,14 @@ export class MatchMovementSession {
     return true;
   }
 
+  jump(sessionId: string): boolean {
+    const player = this.players.get(sessionId);
+    if (!player || player.jumpHeight > 0 || player.jumpVelocity > 0) return false;
+    if (!this.consumeStamina(sessionId, trainingDefaults.player.jump.staminaCost)) return false;
+    player.jumpVelocity = trainingDefaults.player.jump.initialVerticalSpeed;
+    return true;
+  }
+
   restoreStamina(sessionId: string, amount: number): boolean {
     const player = this.players.get(sessionId);
     if (!player || !Number.isFinite(amount) || amount < 0) return false;
@@ -200,6 +213,11 @@ export class MatchMovementSession {
       player.position = result.position;
       player.stamina = result.stamina;
       player.sprinting = result.sprinting;
+      if (player.jumpHeight > 0 || player.jumpVelocity > 0) {
+        player.jumpVelocity += trainingDefaults.physics.gravity.y * SERVER_SIMULATION_STEP_SECONDS;
+        player.jumpHeight = Math.max(0, player.jumpHeight + player.jumpVelocity * SERVER_SIMULATION_STEP_SECONDS);
+        if (player.jumpHeight === 0) player.jumpVelocity = 0;
+      }
     }
     return this.getSnapshot();
   }
@@ -209,6 +227,7 @@ export class MatchMovementSession {
       sessionId: player.participant.sessionId,
       id: player.participant.id,
       position: this.toCanonicalPosition(player.participant.id, player.position),
+      jumpHeight: player.jumpHeight,
       sprinting: player.sprinting,
       poisoned: player.poisoned,
       ackSeq: player.ackSeq,

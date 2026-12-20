@@ -19,6 +19,10 @@ Status original: estratégia para a fatia de treino local; não aprova balanceam
 
 ## Camadas
 
+### Regressão online desta branch
+
+`apps/game-server/src/match-movement-session.test.ts` cobre salto autoritativo, custo de Stamina, bloqueio no ar e aterrissagem; `gameplay-input-policy.test.ts` cobre as fases permitidas; os testes de `LobbySession` e do protocolo verificam cor, protocolo v2, loadout dos cinco poderes e slots 1–5. `apps/web/e2e/multiplayer.spec.ts` usa dois clientes para confirmar cores, salto, largura/coluna do seletor, prontidão manual do convidado e cinco atalhos. A revisão sonora tem testes unitários de mapeamento; a mixagem e a percepção do ambiente/aplausos continuam sujeitas a escuta manual.
+
 | Camada | Ferramenta | Verifica | Comando |
 |---|---|---|---|
 | Unidade | Vitest | Game Core, limites, stamina, estados e custos de salto/mergulho, mira, timing, assistência para passar a rede, previsão de queda, poses da raquete, configuração e estado do treino | `pnpm test` |

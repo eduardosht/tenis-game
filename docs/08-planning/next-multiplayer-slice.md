@@ -1,5 +1,7 @@
 # Registro histórico: partida autoritativa online
 
+**Estado atual (branch `codex/online-jump-colors-audio`):** salto autoritativo, seleção/replicação de cores e cinco poderes simultâneos foram adicionados; o convidado confirma prontidão manualmente; somente o mergulho permanece indisponível. O protocolo multiplayer está na versão 2. Consulte o [backlog](backlog.md) para o estado e os resultados dos testes.
+
 **Estado em 14/12/2026:** a versão atual do jogo foi declarada concluída pelo responsável. Este documento registra o plano e a execução da fatia multiplayer. Os pontos ainda descritos como incompletos são referências para melhorias futuras, sem trabalho ativo.
 
 O primeiro deploy HostGator contém uma revisão anterior à versão atual do repositório. Consulte [current-release.md](../00-governance/current-release.md).

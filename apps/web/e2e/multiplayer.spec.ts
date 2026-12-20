@@ -1,3 +1,5 @@
+import { openMenu } from "./open-menu";
+import { musicState, sampleAttribute, watchArenaAudio, watchMenuMusic } from "./arena-audio";
 import { expect, test, type Page } from "@playwright/test";
 import type { TrainingTestSnapshot } from "../src/game/training-test-api";
 
@@ -6,7 +8,7 @@ async function readTrainingPosition(page: Page) {
 }
 
 test("menu principal apresenta as opcoes do jogo sobre a arena", async ({ page }) => {
-  await page.goto("/");
+  await openMenu(page);
   await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
   await expect(page.getByRole("button", { name: /JOGAR ONLINE/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /Treino/i })).toBeVisible();
@@ -15,7 +17,7 @@ test("menu principal apresenta as opcoes do jogo sobre a arena", async ({ page }
 });
 
 test("criação de partida mostra o fundo contextual e as configurações", async ({ page }) => {
-  await page.goto("/");
+  await openMenu(page);
   await page.getByRole("button", { name: /JOGAR ONLINE/i }).click();
   await expect(page.getByRole("heading", { name: "Chame alguém para a quadra." })).toBeVisible();
   await expect(page.locator(".lobby-background")).toHaveAttribute("src", /room-create-background\.jpg/);
@@ -35,6 +37,66 @@ test("link compartilhado abre direto a tela exclusiva de convidado", async ({ pa
   await expect(page.locator(".lobby-background")).toHaveAttribute("src", /room-join-background\.jpg/);
 });
 
+test("validação do lobby abre um único aviso e devolve o foco ao campo pendente", async ({ page }) => {
+  await openMenu(page);
+  await page.getByRole("button", { name: /JOGAR ONLINE/i }).click();
+  const name = page.getByRole("textbox", { name: "Seu nick", exact: true });
+  await name.fill("  ");
+  await page.getByRole("button", { name: "Criar sala e gerar convite" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toHaveAccessibleName(/falta seu nick/i);
+  await expect(dialog).toHaveAccessibleDescription("Digite seu nome para entrar na quadra.");
+  await expect(dialog.getByRole("button")).toHaveCount(1);
+  await expect(dialog.getByRole("button", { name: "OK" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(name).toBeFocused();
+  await page.setViewportSize({ width: 360, height: 640 });
+  await name.fill("Ana");
+  await page.getByRole("button", { name: "Entrar com convite" }).click();
+  await page.getByRole("button", { name: "Entrar na sala" }).click();
+  await expect(dialog).toHaveAccessibleName(/falta o convite/i);
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole("button", { name: "OK" })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Convite ou código da sala")).toBeFocused();
+  await expect(name).toHaveValue("Ana");
+});
+
+test("cliques e retornos têm sons distintos e respeitam efeitos e silêncio", async ({ page }) => {
+  await page.addInitScript(() => {
+    const create = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      const oscillator = create.call(this);
+      oscillator.onended = () => {
+        const root = document.documentElement;
+        root.dataset.tones = (root.dataset.tones ?? "") + Math.round(oscillator.frequency.value) + " ";
+      };
+      return oscillator;
+    };
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const root = page.locator("html");
+  await page.locator(".primary-cta svg path").first().click();
+  await expect(root).toHaveAttribute("data-tones", "740 ");
+  await page.getByRole("button", { name: "Voltar" }).press("Enter");
+  await expect(root).toHaveAttribute("data-tones", "740 330 ");
+  const options = page.getByRole("button", { name: "Opções do jogo" });
+  const close = page.getByRole("button", { name: "Fechar opções" });
+  await options.click();
+  await expect(root).toHaveAttribute("data-tones", "740 330 740 ");
+  await page.getByLabel("Silenciar tudo").check();
+  await close.click();
+  await options.click();
+  await page.getByLabel("Volume dos efeitos sonoros").press("Home");
+  await page.getByLabel("Silenciar tudo").uncheck();
+  await close.click();
+  await options.click();
+  await page.getByLabel("Volume dos efeitos sonoros").press("End");
+  await close.click();
+  await expect(root).toHaveAttribute("data-tones", "740 330 740 740 ");
+});
+
 test("convite indisponível mostra carregamento e permite tentar novamente", async ({ page }) => {
   await page.route("**/vendor/colyseus-sdk-0.18.10.js", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -45,16 +107,18 @@ test("convite indisponível mostra carregamento e permite tentar novamente", asy
   const joinButton = page.getByRole("button", { name: "Entrar na sala" });
   await joinButton.click();
   await expect(page.getByRole("button", { name: "Entrando na partida." })).toBeDisabled();
-  await expect(page.getByRole("alert")).toHaveText(/Sala não encontrada ou encerrada/);
+  const error = page.getByRole("alertdialog", { name: /sala indisponível/i });
+  await expect(error).toHaveAccessibleDescription(/Sala não encontrada ou encerrada/);
+  await error.getByRole("button", { name: "OK" }).click();
   await expect(page.getByRole("button", { name: "Entrar na sala" })).toBeEnabled();
   await expect(page.getByLabel("Seu nick")).toHaveValue("Bia");
 });
 
-test("link de convite apresenta somente nick e deixa o convidado pronto", async ({ browser, baseURL }) => {
+test("link de convite apresenta somente nick e permite ao convidado confirmar prontidão", async ({ browser, baseURL }) => {
   const hostPage = await browser.newPage();
   const guestPage = await browser.newPage();
   try {
-    await hostPage.goto(baseURL ?? "/");
+    await openMenu(hostPage, baseURL);
     await hostPage.getByRole("button", { name: /JOGAR ONLINE/i }).click();
     await hostPage.getByLabel("Seu nick").fill("Ana");
     await hostPage.getByRole("button", { name: "Criar sala e gerar convite" }).click();
@@ -70,15 +134,88 @@ test("link de convite apresenta somente nick e deixa o convidado pronto", async 
     await guestPage.getByRole("button", { name: "Entrar na sala" }).click();
 
     await expect(hostPage.getByText("Bia", { exact: true })).toBeVisible({ timeout: 10_000 });
-    await expect(hostPage.locator(".lobby-player").nth(1)).toHaveClass(/is-ready/);
+    await expect(hostPage.locator(".lobby-player").nth(1)).not.toHaveClass(/is-ready/);
     const lobbyPositions = await hostPage.getByTestId("online-player-positions").textContent();
     expect(Number(lobbyPositions?.match(/player1:[^,]+,([^|]+)/)?.[1])).toBeGreaterThan(0);
     expect(Number(lobbyPositions?.match(/player2:[^,]+,([^|]+)/)?.[1])).toBeLessThan(0);
-    await expect(guestPage.getByText("Pronto", { exact: true })).toBeVisible();
-    await expect(guestPage.getByRole("button", { name: "Estou pronto" })).toHaveCount(0);
+    const guestActions = guestPage.locator(".lobby-room-actions");
+    await expect(guestActions.getByRole("button")).toHaveCount(1);
+    await expect(guestActions.getByRole("button", { name: "Estou pronto" })).toBeVisible();
+    await expect(guestActions.getByRole("button", { name: "Cancelar prontidão" })).toHaveCount(0);
+    await expect(guestActions.getByRole("button", { name: "Iniciar partida" })).toHaveCount(0);
+    await expect(guestPage.getByText("A partida começa quando os dois confirmarem.")).toHaveCount(0);
+    await guestActions.getByRole("button", { name: "Estou pronto" }).click();
+    await expect(guestActions.getByRole("button")).toHaveCount(0);
+    await expect(guestPage.getByText("Pronto. Aguardando o anfitrião iniciar.")).toBeVisible();
+    await guestPage.emulateMedia({ reducedMotion: "reduce" });
+    await guestPage.getByRole("button", { name: /Tecla 1 .*Time Slow/ }).click();
+    const preview = guestPage.getByRole("dialog");
+    await expect(preview.locator("video")).toHaveJSProperty("paused", true);
+    const shortcuts = preview.getByRole("group", { name: "Atalhos dos poderes" });
+    await expect(shortcuts.getByRole("button", { name: /Tecla 5 · Poison Shot/ })).toBeVisible();
+    await shortcuts.getByRole("button", { name: /Tecla 5 · Poison Shot/ }).click();
+    await expect(preview.getByRole("heading", { name: "Poison Shot" })).toBeVisible();
+    await preview.getByRole("button", { name: "Fechar demonstração" }).click();
+    await expect(guestPage.getByText("Pronto. Aguardando o anfitrião iniciar.")).toBeVisible();
   } finally {
     await Promise.all([hostPage.close(), guestPage.close()]);
   }
+});
+
+test("vídeo indisponível mostra um aviso e permite abrir outro poder", async ({ page }) => {
+  await page.route("**/powers/timeSlow.webm", route => route.fulfill({ status: 404 }));
+  await openMenu(page);
+  await page.getByRole("button", { name: /JOGAR ONLINE/i }).click();
+  await page.getByLabel("Seu nick").fill("Ana");
+  await page.getByRole("button", { name: "Criar sala e gerar convite" }).click();
+  await page.getByRole("button", { name: "Tecla 1 · Time Slow" }).click();
+  const error = page.getByRole("alertdialog", { name: /vídeo indisponível/i });
+  await expect(error).toHaveAccessibleDescription(/Time Slow/);
+  await error.getByRole("button", { name: "OK" }).click();
+  await page.getByRole("button", { name: "Tecla 2 · Curve Shot" }).click();
+  await expect(page.getByRole("dialog", { name: "Curve Shot" })).toBeVisible();
+});
+
+test("modal de habilidades troca demonstração e atalhos sem fechar", async ({ page }) => {
+  await openMenu(page);
+  await page.getByRole("button", { name: /JOGAR ONLINE/i }).click();
+  await page.getByLabel("Seu nick").fill("Ana");
+  await page.getByRole("button", { name: "Criar sala e gerar convite" }).click();
+  const section = page.getByRole("region", { name: "Seleção de habilidades" });
+  await expect(section).toBeVisible();
+  const description = await section.locator("p").boundingBox();
+  const row = section.getByRole("group", { name: "Poderes equipados" });
+  expect((await row.boundingBox())!.y).toBeGreaterThanOrEqual(description!.y + description!.height);
+  const demos = [
+    ["Time Slow", "timeSlow", "80% mais lentos"],
+    ["Curve Shot", "curveShot", "curva em S"],
+    ["Recovery", "recovery", "5 pontos percentuais"],
+    ["Flash Dash", "flashDash", "teletransporta"],
+    ["Poison Shot", "poisonShot", "bola verde"],
+  ] as const;
+  const trigger = row.getByRole("button", { name: "Tecla 1 · Time Slow" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  const shortcuts = dialog.getByRole("group", { name: "Atalhos dos poderes" });
+  for (const [index, [name, id, effect]] of demos.entries()) {
+    const shortcut = shortcuts.getByRole("button", { name: new RegExp(`Tecla ${index + 1} · ${name}`) });
+    if (index > 0) await shortcut.click();
+    await expect(dialog.getByRole("heading", { name })).toBeVisible();
+    await expect(dialog.locator("p").first()).toContainText(effect);
+    const video = dialog.locator("video");
+    await expect(video).toHaveAttribute("src", `/powers/${id}.webm`);
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) =>
+      v.muted && v.loop && v.videoWidth > 0 && v.currentTime > 0 && v.duration < 5
+    )).toBe(true);
+    await expect(dialog).toBeVisible();
+  }
+  await shortcuts.getByRole("button", { name: /Tecla 1 · Time Slow/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("heading", { name: "Time Slow" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(row.getByRole("button", { name: "Tecla 1 · Curve Shot" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Tecla 2 · Time Slow" })).toBeVisible();
 });
 
 test("dois jogadores entram em lados opostos, movimentam e encerram sem falso erro", async ({ browser, baseURL }) => {
@@ -87,7 +224,7 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
   const guestErrors: string[] = [];
   guestPage.on("pageerror", (error) => guestErrors.push(error.message));
   try {
-    await hostPage.goto(baseURL ?? "/");
+    await openMenu(hostPage, baseURL);
     await hostPage.getByRole("button", { name: /JOGAR ONLINE/i }).click();
     await hostPage.getByLabel("Seu nick").fill("Ana");
     await hostPage.getByRole("button", { name: "Criar sala e gerar convite" }).click();
@@ -97,7 +234,28 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     await guestPage.getByLabel("Seu nick").fill("Bia");
     await guestPage.getByRole("button", { name: "Entrar na sala" }).click();
     await expect(hostPage.getByText("Bia", { exact: true })).toBeVisible({ timeout: 10_000 });
-    await expect(hostPage.locator(".lobby-player").nth(1)).toHaveClass(/is-ready/);
+    await expect(hostPage.locator(".lobby-player").nth(1)).not.toHaveClass(/is-ready/);
+    await expect(guestPage.locator(".lobby-room-actions").getByRole("button")).toHaveCount(1);
+    await expect(guestPage.locator(".lobby-room-actions").getByRole("button", { name: "Estou pronto" })).toBeVisible();
+    await expect(hostPage.getByText("Partida com poderes")).toHaveCount(0);
+    await expect(hostPage.getByRole("region", { name: "Seleção de habilidades" }).getByRole("button")).toHaveCount(5);
+    await expect(guestPage.locator(".lobby-color-options")).toHaveCSS("flex-direction", "column");
+    await expect.poll(async () => guestPage.locator(".lobby-color-picker").evaluate((element) => {
+      const parent = element.parentElement;
+      if (!parent) return 0;
+      const style = getComputedStyle(parent);
+      const contentWidth = parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return element.getBoundingClientRect().width / contentWidth;
+    })).toBeGreaterThan(0.99);
+    await guestPage.getByRole("button", { name: "Cor do personagem: Azul" }).click();
+    await expect(guestPage.getByTestId("lobby-color-preview")).toHaveAttribute("data-color", "blue");
+    await expect(guestPage.getByRole("img", { name: "Prévia 3D do personagem azul" })).toBeVisible();
+    await hostPage.getByRole("button", { name: "Cor do personagem: Vermelho" }).click();
+    await expect(hostPage.getByTestId("lobby-color-preview")).toHaveAttribute("data-color", "red");
+    await expect(hostPage.getByRole("img", { name: "Prévia 3D do personagem vermelho" })).toBeVisible();
+    await expect(guestPage.getByTestId("lobby-color-preview")).toHaveAttribute("data-color", "blue");
+    await expect(hostPage.getByTestId("online-player-colors")).toHaveText("player1:red|player2:blue");
+    await expect(guestPage.getByTestId("online-player-colors")).toHaveText("player1:red|player2:blue");
     const readPositions = async (page: typeof hostPage) => page.getByTestId("online-player-positions").textContent();
     const lobbyStart = await readPositions(hostPage);
     const lobbyZ1 = Number(lobbyStart?.match(/player1:[^,]+,([^|]+)/)?.[1]);
@@ -105,9 +263,16 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     expect(lobbyZ1).toBeGreaterThan(0);
     expect(lobbyZ2).toBeLessThan(0);
     await hostPage.getByRole("button", { name: /Tecla 3 .*Recovery/ }).click();
-    await hostPage.locator(".power-options").getByRole("button", { name: /Time Slow/ }).click();
-    await expect(hostPage.getByRole("button", { name: /Tecla 3 .*Time Slow/ })).toBeVisible();
+    const shortcuts = hostPage.getByRole("dialog").getByRole("group", { name: "Atalhos dos poderes" });
+    await shortcuts.getByRole("button", { name: /Tecla 1 · Time Slow/ }).focus();
+    await hostPage.keyboard.press("ArrowRight");
+    await hostPage.keyboard.press("ArrowRight");
+    await expect(hostPage.getByRole("region", { name: "Seleção de habilidades" })
+      .getByRole("button", { name: "Tecla 3 · Time Slow", exact: true })).toBeVisible();
+    await hostPage.keyboard.press("Escape");
+    await expect(hostPage.getByRole("dialog")).toHaveCount(0);
     await guestPage.getByRole("button", { name: "Estou pronto" }).click();
+    await expect(guestPage.locator(".lobby-room-actions").getByRole("button")).toHaveCount(0);
     await hostPage.getByRole("button", { name: "Estou pronto" }).click();
     await expect(hostPage.getByText("Os dois jogadores estão prontos.")).toBeVisible({ timeout: 5_000 });
     await hostPage.getByRole("button", { name: "Iniciar partida" }).click();
@@ -116,6 +281,8 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     await expect(guestPage.getByTestId("online-player-positions")).toBeVisible({ timeout: 15_000 });
     await expect(hostPage.locator(".power-slot").nth(2)).toHaveAttribute("aria-label", /Time Slow/);
     await expect(guestPage.locator(".power-slot").first()).toHaveAttribute("aria-label", /Time Slow/);
+    await expect(hostPage.locator(".power-slot")).toHaveCount(5);
+    await expect(guestPage.locator(".power-slot").nth(4)).toHaveAttribute("aria-label", /Poison Shot/);
     await expect(hostPage.getByRole("button", { name: "Ajuda: como jogar" })).toBeVisible();
     await expect(hostPage.locator(".power-hud").getByRole("progressbar", { name: "Stamina" })).toBeVisible();
     await expect(hostPage.locator(".power-hud")).not.toContainText("Energia");
@@ -123,10 +290,14 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     const controlsDialog = hostPage.getByRole("dialog", { name: "Controles" });
     await expect(controlsDialog).toBeVisible();
     await expect(controlsDialog.getByText("Poderes", { exact: true })).toBeVisible();
-    await expect(controlsDialog.getByText("Saltar", { exact: true })).toHaveCount(0);
+    await expect(controlsDialog.locator(".controls-help-row").filter({ hasText: "Poderes" }).locator("kbd")).toHaveText(["1", "2", "3", "4", "5"]);
+    await expect(controlsDialog.getByText("Saltar", { exact: true })).toBeVisible();
     await expect(controlsDialog.getByText("Mergulhar", { exact: true })).toHaveCount(0);
     await controlsDialog.getByRole("button", { name: "Fechar controles" }).click();
     await expect(controlsDialog).toBeHidden();
+    await hostPage.keyboard.press("5");
+    await expect(hostPage.locator(".online-ability-notice")).toContainText("POISON SHOT");
+    await expect(guestPage.locator(".online-ability-notice")).toContainText("POISON SHOT");
     const hostStart = await readPositions(hostPage);
     const guestStart = await readPositions(guestPage);
     expect(hostStart).toBe(guestStart);
@@ -150,6 +321,8 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     }).toBe(true);
     await expect(hostPage.getByLabel("Seu saque")).toBeVisible();
     await expect(guestPage.getByLabel("Saque do adversário")).toBeVisible();
+    await expect(hostPage.getByTestId("online-player-colors")).toHaveText("player1:red|player2:blue");
+    await expect(guestPage.getByTestId("online-player-colors")).toHaveText("player1:red|player2:blue");
 
     await hostPage.keyboard.down("w");
     await expect.poll(async () => {
@@ -190,6 +363,23 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
       });
     }, { timeout: 15_000 }).toBe(true);
 
+    const stamina = hostPage.getByRole("progressbar", { name: "Stamina" });
+    const beforeJump = Number(await stamina.getAttribute("aria-valuenow"));
+    // Observe both clients and the HUD together. Stamina recovers in just 800 ms.
+    const seeHostJump = (page: Page) => page.waitForFunction(() => {
+      const heights = document.querySelector('[data-testid="online-player-heights"]')?.textContent;
+      return Number(heights?.match(/player1:([0-9.]+)/)?.[1]) > 0.2;
+    }, undefined, { polling: 20, timeout: 10_000 });
+    await Promise.all([
+      seeHostJump(hostPage),
+      seeHostJump(guestPage),
+      hostPage.waitForFunction(previous => {
+        const value = document.querySelector(".power-hud [role=progressbar]")?.getAttribute("aria-valuenow");
+        return value != null && Number(value) < previous;
+      }, beforeJump, { polling: 20, timeout: 10_000 }),
+      hostPage.keyboard.press("Space"),
+    ]);
+
     await guestPage.keyboard.press("1");
     await expect(hostPage.locator(".online-match-screen")).toHaveClass(/is-time-slow/, { timeout: 15_000 });
     await expect(guestPage.locator(".online-match-screen")).toHaveClass(/is-time-slow/, { timeout: 15_000 });
@@ -210,7 +400,7 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     await expect.poll(guestZ).toBeGreaterThan(z2);
     await guestPage.keyboard.up("w");
     await guestPage.getByRole("button", { name: "Sair da partida" }).click();
-    await expect(guestPage.getByRole("alert")).toHaveCount(0);
+    await expect(guestPage.getByRole("alertdialog")).toHaveCount(0);
     expect(guestErrors).toEqual([]);
   } finally {
     await Promise.all([hostPage.close(), guestPage.close()]);
@@ -218,20 +408,67 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
 });
 
 test("Navegador decodifica as amostras da quadra", async ({ page }) => {
-  await page.goto("/");
+  await openMenu(page);
   const durations = await page.evaluate(async () => {
     const decoder = new OfflineAudioContext(1, 1, 44100);
-    return Promise.all(["footstep00", "footstep01", "chop", "dropLeather", "applause"].map(async name => {
+    const files = [
+      "footstep00", "footstep01", "chop", "dropLeather", "applause", "arena", "strings", "perfect",
+      "miss", "whistle", "crowd-oh", "crowd-oh-long", "slow", "clock", "curve", "swerve", "recovery", "dash", "poison", "venom",
+    ];
+    return Promise.all(files.map(async name => {
       const response = await fetch("/audio/" + name + ".ogg");
       if (!response.ok) throw new Error(name);
-      return (await decoder.decodeAudioData(await response.arrayBuffer())).duration;
+      const audio = await decoder.decodeAudioData(await response.arrayBuffer());
+      if (!audio.getChannelData(0).some(value => Math.abs(value) > 0.02)) throw new Error(name);
+      return audio.duration;
     }));
   });
   for (const duration of durations) expect(duration).toBeGreaterThan(0);
 });
 
-test("silenciar preserva volumes independentes após recarregar", async ({ page }) => {
+test("a música espera a abertura, repete e respeita o volume e o silêncio", async ({ page }) => {
+  await page.addInitScript(watchMenuMusic);
   await page.goto("/");
+  await expect(page.locator(".game-intro")).toBeVisible();
+  expect(await musicState(page)).toEqual([]);
+  await page.getByRole("button", { name: "Pular abertura" }).click();
+  await page.getByRole("button", { name: "Opções do jogo" }).click();
+  await expect.poll(() => musicState(page)).toEqual([{ playing: true, loop: true, volume: 24 }]);
+  const volume = page.getByLabel("Volume da música");
+  await volume.press("Home");
+  await expect.poll(() => musicState(page)).toMatchObject([{ playing: false }]);
+  await volume.press("PageUp");
+  await expect.poll(() => musicState(page)).toEqual([{ playing: true, loop: true, volume: 10 }]);
+  await page.getByLabel("Silenciar tudo").check();
+  await expect.poll(() => musicState(page)).toMatchObject([{ playing: false }]);
+  await page.reload();
+  await page.getByRole("button", { name: "Pular abertura" }).click();
+  await page.getByRole("button", { name: "Opções do jogo" }).click();
+  await expect(volume).toHaveValue("10");
+  expect(await musicState(page)).toEqual([]);
+  await page.getByLabel("Silenciar tudo").uncheck();
+  await expect.poll(() => musicState(page)).toEqual([{ playing: true, loop: true, volume: 10 }]);
+});
+
+test("a música aguarda interação se o navegador bloquear autoplay e volta ao início no fim da faixa", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(watchMenuMusic, true);
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-autoplay-blocked", "true");
+  await page.getByRole("button", { name: "Opções do jogo" }).click();
+  await expect.poll(() => musicState(page)).toMatchObject([{ playing: true }]);
+  await page.evaluate(() => {
+    const track = [...window.menuTracks][0]!;
+    track.currentTime = track.duration - 0.3;
+  });
+  await expect.poll(() => page.evaluate(() => {
+    const track = [...window.menuTracks][0]!;
+    return !track.paused && track.currentTime > 0.05 && track.currentTime < 3;
+  })).toBe(true);
+});
+
+test("silenciar preserva volumes independentes após recarregar", async ({ page }) => {
+  await openMenu(page);
   const options = page.getByRole("button", { name: "Opções do jogo" });
   const effects = page.getByLabel("Volume dos efeitos sonoros");
   const crowd = page.getByLabel("Volume da torcida");
@@ -244,6 +481,7 @@ test("silenciar preserva volumes independentes após recarregar", async ({ page 
   await ambience.press("ArrowRight");
   await mute.check();
   await page.reload();
+  await page.getByRole("button", { name: "Pular abertura" }).click();
   await options.click();
   await expect(mute).toBeChecked();
   await mute.uncheck();
@@ -252,30 +490,25 @@ test("silenciar preserva volumes independentes após recarregar", async ({ page 
   await expect(ambience).toHaveValue("1");
 });
 
-test("ambiente da arena inicia após interação e termina na saída do treino", async ({ page }) => {
-  await page.addInitScript(() => {
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...args) {
-      if (this.loop) {
-        const root = document.documentElement;
-        root.dataset.arenaLoops = String(Number(root.dataset.arenaLoops ?? 0) + 1);
-        this.addEventListener("ended", () => {
-          root.dataset.arenaLoops = String(Number(root.dataset.arenaLoops) - 1);
-        }, { once: true });
-      }
-      return start.apply(this, args);
-    };
-  });
-  await page.goto("/");
-  await page.getByRole("button", { name: /Treino/i }).click();
-  await expect(page.getByText("Simulação ativa", { exact: true })).toBeVisible({ timeout: 12000 });
+test("ambiente da arena começa ao entrar no treino e sai junto com o relógio do Time Slow", async ({ page }) => {
+  await page.addInitScript(watchArenaAudio);
+  await page.addInitScript(watchMenuMusic);
+  await openMenu(page);
   const root = page.locator("html");
   await expect(root).not.toHaveAttribute("data-arena-loops", "1");
-  await page.keyboard.press("w");
+  await expect.poll(() => musicState(page)).toMatchObject([{ playing: true }]);
+  await page.getByRole("button", { name: /Treino/i }).click();
+  await expect(page.getByText("Simulação ativa", { exact: true })).toBeVisible({ timeout: 12000 });
   await expect(root).toHaveAttribute("data-arena-loops", "1");
-  await page.keyboard.press("d");
+  await expect.poll(() => musicState(page)).toMatchObject([{ playing: false }]);
+  await expect(page.locator(".countdown-overlay")).toHaveCount(0);
+  const clock = await sampleAttribute(page, "clock");
+  await page.keyboard.press("1");
+  await expect(root).toHaveAttribute(clock, "1");
   await page.getByRole("button", { name: /Menu/i }).click();
   await expect(root).toHaveAttribute("data-arena-loops", "0");
+  await expect(root).toHaveAttribute(clock, "0", { timeout: 1500 });
+  await expect.poll(() => musicState(page)).toMatchObject([{ playing: true }]);
 });
 
 test("passos do treino são reproduzidos durante o deslocamento após interação", async ({ page }) => {
@@ -289,7 +522,7 @@ test("passos do treino são reproduzidos durante o deslocamento após interaçã
       return start.apply(this, args);
     };
   });
-  await page.goto("/?e2e=1");
+  await openMenu(page, "/?e2e=1");
   await page.getByRole("button", { name: /Treino/i }).click();
   await expect(page.getByText("Simulação ativa", { exact: true })).toBeVisible({ timeout: 12_000 });
   await page.getByText("Saque", { exact: true }).click();
@@ -313,21 +546,10 @@ test("passos do treino são reproduzidos durante o deslocamento após interaçã
 test("ambiente multiplayer inicia após interação e termina ao sair da partida", async ({ browser, baseURL }) => {
   const hostPage = await browser.newPage();
   const guestPage = await browser.newPage();
-  await hostPage.addInitScript(() => {
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...args) {
-      if (this.loop) {
-        const root = document.documentElement;
-        root.dataset.arenaLoops = String(Number(root.dataset.arenaLoops ?? 0) + 1);
-        this.addEventListener("ended", () => {
-          root.dataset.arenaLoops = String(Number(root.dataset.arenaLoops) - 1);
-        }, { once: true });
-      }
-      return start.apply(this, args);
-    };
-  });
+  await Promise.all([hostPage.addInitScript(watchArenaAudio), guestPage.addInitScript(watchArenaAudio)]);
+  await Promise.all([hostPage.addInitScript(watchMenuMusic), guestPage.addInitScript(watchMenuMusic)]);
   try {
-    await hostPage.goto(baseURL ?? "/");
+    await openMenu(hostPage, baseURL);
     await expect(hostPage.locator("html")).not.toHaveAttribute("data-arena-loops", "1");
     await hostPage.getByRole("button", { name: /JOGAR ONLINE/i }).click();
     await hostPage.getByLabel("Seu nick").fill("Ana");
@@ -338,18 +560,58 @@ test("ambiente multiplayer inicia após interação e termina ao sair da partida
     await guestPage.getByLabel("Seu nick").fill("Bia");
     await guestPage.getByRole("button", { name: "Entrar na sala" }).click();
     await expect(hostPage.getByText("Bia", { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(guestPage.getByRole("button", { name: "Estou pronto" })).toBeVisible();
+    await guestPage.getByRole("button", { name: "Estou pronto" }).click();
     await expect(guestPage.getByText("Pronto", { exact: true })).toBeVisible();
+    await expect(guestPage.locator(".lobby-room-actions").getByRole("button")).toHaveCount(0);
+    for (const client of [hostPage, guestPage]) {
+      await expect.poll(() => musicState(client)).toMatchObject([{ playing: true }]);
+    }
     await hostPage.getByRole("button", { name: "Estou pronto" }).click();
     await expect(hostPage.getByText("Os dois jogadores estão prontos.")).toBeVisible({ timeout: 5_000 });
     await hostPage.getByRole("button", { name: "Iniciar partida" }).click();
     await expect(hostPage.locator(".online-match-screen")).toBeVisible({ timeout: 15_000 });
 
     const root = hostPage.locator("html");
-    await expect(root).not.toHaveAttribute("data-arena-loops", "1");
-    await hostPage.keyboard.press("w");
     await expect(root).toHaveAttribute("data-arena-loops", "1", { timeout: 10_000 });
+    const guestRoot = guestPage.locator("html");
+    await expect(guestRoot).toHaveAttribute("data-arena-loops", "1");
+    for (const client of [hostPage, guestPage]) {
+      await expect.poll(() => musicState(client)).toMatchObject([{ playing: false }]);
+    }
+    const [whistle, applause, curve, swerve, strings, surprise] = await Promise.all(
+      ["whistle", "applause", "curve", "swerve", "strings", "crowd-oh"].map(file => sampleAttribute(hostPage, file)),
+    );
+    await hostPage.keyboard.press("2");
+    await expect(root).toHaveAttribute(curve, /^[01]$/);
+    await expect(guestRoot).toHaveAttribute(curve, /^[01]$/);
+    for (const client of [root, guestRoot]) await expect(client).not.toHaveAttribute(surprise, /^[01]$/);
+    await hostPage.mouse.move(550, 350);
+    const serve = async () => {
+      await hostPage.mouse.down();
+      await expect.poll(async () => Number(await hostPage.getByLabel("Força do golpe").getAttribute("aria-valuenow")),
+        { intervals: [50] }).toBeGreaterThanOrEqual(55);
+      await hostPage.mouse.up();
+    };
+    await serve();
+    await expect(guestRoot).toHaveAttribute(strings, /^[01]$/);
+    await expect(guestRoot).toHaveAttribute(swerve, /^[01]$/);
+    for (const client of [root, guestRoot]) await expect(client).toHaveAttribute(surprise, /^[01]$/);
+    const point = hostPage.locator(".score-points").filter({ hasText: /^15$/ });
+    const fault = hostPage.locator(".online-ball-event.is-serve_fault");
+    await expect(fault.or(point).first()).toBeAttached();
+    if (await fault.count()) {
+      await expect(root).not.toHaveAttribute(whistle, /^[01]$/);
+      await serve();
+    }
+    await expect(point).toBeAttached();
+    for (const client of [root, guestRoot]) {
+      await expect(client).toHaveAttribute(whistle, /^[01]$/);
+      await expect(client).toHaveAttribute(applause, /^[01]$/);
+    }
     await hostPage.getByRole("button", { name: "Sair da partida" }).click();
     await expect(root).toHaveAttribute("data-arena-loops", "0");
+    await expect.poll(() => musicState(hostPage)).toMatchObject([{ playing: true }]);
   } finally {
     await Promise.all([hostPage.close(), guestPage.close()]);
   }

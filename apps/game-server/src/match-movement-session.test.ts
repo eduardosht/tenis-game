@@ -18,6 +18,31 @@ describe("MatchMovementSession", () => {
     expect(session.getPlayerSnapshot("host")?.stamina).toBe(maxStamina * 0.75);
   });
 
+  it("jumps from the floor, spends configured stamina once, and lands on server ticks", () => {
+    const session = new MatchMovementSession(participants);
+    const cost = trainingDefaults.player.jump.staminaCost;
+    const initial = session.getPlayerSnapshot("host")!;
+
+    expect(initial.jumpHeight).toBe(0);
+    expect(session.jump("host")).toBe(true);
+    expect(session.getPlayerSnapshot("host")?.stamina).toBe(trainingDefaults.player.staminaMax - cost);
+    expect(session.jump("host")).toBe(false);
+    session.step(0);
+    expect(session.getPlayerSnapshot("host")!.jumpHeight).toBeGreaterThan(0);
+    for (let tick = 1; tick <= 90; tick += 1) session.step(tick * 1_000 / 60);
+    expect(session.getPlayerSnapshot("host")!.jumpHeight).toBe(0);
+  });
+
+  it("rejects jumps without enough stamina or for an unknown player", () => {
+    const session = new MatchMovementSession(participants);
+    const jumpCost = trainingDefaults.player.jump.staminaCost;
+    session.consumeStamina("host", trainingDefaults.player.staminaMax - jumpCost + 1);
+
+    expect(session.jump("host")).toBe(false);
+    expect(session.jump("unknown")).toBe(false);
+    expect(session.getPlayerSnapshot("host")!.jumpHeight).toBe(0);
+  });
+
   it("preserves stamina, controls and canonical dash positions across an end change", () => {
     const session = new MatchMovementSession(participants);
     session.consumeStamina("host", 30);

@@ -10,12 +10,23 @@
 - **Personalidade:** esportiva, enérgica, acolhedora e competitiva sem parecer agressiva.
 - **Idioma:** português do Brasil. Câmera e interação continuam próprias de jogo, com leitura em tela cheia; evitar composição de landing page ou dashboard.
 
+## Abertura do site (UX-036)
+
+A abertura usa a quadra, os modelos e os sons do projeto em onze planos animados sem HUD. Sete golpes alternam entre os Beans. A câmera acompanha a curva do saque e o deslocamento elétrico de Flash Dash. Um plano aberto mostra a troca sobre a rede. A bola de Poison Shot deixa um rastro violeta. O relógio de Time Slow desacelera a ação antes da defesa com Recovery e da sequência de voleio e smash. A percussão acompanha os contatos.
+
+O filme dura 8,6 segundos a 30 quadros por segundo. A página escolhe um único WebM conforme a orientação inicial. Os cortes horizontal e vertical usam enquadramentos próprios. O carregamento usa a bola verde-limão e o título sobre fundo verde-escuro. No último golpe, a bola avança até preencher a tela e a luz do impacto se dissolve em 500 ms sobre o menu interativo. O vídeo termina sem cartela de título.
+
+A abertura aparece ao carregar a página inicial. Convites, reconexões por link e a preferência por movimento reduzido dispensam o vídeo. Voltar ao menu ou iniciar uma partida não repete a execução (UX-015).
+
 ## Regras visuais
 
 ### Forma e material
 
-- Preservar a linguagem cartunesca 3D dos personagens. Menus usam imagens de fundo originais no estilo do rebrand; modelos 3D em tempo real ficam nas cenas de treino e partida.
-- Bean base: corpo arredondado azul/vermelho, faixa branca de tecido envolvendo a cabeça e tênis esportivos brancos com sola e listras verdes. Faixa e tênis compõem o uniforme base, não opções selecionáveis.
+- As imagens originais do [menu](../../apps/web/public/images/rebrand/menu-main-background.jpg), da [criação](../../apps/web/public/images/rebrand/room-create-background.jpg) e da [entrada em sala](../../apps/web/public/images/rebrand/room-join-background.jpg) orientam a modelagem. A miniatura do lobby, o treino e a partida usam o Bean em tempo real. A abertura usa o mesmo modelo em cenas pré-renderizadas.
+- O corpo azul ou vermelho tem topo arredondado, curva contínua até a barriga e membros curtos na mesma cor. A faixa branca de tecido acompanha a cabeça em uma diagonal suave. As munhequeiras têm bordas arredondadas. Os tênis brancos têm cadarços em relevo, duas listras verdes em cada lateral e sola verde. O uniforme é fixo.
+- O rosto oval em tom de marfim acompanha a curvatura do corpo, com borda estreita na cor do personagem e sombra suave sob a faixa. Os olhos são ovais, escuros e próximos, com um reflexo pequeno. Na abertura e em quadra, o olhar acompanha a bola com deslocamento limitado ao painel.
+- Os dois Beans seguram a raquete com a mão direita. O indicador fica mais perto das cordas e o polegar cruza os dedos em oposição. A mão esquerda permanece livre. Com a palma voltada para a frente e os dedos para baixo, o polegar esquerdo fica do lado de fora, junto ao indicador. O dedo médio é o mais longo e o mínimo é mais curto e fino. A palma se alarga a partir do pulso e os dedos relaxados têm curvaturas diferentes.
+- A câmera pode mudar de lado, mas a montagem preserva a lateralidade dos personagens. O pulso direito se apoia atrás do cabo e o modelo preserva o ponto de contato da raquete com a bola.
 - Usar quadra de saibro, linhas claras, rede, mascotes coloridos, público e vegetação como elementos recorrentes da arena.
 - Rede compartilhada entre treino, lobby e partida: grade quadrada fina em verde-carvão com transparência, fita superior marfim e postes claros, evitando a malha triangular escura que competia com a bola.
 - Priorizar silhuetas legíveis, formas arredondadas e detalhes em escala coerente. Geometria decorativa não pode competir com bola, jogador, linhas ou HUD.
@@ -47,10 +58,14 @@ Os valores acima são tokens de implementação definidos pelo brief desta taref
 
 ### Composição por tela
 
+**Avisos de erro.** A validação do lobby e as falhas de conexão, de reprodução das demonstrações e de simulação do treino usam um painel central creme com sombra suave sobre a tela levemente desfocada. Uma pequena bola com exclamação acompanha o título em verde escuro, a descrição orienta a próxima ação e o botão **OK** recebe o foco. Ao fechar, o jogador pode corrigir o campo pendente. Resultados de golpes, recargas e avisos da partida permanecem no HUD.
+
+**Habilidades na sala de espera (UX-013).** Os cinco ícones formam uma linha logo abaixo do texto da seção. Cada um mostra nome e tecla. Ao selecionar um poder, o jogador vê um modal verde escuro com ícone, título, custo, recarga e descrição. Abaixo do texto, um vídeo curto em 16:9 demonstra o efeito na quadra. Os clipes usam a arena e os personagens do jogo. Com movimento reduzido, a reprodução depende de uma ação do jogador. Na base do modal, cinco keycaps numéricas com os ícones permitem alternar a demonstração sem fechar. Antes da prontidão, arrastar um atalho ou usar seta esquerda/direita reordena os poderes no próprio modal; essa fileira não tem rótulo visível.
+
 - **Home:** uma imagem de fundo original da arena e dos Beans; marca esportiva e navegação com "Jogar online" como ação primária e "Treino" como secundária. Estrutura de menu de jogo, sem seção de marketing ou formulário longo.
 - **Criar partida:** imagem de fundo de duelo e configurações; seletores segmentados; convite só aparece após criar a sala.
 - **Entrar por convite:** imagem de fundo de encontro amistoso; foco em nick, estado da sala e prontidão do convidado; não mostrar configuração de anfitrião.
-- **Lobby:** usar arte contextual estática no palco visual, configuração e escolha de personagem integradas à interface, estado de prontidão bilateral e convite evidente.
+- **Lobby:** usar arte contextual no palco visual, configuração e escolha de personagem integradas à interface, estado de prontidão bilateral e convite evidente. No seletor de cor, ocupar toda a largura disponível; exibir somente uma miniatura 3D do Bean escolhido em rotação de 360° e amostras compactas de azul/vermelho dispostas verticalmente ao lado; a miniatura reflete imediatamente a cor selecionada e respeita movimento reduzido.
 - **Treino/partida:** quadra ocupa o palco. Câmera fixa, elevada e central atrás do jogador local; personagem no terço inferior, rede perto do meio, adversário e as duas metades da quadra visíveis. No lado oposto, inverter a câmera para conservar essa leitura. HUD e painéis flutuam sobre a cena com fundo opaco o suficiente para leitura; placar/estatísticas no topo, poderes centralizados na parte inferior com Stamina logo acima e botão de ajuda no canto inferior direito, ajustes em painel lateral recolhível.
 - **Preset atual da câmera:** posição `[0, 7.8, 25.5]`, alvo `[0, 0.9, 2.4]`, campo de visão de 34°. O sinal do eixo longitudinal se inverte para o lado oposto. É um ponto de partida visual; revisar cortes em 16:9 e telas estreitas antes de fixar o aceite.
 
@@ -107,6 +122,9 @@ O rebrand inclui a leitura visual de mecânicas durante a partida, não apenas m
 
 ## Direção sonora da versão atual
 
+- Os botões usam um toque curto ascendente. Voltar à tela anterior pelo lobby, sair da partida ou retornar ao menu pelo treino usa um toque descendente. Ambos seguem **Efeitos sonoros** e **Silenciar tudo**.
+
 - **ART-024:** partidas não usam música. Efeitos de golpe, bola, poder e sons ambientais permanecem permitidos.
 - **ART-025:** a ambientação corresponde à cena ativa. Treino e partida online usam o som ambiente da arena compartilhada, iniciado após interação do jogador e encerrado ao sair da cena.
-- A versão atual usa efeitos e reação da torcida sem acrescentar trilha musical. Os níveis, transições e arquivos aceitos estão documentados em [e2e-validation.md](../08-planning/e2e-validation.md). Esta seção registra o comportamento da versão concluída e não autoriza alterar jogo, regras, mixagem ou stack.
+- No menu, na criação de sala, no convite e na espera dos jogadores, uma faixa instrumental original de 68,27 segundos combina piano elétrico, marimba, baixo e percussão. A música inicia após a abertura ou na primeira interação permitida pelo navegador. A faixa pausa ao ocultar a aba e ao entrar na quadra. O retorno ao menu ou à sala retoma a reprodução do ponto anterior.
+- **Música do menu e lobby** tem volume inicial de 24% e preferência própria. **Silenciar tudo** inclui a música. A abertura mantém sua trilha e seu controle de áudio próprios. Consulte o [registro de validação](../08-planning/e2e-validation.md).

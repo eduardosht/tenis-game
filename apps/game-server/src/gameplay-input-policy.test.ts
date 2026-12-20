@@ -23,6 +23,14 @@ describe("checkGameplayInputPolicy", () => {
     });
   });
 
+  it("allows a server-validated jump only while the point is in play", () => {
+    expect(checkGameplayInputPolicy("jump", "in_progress", "playing")).toEqual({ allowed: true });
+    expect(checkGameplayInputPolicy("jump", "in_progress", "between-points")).toEqual({
+      allowed: false,
+      error: "invalid_phase",
+    });
+  });
+
   it("routes break inputs for Recovery validation and rejects post-match activation", () => {
     expect(checkGameplayInputPolicy("ability", "in_progress", "playing")).toEqual({ allowed: true });
     for (const phase of ["between-points", "between-games", "between-sets"] as const) {
