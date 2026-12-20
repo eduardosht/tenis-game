@@ -2,6 +2,10 @@
 
 ## Estado do backlog - 2026-12-20
 
+**Versão encerrada.** Não há tarefas ativas. O responsável aceitou a mixagem, a fluidez atual e os vídeos de habilidades existentes. A avaliação em redes e aparelhos separados, os testes no Edge e a reversão integral da implantação foram dispensados nesta versão. As anotações de pendências nas revisões anteriores são históricas.
+
+**ARC-028 — Firefox desktop.** Passaram os 40 cenários locais, com dois repetidos após suspensão do computador, os quatro cenários públicos e uma partida privada entre Firefox e Chrome. Consulte o [registro de validação](e2e-validation.md) para os resultados, as diferenças observadas e as repetições locais.
+
 A [PR #9](https://github.com/eduardosht/tenis-game/pull/9) foi integrada à `main` como `fb3c35fe672a77705886866ce01ddd98cded9e87` e publicada em 20/12/2026 na HostGator como release `20261220140841`. O [CI #59 da PR](https://github.com/eduardosht/tenis-game/actions/runs/50633170068) e o [CI #60 da main](https://github.com/eduardosht/tenis-game/actions/runs/50634300206) passaram nos 213 testes, nas dez tarefas de verificação de tipos, nas seis de build, na verificação de saúde e nos 40 cenários do Chromium. Ver [validação em produção](manual-playtest.md).
 
 **US-UX-004, US-UX-005 e US-UX-031 — Sons dos botões e avisos de erro.** A seleção e o retorno têm sons distintos. O diálogo de erro segue o tema claro (US-UX-002), com painel creme, fundo levemente desfocado, título, orientação e **OK**. Ao fechar o aviso, o foco volta ao campo de nick ou convite pendente. Ver [roteiro manual](manual-playtest.md) e [validação](e2e-validation.md).
@@ -12,7 +16,7 @@ A [PR #9](https://github.com/eduardosht/tenis-game/pull/9) foi integrada à `mai
 
 **US-UX-036 — Abertura animada do site.** Nos dois cortes de 8,6 segundos, os Beans trocam sete golpes e usam os cinco poderes. A abertura inclui carregamento, reprodução em tela cheia, som opcional e opção de pular. O smash final revela o menu por fade, sem repetir o título em uma cartela. A entrada direta por convite foi preservada. Ver [validação local](e2e-validation.md) e [roteiro de revisão](manual-playtest.md).
 
-A revisão AUD-012 inclui 15 sons originais para a arena, os golpes, os poderes e a arbitragem. A versão de 20/12 reduz o vento, acrescenta conversas distantes e traz duas reações de surpresa da torcida. Confira o [registro de validação](e2e-validation.md) e o [roteiro de escuta](manual-playtest.md). A avaliação auditiva da mixagem continua pendente.
+A revisão AUD-012 inclui 15 sons originais para a arena, os golpes, os poderes e a arbitragem. A versão de 20/12 reduz o vento, acrescenta conversas distantes e traz duas reações de surpresa da torcida. Confira o [registro de validação](e2e-validation.md) e o [roteiro de escuta](manual-playtest.md). O responsável aceitou a mixagem publicada e encerrou AUD-010.
 
 A sala de espera apresenta um vídeo por poder em **Habilidades** (US-UX-013). A seção mantém os cinco atalhos reordenáveis de EP-21. A [validação local](e2e-validation.md) inclui 12 cenários de interface multiplayer no Chrome.
 
@@ -2462,12 +2466,12 @@ A versão atual inclui efeitos e torcida com volumes separados, silêncio global
 - [x] **US-AUD-007 consolidado em 15/12/2026:** o desbloqueio espera gesto, os controles independentes e mute persistem, e o áudio termina ao sair da arena. Redução de movimento pertence à animação visual. Chrome verificado; Edge e Firefox permanecem sem validação nesta sessão.
 - [x] **US-AUD-008 concluído em 15/12/2026:** inventário e licenças dos cinco OGG registrados em [e2e-validation.md](e2e-validation.md). Kenney RPG Audio consta como CC0 e Applause ii como domínio público. Nenhuma biblioteca ou asset novo foi incluído.
 - [x] **US-AUD-009 adiado em 15/12/2026:** E2E confirma ciclo e início das amostras no Chrome. Avaliação de mixagem, repetição e qualidade auditiva depende de escuta em navegador, indisponível nesta sessão. Reabrir somente no próximo planejamento com navegador e critério de audição definidos.
-- [ ] **AUD-010 em andamento desde 18/12/2026:** revisão de áudio solicitada pelo responsável, sem alterar gameplay.
+- [x] **AUD-010 encerrada em 20/12/2026.** O responsável aceitou a revisão de áudio publicada, sem solicitar novos ajustes.
   - [x] Cues Web Audio distintos adicionados para os cinco poderes e para ponto/game/set/partida; mapeamento e limites de duração/ganho cobertos por `game-audio.test.ts`.
   - [x] Mantidos os sons existentes de Perfect/Good/Miss e a ambiência de torcida. Nenhum asset ou dependência nova.
-  - [ ] Escuta manual para aprovar volume, distinção dos cues e emenda do loop antes de concluir/publicar.
+  - [x] Volume, distinção dos efeitos e emenda do loop aceitos pelo responsável. Não houve nova sessão de escuta técnica.
 
-- [x] **AUD-011 — ambientação e efeitos de partida, solicitado em 19/12/2026:** reforçada a ambiência de público já licenciada, mantidos aplausos por ponto/game/set/partida, rebatida Perfect combina amostra de impacto e destaque tonal, e cada ponto recebe apito sintético de arbitragem. Web Audio usa síntese e os arquivos existentes; nenhuma dependência ou asset de terceiros foi adicionado. Mapeamento e limites têm cobertura unitária. A escuta manual dos níveis e do timbre continua pendente antes de publicar.
+- [x] **AUD-011 — ambientação e efeitos de partida, solicitado em 19/12/2026:** reforçada a ambiência de público já licenciada, mantidos aplausos por ponto/game/set/partida, rebatida Perfect combina amostra de impacto e destaque tonal, e cada ponto recebe apito sintético de arbitragem. Web Audio usa síntese e os arquivos existentes; nenhuma dependência ou asset de terceiros foi adicionado. Mapeamento e limites têm cobertura unitária. Aceite consolidado em AUD-010.
 
 - [x] **AUD-012 — Sons da quadra e das ações dos poderes.** O ambiente estéreo começa no treino e na partida após o gesto de entrada. A rebatida perfeita, o erro e o contato da raquete adversária têm sons próprios. O apito acompanha cada ponto confirmado, inclusive os que encerram game, set ou partida. A torcida reage após o apito com intensidade crescente.
   - [x] Diferenciar preparação e voo de Curve Shot, ativação e transferência de Poison Shot, recuperação, deslocamento do Flash Dash e relógio de Time Slow com o ambiente desacelerado.
@@ -2475,7 +2479,7 @@ A versão atual inclui efeitos e torcida com volumes separados, silêncio global
   - [x] Após o relato de zumbido, substituir o fundo contínuo de vozes por brisa leve com quatro murmúrios espaçados. A nova faixa ficou cerca de 7 dB mais baixa.
   - [x] Em 20/12, reduzir mais o vento e alternar conversas distantes sem idioma identificável. Tocar uma reação de surpresa discreta da torcida quando o jogador acerta uma bola com poder ou mergulho.
   - [x] Sobrepor falas de quatro grupos na arquibancada para criar um murmúrio coletivo discreto durante a partida.
-  - [ ] Concluir a escuta de AUD-010 com a nova mixagem.
+  - [x] Nova mixagem aceita no encerramento de AUD-010.
 
 ### Tarefas de pesquisa e integracao
 
@@ -2489,8 +2493,8 @@ A versão atual inclui efeitos e torcida com volumes separados, silêncio global
 
 - [x] **MOV-ONLINE-001 — salto autoritativo:** Espaço envia `jump` somente durante o ponto; o servidor verifica chão e Stamina, integra o arco com a gravidade configurada, replica a altura e a usa na janela vertical de contato. Mergulho continua indisponível online. Unidade cobre custo, bloqueio no ar e aterrissagem; E2E verifica salto em ambas as telas.
 - [x] **CHR-ONLINE-001 — cor escolhida no lobby:** opções azul/vermelha, seleção guardada pelo servidor e replicada aos dois clientes. A mesma cor é permitida quando escolhida pelos dois usuários. E2E verifica a mesma associação de jogador/cor nos dois clientes antes e durante a partida.
-- [x] **UX-034 — prévia animada da cor:** o seletor mostra apenas a miniatura 3D do personagem e as amostras de cor; o mesmo modelo Bean gira 360° em sete segundos, atualiza a cor sem recriar a cena e respeita movimento reduzido. E2E verifica que a prévia acompanha a escolha local; revisão visual manual pela responsável continua pendente.
-- A PR/branch permanece sem publicação até validação dos gates e revisão do responsável.
+- [x] **UX-034 — prévia animada da cor:** o seletor mostra apenas a miniatura 3D do personagem e as amostras de cor; o mesmo modelo Bean gira 360° em sete segundos, atualiza a cor sem recriar a cena e respeita movimento reduzido. O teste automatizado verifica que a prévia acompanha a escolha local. O responsável aceitou o visual atual.
+- Publicado na HostGator com a PR #9, release `20261220140841`.
 
 ## EP-21 — Cinco poderes e prontidão do convidado
 
@@ -2498,4 +2502,4 @@ A versão atual inclui efeitos e torcida com volumes separados, silêncio global
 - [x] **UX-035 / DEC-UX-035:** convidado não fica pronto automaticamente e recebe somente a ação **Estou pronto**; ao confirmar, a ação some. Início continua exclusivo do anfitrião e a frase genérica de espera foi removida.
 - [x] **UX-035:** seletor de cor usa toda a largura do cartão, com as opções em coluna ao lado da miniatura 3D.
 - [x] Testes unitários e documentação atualizados; Vitest 207/207, typecheck 10/10, build 6/6 e E2E multiplayer Chromium 11/11. O E2E ativa Poison Shot pela tecla 5 nos dois clientes. `local-rooms.spec.ts` executou sem cenários por exigir `LOCAL_MATCH_PROBE` e script de carga específicos; ver [registro](e2e-validation.md).
-- Sem autorização de publicação nesta etapa; validar em `http://localhost:5173`.
+- Publicado com a PR #9 e verificado em produção. Consulte o [registro de validação](e2e-validation.md).

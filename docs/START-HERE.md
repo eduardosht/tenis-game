@@ -15,8 +15,8 @@ Ponto de entrada para preparar o projeto em outra máquina e consultar a versão
 - O código atual usa React/TypeScript/Vite, React Three Fiber, Rapier e Colyseus. A arquitetura aprovada mantém o servidor autoritativo e as sessões em memória.
 - O treino local, as partidas privadas, o lobby, as animações, os cinco poderes e o áudio fazem parte da versão atual.
 - O rebrand está concluído para esta versão.
-- A primeira versão publicada está na VPS HostGator. Ela não contém o código mais recente em `main`. A revisão publicada não foi identificada nos registros disponíveis.
-- Consulte o [estado da versão atual](00-governance/current-release.md) para o registro consolidado. Itens abertos em roteiros e no backlog são possibilidades de melhoria futura.
+- A versão aprovada está disponível na [HostGator](https://tennis.wezoa.com.br/).
+- Consulte o [estado da versão atual](00-governance/current-release.md) para o registro consolidado. Os roteiros preservam avaliações históricas e propostas para versões futuras.
 
 ## Preparar outro desktop
 

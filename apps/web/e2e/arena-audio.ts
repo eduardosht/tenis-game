@@ -9,10 +9,18 @@ declare global {
 export function watchMenuMusic(blockAutoplay = false) {
   const play = HTMLMediaElement.prototype.play;
   window.menuTracks = new Set();
+  if (blockAutoplay) {
+    // Browser automation can set userActivation before the player interacts.
+    const allowPlayback = (event: Event) => {
+      if (event.isTrusted) blockAutoplay = false;
+    };
+    window.addEventListener("click", allowPlayback, true);
+    window.addEventListener("keydown", allowPlayback, true);
+  }
   HTMLMediaElement.prototype.play = function () {
     if (this instanceof HTMLAudioElement && this.src.endsWith("/audio/menu.ogg")) {
       window.menuTracks.add(this);
-      if (blockAutoplay && !navigator.userActivation.hasBeenActive) {
+      if (blockAutoplay) {
         document.documentElement.dataset.autoplayBlocked = "true";
         return Promise.reject(new DOMException("Autoplay blocked", "NotAllowedError"));
       }
