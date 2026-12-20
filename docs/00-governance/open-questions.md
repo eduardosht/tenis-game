@@ -2,6 +2,12 @@
 
 O responsável declarou concluída a versão atual em 2026-12-14. Os registros abaixo preservam decisões e questões técnicas que podem orientar futuras versões. Não representam bloqueios nem tarefas ativas para o estado aceito atual. Os valores de poderes da versão atual estão consolidados em [current-release.md](current-release.md).
 
+## ART-007 · Cabo no forehand baixo de treino (20/12/2026)
+
+A pose de raquete compartilhada por visual e contato já levava o pulso direito abaixo do piso antes do refinamento dos membros. Com carga completa e alvo local de 0,50 m, o pulso chega a cerca de 9 cm abaixo do saibro na descida. A mão segue o cabo nas duas versões. O novo apoio também aproxima a perna dianteira da empunhadura na preparação. A [comparação](../08-planning/e2e-validation.md) preserva a trajetória original.
+
+**TBD** — Avaliar com o responsável uma correção da inclinação visual do cabo nessa fase, mantendo centro, plano das cordas, sensor e tempos. A alteração de orientação ficou fora das etapas 1 e 2. Não alterar a simulação para resolver a sobreposição.
+
 ## Hospedagem atual e futuras publicações
 
 - A matriz de requisitos e `US-INF-002` registram Hostinger VPS como escolha aprovada. Em 2026-12-10, foi solicitado planejar a publicação automatizada em uma VPS HostGator, com referência ao painel [HostGator - Servidores](https://cliente.hostgator.com.br/servidores) e IP `143.95.217.57`.

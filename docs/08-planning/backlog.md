@@ -1,5 +1,9 @@
 # Backlog rastreável
 
+## Movimento do Bean em avaliação no treino
+
+**US-ART-007 · Etapas 1 e 2 (20/12/2026).** Implementadas localmente na branch `codex/bean-forehand`. O jogador no treino recebeu curvas contínuas nos quatro membros e apoio assimétrico no forehand parado. O [plano](../superpowers/plans/2026-12-20-movimento-bean.md) aguarda [avaliação visual](manual-playtest.md) antes das etapas 3 a 5. Ver [testes e comparação](e2e-validation.md) e [limite da trajetória do cabo](../00-governance/open-questions.md).
+
 ## Estado do backlog - 2026-12-20
 
 **Versão encerrada.** Não há tarefas ativas. O responsável aceitou a mixagem, a fluidez atual e os vídeos de habilidades existentes. A avaliação em redes e aparelhos separados, os testes no Edge e a reversão integral da implantação foram dispensados nesta versão. As anotações de pendências nas revisões anteriores são históricas.
@@ -1393,6 +1397,16 @@ Como participante ou responsável pelo sistema, quero que materiais foscos de br
 
 
 #### US-ART-007 — Animações fluidas próximas de movimentos esportivos reais
+Detalhamento das tarefas 04 e 05 em 20/12/2026. As etapas 1 e 2 aguardam avaliação visual. As etapas 3 a 5 não foram iniciadas.
+
+- TASK-ART-007-12 (implementada no treino) — Comparar o forehand baixo, distribuir o apoio entre as pernas e medir o alcance do braço com a mão fixa no cabo.
+- TASK-ART-007-13 (implementada no treino) — Desenhar braços e pernas com superfícies contínuas e avaliar a dobra do cotovelo e do joelho no treino.
+- TASK-ART-007-14 — Coordenar guarda, passada, transferência de peso e retorno nos gestos existentes.
+- TASK-ART-007-15 — Articular a mão livre e revisar o encaixe da mão direita e das munhequeiras.
+- TASK-ART-007-16 — Compartilhar a montagem visual com a partida, o lobby e o robô. Validar os dois lados, contato e custo por quadro.
+
+História e tarefas anteriores
+
 Como participante ou responsável pelo sistema, quero que animações fluidas próximas de movimentos esportivos reais, para cumprir a especificação ART-007.
 - TASK-ART-007-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-007-02: criar teste de cenário válido e cenário inválido/limite aplicável.

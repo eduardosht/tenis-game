@@ -4,6 +4,21 @@ O responsável declarou a versão atual concluída em 2026-12-14. Este roteiro p
 
 As observações históricas abaixo refletem os recursos disponíveis em cada data. A DEC-RES-002 de 18/12/2026 removeu o saldo separado de energia especial e definiu Stamina única; a validação dessa revisão está registrada em apêndice próprio.
 
+## Movimento dos Beans em quadra (ART-007, proposta de 20/12/2026)
+
+Na [primeira comparação](e2e-validation.md) do [plano de movimentação](../superpowers/plans/2026-12-20-movimento-bean.md), foram gerados o vídeo e os quadros dos itens 1 e 2. A avaliação do responsável está pendente. Os demais itens permanecem como roteiro futuro.
+
+Abra `comparar.html` em um navegador e alterne entre **Três quartos** e **Câmera do jogo**. Use **Fim da carga**, **Descida**, **Contato** e **Continuação** para conferir o cotovelo e a separação dos pés. As setas avançam ou recuam 10 ms. Em `forehand.mp4`, compare o tempo real e a câmera lenta. A visão de quadra começa em 9,44 s. No instante da descida, observe também o [problema anterior do cabo](../00-governance/open-questions.md).
+
+1. Grave antes e depois com o mesmo jogador, alvo, carga, câmera, resolução e taxa de quadros. Comece pelo forehand baixo parado. Compare em velocidade normal e a ¼, na câmera fixa e em três quartos apenas para diagnóstico. Separe guarda, descida, contato, continuação e retorno.
+2. Na passada baixa da imagem 2, identifique a perna que recebe o peso. O joelho acompanha o tênis, o pé apoiado permanece no chão e o calcanhar de trás se libera. Procure vincos, esferas aparentes, partes soltas e mudanças bruscas de espessura no braço e na perna.
+3. Alterne A/D, avance na diagonal com Shift, recue e pare. Compare a extensão da imagem 1 e o retorno à guarda da imagem 3. Confira a oposição entre os braços, a sola do pé livre e o apoio sem patinação. Refaça com carga curta e longa durante o deslocamento.
+4. Repita forehand e backhand em bola baixa, média e alta. Confira em perfil e de costas se o cotovelo muda de lado de repente, se a mão atravessa o tronco ou se o cabo escapa. Observe os dedos livres durante a corrida e o lançamento do saque. Inclua smash, salto, mergulho e recuperação no treino.
+5. Confira o robô e as duas cores no lobby. Em dois clientes, observe a mesma passada e o mesmo golpe de cada lado, inclusive após troca de lado e reconexão. Verifique ambos os joelhos, o cotovelo esquerdo, a direita no cabo, o salto e Time Slow. Preserve a leitura da bola, da raquete e do adversário.
+6. Em renderização normal, com dois Beans, repita a mesma sequência no mesmo equipamento e navegador, com o mesmo DPR e sombras. Registre mediana e percentil 95 do tempo por quadro, chamadas de desenho e geometrias ativas antes e depois, inclusive ao sair e voltar. Investigue regressões reproduzíveis antes de ampliar a adoção.
+
+Para cada cenário, anote revisão, modo, navegador, clipe ou quadro, resultado e pendências em [validações](e2e-validation.md). Registre separadamente a aprovação da silhueta congelada e da fluidez em velocidade real.
+
 ## Comparação entre Firefox e Chrome no desktop (ARC-028)
 
 1. Abra o site em um perfil novo do Firefox com reprodução automática de áudio bloqueada. Ative a preferência por movimento reduzido para acessar o menu sem clicar. Confira se a música aguarda o primeiro clique, começa ao abrir as opções e retorna ao início quando a faixa termina.

@@ -530,3 +530,30 @@ A comparação usou o Firefox 159.0 do Playwright 1.65.2 no macOS e o jogo publi
 - Na rodada final, `node scripts/test-local.mjs --project=firefox --workers=1 --output=coverage/firefox-confirmation` passou em 38 cenários, incluindo o rally. O sistema registrou repouso por fechamento da tampa durante a execução. A partida de seis games e a restauração excederam o tempo. Repetindo o comando com `--last-failed`, ambos passaram em 2,3 minutos. Assim, os 40 cenários passaram considerando a repetição. A restauração manteve a Stamina e os tempos de recarga dos dois jogadores.
 - O responsável aceitou a mixagem, a fluidez atual e os vídeos de habilidades existentes. Edge, redes e dispositivos distintos e reversão integral da implantação foram dispensados nesta versão. Não foram executados nesta verificação.
 - Registro em `docs/START-HERE.md`, `docs/00-governance/current-release.md`, `docs/00-governance/open-questions.md` e, em `docs/08-planning/`, `backlog.md`, `e2e-validation.md`, `manual-playtest.md` e `roadmap.md`.
+
+### 20/12/2026 — Diagnóstico para o plano de movimento dos Beans (ART-007)
+
+- Revisão local `acf9d54`. O [plano](../superpowers/plans/2026-12-20-movimento-bean.md) registra a leitura do código e as amostras numéricas de guarda, forehand e backhand calculadas em Node.js, sem renderização. A comparação de alturas do forehand usa o mesmo jogador parado e a mesma carga. Não houve alteração no jogo, nas dependências ou nos assets.
+- Com Node.js 26.4.0 disponível localmente e pnpm 10.32.1, passaram 50 testes nos sete arquivos de animação de personagem, modelo do mascote, modelo e animação de raquete, contato por varredura, movimento online e golpe online. Em `pnpm test`, passaram 212 de 213 na primeira execução. O sandbox impediu `health.test.ts` de abrir a porta em 127.0.0.1 (`EPERM`). Com permissão para o servidor local, a repetição passou nos 213 testes de 40 arquivos. Permanece o aviso do Vite sobre o carregamento de `vitest.config.ts`.
+- `git diff --check` e a verificação local dos 17 links adicionados e das cinco tarefas correspondentes no backlog passaram. Os testes do jogo descrevem a base existente. A implementação, os novos testes, as capturas comparativas e as medições de desempenho estão pendentes. Não foram executados Playwright, revisão em navegador, typecheck ou build nesta tarefa documental.
+- Arquivos alterados em `docs/` — `superpowers/plans/2026-12-20-movimento-bean.md` (novo), `08-planning/backlog.md`, `08-planning/roadmap.md`, `08-planning/manual-playtest.md` e `08-planning/e2e-validation.md`.
+
+### 20/12/2026 — Forehand baixo no treino, etapas 1 e 2 de ART-007
+
+**Escopo local** — Na branch `codex/bean-forehand`, `ed32925` implementou a pose do forehand parado. `d2d4d01` desenhou a malha dos quatro membros. `e14b826` suavizou a saída do apoio ao mover, reposicionou as origens das coxas no tronco e alinhou a munhequeira à tangente final da malha. Os controles, a raquete, o cálculo do saque, o sensor e a simulação foram preservados. Sem implantação ou mudança de dependências.
+
+**Comparação entregue** — `forehand.mp4` (1600 × 1000, 50 quadros/s, 18,88 s), `contato.jpg` e `comparar.html` ficam nos artefatos locais da tarefa, fora do jogo. A captura de diagnóstico no Chrome renderizou a cena de treino com o código anterior de `acf9d54` e o atual de `e14b826`. Foram 103 amostras por câmera e versão, uma a cada 10 ms, do início da carga ao retorno. A pose usa o jogador parado em (0, 10), orientação de guarda, carga de 0,70 s, golpe de 0,32 s e alvo local (0,54 m, 0,50 m, −0,94 m). O quadro de contato está em 0,16 s do golpe. O alvo é controlado, sem bola em voo, HUD ou alteração permanente da câmera. A vista aproximada serve para inspeção. A câmera de jogo aparece inteira e com recorte ampliado. Verificados no Chrome a duração, os dois ângulos, a troca de câmera, os passos de 10 ms e a reprodução lenta até o retorno.
+
+| Alvo no contato | Braço direito antes | Braço direito depois |
+|---|---:|---:|
+| 0,50 m | 0,910 m | 0,740 m |
+| 1,10 m | 0,677 m | 0,658 m |
+| 1,60 m | 0,524 m | 0,679 m |
+
+Medida entre os pontos de controle do ombro, cotovelo e pulso. A variação entre baixo e médio caiu de 23,3 para 8,2 cm. O novo início da malha fica mais fundo no ombro. A medida não equivale ao comprimento da superfície visível. O pé direito ficou estável nas amostras de apoio. A nova base separa os tênis e o braço livre acompanha o giro. A raquete ainda encobre parte do joelho em três quartos. A [passagem do pulso sob o piso](../00-governance/open-questions.md) ocorre nas duas versões. Aprovação estética pendente.
+
+**Testes e falhas** — Os novos testes falharam antes da implementação e reproduziram os problemas de encaixe, continuidade das dobras, troca de apoio, cotovelo, coxa e munhequeira antes das respectivas correções. A tentativa com o Node 24 incluído no aplicativo não carregou o módulo nativo do Rolldown. Com Node.js 26.4.0 do sistema e pnpm 10.32.1, `pnpm test` passou em 224 testes de 42 arquivos, incluindo 11 novos. `pnpm typecheck` passou em dez tarefas e `pnpm build` em seis, com nove e cinco resultados em cache, respectivamente. Persistem avisos de configuração do Vitest, tamanho dos pacotes e depreciação de THREE.Clock.
+
+A primeira execução de `node scripts/test-local.mjs training.spec.ts --project=chromium --workers=1` não abriu os nove cenários porque faltava o Chromium 1255. Com `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` apontando para o Google Chrome local, passaram 9/9 antes e após a revisão. A codificação inicial do MP4 falhou no sandbox e a primeira repetição encontrou o arquivo incompleto. O codificador do macOS concluiu a exportação em uma nova pasta. Não foram executados Firefox, Edge, medições de desempenho com dois jogadores nem revisão visual das etapas 3 a 5.
+
+**Arquivos** — Em `apps/web/src/game/`, `TrainingScene.tsx`, `bean-pose.ts`, `bean-pose.test.ts`, `BeanLimb.tsx`, `bean-limb.ts` e `bean-limb.test.ts`. Em `docs/`, `00-governance/open-questions.md`, `superpowers/plans/2026-12-20-movimento-bean.md`, `08-planning/backlog.md`, `08-planning/roadmap.md`, `08-planning/manual-playtest.md` e este registro.
