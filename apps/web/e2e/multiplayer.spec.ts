@@ -363,14 +363,22 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
       });
     }, { timeout: 15_000 }).toBe(true);
 
-    const hostStaminaBeforeJump = Number(await hostPage.locator(".power-hud [role=progressbar]").getAttribute("aria-valuenow"));
-    await hostPage.keyboard.press("Space");
-    await expect.poll(async () => Number((await hostPage.getByTestId("online-player-heights").textContent())?.match(/player1:([0-9.]+)/)?.[1]))
-      .toBeGreaterThan(0.2);
-    await expect.poll(async () => Number((await guestPage.getByTestId("online-player-heights").textContent())?.match(/player1:([0-9.]+)/)?.[1]))
-      .toBeGreaterThan(0.2);
-    await expect.poll(async () => Number(await hostPage.locator(".power-hud [role=progressbar]").getAttribute("aria-valuenow")))
-      .toBeLessThan(hostStaminaBeforeJump);
+    const stamina = hostPage.getByRole("progressbar", { name: "Stamina" });
+    const beforeJump = Number(await stamina.getAttribute("aria-valuenow"));
+    // Observe both clients and the HUD together. Stamina recovers in just 800 ms.
+    const seeHostJump = (page: Page) => page.waitForFunction(() => {
+      const heights = document.querySelector('[data-testid="online-player-heights"]')?.textContent;
+      return Number(heights?.match(/player1:([0-9.]+)/)?.[1]) > 0.2;
+    }, undefined, { polling: 20, timeout: 10_000 });
+    await Promise.all([
+      seeHostJump(hostPage),
+      seeHostJump(guestPage),
+      hostPage.waitForFunction(previous => {
+        const value = document.querySelector(".power-hud [role=progressbar]")?.getAttribute("aria-valuenow");
+        return value != null && Number(value) < previous;
+      }, beforeJump, { polling: 20, timeout: 10_000 }),
+      hostPage.keyboard.press("Space"),
+    ]);
 
     await guestPage.keyboard.press("1");
     await expect(hostPage.locator(".online-match-screen")).toHaveClass(/is-time-slow/, { timeout: 15_000 });

@@ -511,3 +511,8 @@ A revisão visual de movimento em duas abas Chrome não mostrou interrupções, 
 - Conferidos no Chrome local os avisos de nick em 1280 × 760 e de convite em 360 × 640. Enter e Esc devolveram o foco aos campos correspondentes.
 - A primeira execução do Playwright passou em três de quatro cenários. O seletor de nick também encontrava o título do diálogo durante o fechamento. Em `apps/web/e2e/multiplayer.spec.ts`, o teste passou a identificar o campo pelo papel e pelo nome exato e a conferir a visibilidade integral do aviso e do botão em 360 × 640. Na repetição, passaram os quatro cenários de validação, sons, convite indisponível e falha de vídeo.
 - `pnpm build` passou em seis tarefas, com o aviso já conhecido de tamanho dos pacotes. `pnpm typecheck` passou em dez. A revisão visual foi local, sem teste em aparelho físico. Avaliação do responsável e publicação pendentes.
+
+### 20/12/2026 — Publicação da PR #9 e verificação do salto
+
+- A revisão `345b744` passou nos 213 testes locais, nas 40 requisições de saúde e nos 40 cenários com Chrome via `scripts/test-local.mjs`. O [CI #58](https://github.com/eduardosht/tenis-game/actions/runs/50631930321) passou em 39 dos 40 cenários. Os dois clientes viram o salto, mas a primeira leitura exigida de Stamina já encontrou 100.
+- Em `apps/web/e2e/multiplayer.spec.ts`, o teste observa simultaneamente a altura nos dois clientes e a queda de Stamina no HUD do anfitrião desde a tecla de salto. O custo é de 12 pontos e a recuperação é de 15 por segundo, por isso esperar as duas leituras de altura antes de observar o HUD podia perder o gasto. Os limites de altura e gasto não mudaram. O teste de dois clientes passou em três repetições locais, e `pnpm typecheck` passou nas dez tarefas. Nenhuma regra do jogo foi alterada.
