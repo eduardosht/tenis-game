@@ -76,3 +76,20 @@ describe("training Bean visual pose", () => {
     }
   });
 });
+
+it("hides the open ends inside the shoulders and directs the shins into the collars", () => {
+  for (const phase of [0, 0.27, 0.5, 0.75, 1]) {
+    const { pose } = sample(0.5, phase);
+    const torso = new Vector3().copy(pose.bodyPosition);
+    torso.y += 0.88;
+    for (const arm of [pose.leftArm, pose.rightArm]) {
+      expect(arm.start.distanceTo(torso)).toBeLessThan(0.4);
+    }
+    for (const leg of [pose.leftLeg, pose.rightLeg]) {
+      const ankle = leg.end.clone().sub(leg.shoe).applyQuaternion(leg.rotation.clone().invert());
+      expect(ankle.z).toBeCloseTo(0.07, 2);
+      expect(ankle.y).toBeGreaterThan(0.05);
+      expect(leg.start.y).toBeGreaterThan(leg.end.y);
+    }
+  }
+});

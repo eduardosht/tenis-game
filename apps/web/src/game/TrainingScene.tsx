@@ -64,6 +64,8 @@ import {
   getMovementHeadingTarget,
 } from "./character-animation";
 
+import { BeanLimb } from "./BeanLimb";
+import { updateLimbGeometry } from "./bean-limb";
 import { createBeanPoseSolver, LEFT_ARM_REST, LEG_SPREAD, type BeanVisualPose, type Limb } from "./bean-pose";
 
 const {
@@ -138,13 +140,11 @@ type TrainingSceneProps = {
 
 const config = trainingDefaults;
 const armUp = new THREE.Vector3(0, 1, 0);
-const armDirection = new THREE.Vector3();
 const gripAnchor = new THREE.Vector3(
   RACKET_GRIP_ANCHOR.x,
   RACKET_GRIP_ANCHOR.y,
   RACKET_GRIP_ANCHOR.z,
 ).multiplyScalar(config.racket.modelScale);
-const segmentMidpoint = new THREE.Vector3();
 
 
 const halfCourt = {
@@ -1527,24 +1527,6 @@ function getRacketGripDistance(racket: THREE.Group | null, hand: THREE.Group | n
   return Number.isFinite(distance) ? distance : null;
 }
 
-function updateLimbSegment(
-  segment: THREE.Mesh,
-  start: THREE.Vector3,
-  end: THREE.Vector3,
-  restLength: number,
-) {
-  armDirection.subVectors(end, start);
-  const length = armDirection.length();
-  if (!Number.isFinite(length) || length < 0.001) {
-    segment.visible = false;
-    return;
-  }
-  segment.visible = true;
-  segment.position.copy(segmentMidpoint.copy(start).add(end).multiplyScalar(0.5));
-  segment.quaternion.setFromUnitVectors(armUp, armDirection.multiplyScalar(1 / length));
-  segment.scale.set(1, length / restLength, 1);
-}
-
 function getCharacterInput(runtime: Runtime, serveElapsed = runtime.serveAction?.elapsed): CharacterAnimationInput {
   const keys = runtime.keys;
   const infiniteStamina = useTrainingStore.getState().infiniteStamina;
@@ -2464,10 +2446,10 @@ function createTrainingRig() {
   return {
     solve: createBeanPoseSolver(),
     pose: null as BeanVisualPose | null,
-    leftArm: createRef<THREE.Group>(),
-    rightArm: createRef<THREE.Group>(),
-    leftLeg: createRef<THREE.Group>(),
-    rightLeg: createRef<THREE.Group>(),
+    leftArm: createRef<THREE.Mesh>(),
+    rightArm: createRef<THREE.Mesh>(),
+    leftLeg: createRef<THREE.Mesh>(),
+    rightLeg: createRef<THREE.Mesh>(),
     leftHand: createRef<THREE.Group>(),
     rightHand: createRef<THREE.Group>(),
     leftShoe: createRef<THREE.Group>(),
@@ -2488,8 +2470,8 @@ function poseTrainingRig(rig: TrainingRig, pose: BeanVisualPose) {
   };
   place(rig.leftHand.current, pose.leftArm.end, pose.leftPalm);
   place(rig.rightHand.current, pose.grip, pose.gripRotation);
-  place(rig.leftShoe.current, pose.leftLeg.end, pose.leftLeg.rotation);
-  place(rig.rightShoe.current, pose.rightLeg.end, pose.rightLeg.rotation);
+  place(rig.leftShoe.current, pose.leftLeg.shoe, pose.leftLeg.rotation);
+  place(rig.rightShoe.current, pose.rightLeg.shoe, pose.rightLeg.rotation);
   const band = (mesh: THREE.Mesh | null, arm: Limb) => {
     if (!mesh) return;
     rig.direction.subVectors(arm.end, arm.joint).normalize();
@@ -2499,11 +2481,10 @@ function poseTrainingRig(rig: TrainingRig, pose: BeanVisualPose) {
   band(rig.leftBand.current, pose.leftArm);
   band(rig.rightBand.current, pose.rightArm);
   for (const name of ["leftArm", "rightArm", "leftLeg", "rightLeg"] as const) {
-    const group = rig[name].current;
-    if (!group) continue;
+    const mesh = rig[name].current;
+    if (!mesh) continue;
     const { start, joint, end } = pose[name];
-    updateLimbSegment(group.children[0] as THREE.Mesh, start, joint, 0.36);
-    updateLimbSegment(group.children[1] as THREE.Mesh, joint, end, 0.34);
+    updateLimbGeometry(mesh.geometry, start, joint, end, name.endsWith("Arm") ? "arm" : "leg");
   }
 }
 
@@ -2539,16 +2520,7 @@ function Mascot({ ballRef, torsoRef, rig }: {
         <BeanFace ball={ballRef} color={blue} />
       </group>
       {(["leftArm", "rightArm", "leftLeg", "rightLeg"] as const).map(name => (
-        <group key={name} ref={rig[name]}>
-          <mesh castShadow>
-            <capsuleGeometry args={[name.endsWith("Arm") ? 0.104 : 0.116, 0.16, 6, 16]} />
-            <meshStandardMaterial color={blue} roughness={0.5} />
-          </mesh>
-          <mesh castShadow>
-            <capsuleGeometry args={[name.endsWith("Arm") ? 0.085 : 0.108, 0.17, 6, 16]} />
-            <meshStandardMaterial color={blue} roughness={0.5} />
-          </mesh>
-        </group>
+        <BeanLimb key={name} ref={rig[name]} color={blue} />
       ))}
       <Wristband ref={rig.leftBand} texture={headbandTexture} />
       <Wristband ref={rig.rightBand} texture={headbandTexture} />
