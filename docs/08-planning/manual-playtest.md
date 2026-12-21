@@ -4,14 +4,174 @@ O responsável declarou a versão atual concluída em 2026-12-14. Este roteiro p
 
 As observações históricas abaixo refletem os recursos disponíveis em cada data. A DEC-RES-002 de 18/12/2026 removeu o saldo separado de energia especial e definiu Stamina única; a validação dessa revisão está registrada em apêndice próprio.
 
+## Saque e rede online
+
+1. Abrir uma sala com dois clientes. Conferir o nome do sacador e a tentativa em ambas as câmeras. Verificar que o quique acompanha a mão livre, o sacador pode mirar e o recebedor pode andar e saltar. Tentar correr e saltar com o sacador, inclusive após falta, mudança de lado e reconexão.
+2. Conferir o anel sem sobrepor a raquete, a porcentagem do saque e a indicação de contato. Tentar diferentes cargas e miras. Uma primeira falta deve aparecer em vermelho sem anunciar ponto ao recebedor. Testar a segunda tentativa e conferir intervalo, ponto, acerto e erro.
+3. Após o saque, voltar ao centro e trocar bolas. Usar Time Slow perto de um quique. Comparar os dois clientes com atraso variável e uma pausa de entrega de 500 ms. Observar piso, aviso de sincronização, recuperação e placar. Repetir em duas redes físicas quando disponíveis.
+4. Recarregar uma aba durante o ponto, testar reconexão e saída voluntária separadamente. Confirmar os modais de pausa, interrupção e encerramento, a retomada e o retorno pelo botão. Repetir com a conexão ausente por mais de 30 s.
+
+## Ajustes finais da arena e da abertura
+
+1. Reproduzir a abertura nas duas orientações. Verificar a flexão antes da impulsão, o afastamento dos pés, o zoom no contato e o retorno da raquete abaixo do rosto. Conferir áudio e transição para o menu, depois testar Pular.
+2. Em treino, verificar o estado da simulação sem o título, a marca gráfica nas placas e a troca de zona em pausa. Conferir a leitura de custos e das teclas sobre saibro e linhas claras, com a Stamina acima dos ícones. Repetir em janela estreita com o painel recolhido.
+3. Em partida privada, verificar o espaçamento dos cinco poderes, recargas e indicação de pouca Stamina. A marca das placas permanece completa no online.
+4. Com a torcida completa, observar o repouso sem batida coletiva e conversas discretas. Comparar um susto e aplausos breves com os de fim de set. Testar som silenciado, movimento reduzido e retorno da aba após uma pausa.
+
+## Movimento das salas · 20/12/2026
+
+1. Entre em **Jogar online** e mova o mouse entre os cantos. Confira o giro e a trajetória da bola à frente do Bean azul e da quadra. Observe o contato dos tênis com o saibro e a transparência das cordas. O formulário deve permanecer fixo.
+2. Preencha o nick, alterne entre **Criar sala** e **Entrar com convite** e confirme que o nick se mantém. Confira o cumprimento dos jogadores com as raquetes unidas e a bola rolando com sua sombra. Verifique em janela estreita que o botão continua acessível por rolagem.
+3. Crie uma sala e abra o link em outra sessão. Deve aparecer a cena de cumprimento com um único campo de nick. Teste entrar, copiar o convite, confirmar prontidão, voltar e navegar com Tab. Observe relevo, elevação ao passar o ponteiro, pressão, seta e foco. Ações desabilitadas ficam imóveis.
+4. Repita com **Reduzir animações** nas opções e depois com a preferência do sistema. Verifique a ausência de paralaxe e de deslocamento ao passar o mouse. Simule a indisponibilidade da imagem de quadra e confira se os controles e a arte original permanecem disponíveis.
+
+## Movimento do menu · 20/12/2026
+
+1. Assista ao fim da abertura e recarregue para testar **Pular** durante a espera. Observe a chegada do Bean, o sublinhado do título e a entrada das ações. Confirme que é possível navegar pelo teclado.
+2. Leve o mouse aos cantos opostos. A bola deve girar e se deslocar mais que o personagem, e o personagem mais que a quadra. Verifique o encordoamento, a sombra e os limites da tela. Ao tirar o ponteiro da janela, espere o retorno suave ao centro.
+3. Passe por **Jogar online** e **Treino** com o mouse e com Tab. As setas e os ícones devem reagir. Abra as opções, marque **Reduzir animações** e volte. A cena deve permanecer imóvel. Repita com a preferência do sistema. Reative o movimento e confira o retorno.
+4. Verifique a pausa ao ocultar a aba e o enquadramento em retrato e paisagem. Em telas de toque, verifique a animação em repouso e se as ações continuam disponíveis sem arrastar.
+
+## Quadra e torcida · 20/12/2026
+
+1. No treino e nos dois lados de uma partida, conferir a leitura da bola, das linhas e dos Beans na câmera normal. Observar o desgaste do saibro, os corredores, as escadas e as fileiras. Comparar a fluidez em uma GPU de entrada.
+2. Ouvir o ambiente em estéreo entre os lances. Procurar gestos de conversa em pequenos grupos. Zerar o ambiente e confirmar que cessam os movimentos ligados ao murmúrio.
+3. Executar um mergulho ou contato com poder. Conferir se a expressão de espanto e as mãos sobem junto com o som, com poses diferentes. No treino não há comemoração de placar.
+4. Na partida, comparar um ponto curto, uma troca longa, o fim de game, o fim de set e o fim da partida. Verificar o crescimento e o fim das palmas e o retorno ao repouso, inclusive quando o ponto interrompe o espanto.
+5. Silenciar tudo e repetir um lance. Esperar gestos sem áudio. Ativar a redução de movimento no jogo ou no sistema e confirmar que a torcida fica parada. Sair durante os aplausos e conferir o lobby e o próximo treino.
+
+A prévia técnica de 12 segundos repete o enquadramento anterior e o novo, depois aproxima a torcida com reações acionadas em momentos controlados. O [registro dos testes executados](e2e-validation.md#quadra-e-torcida--20122026) separa a demonstração das verificações em partida.
+
 ## Movimento dos Beans em quadra (ART-007, proposta de 20/12/2026)
 
-Na [primeira comparação](e2e-validation.md) do [plano de movimentação](../superpowers/plans/2026-12-20-movimento-bean.md), foram gerados o vídeo e os quadros dos itens 1 e 2. A avaliação do responsável está pendente. Os demais itens permanecem como roteiro futuro.
+### Etapa 5 · Partida pela internet
 
-Abra `comparar.html` em um navegador e alterne entre **Três quartos** e **Câmera do jogo**. Use **Fim da carga**, **Descida**, **Contato** e **Continuação** para conferir o cotovelo e a separação dos pés. As setas avançam ou recuam 10 ms. Em `forehand.mp4`, compare o tempo real e a câmera lenta. A visão de quadra começa em 9,44 s. No instante da descida, observe também o [problema anterior do cabo](../00-governance/open-questions.md).
+**Verificação parcial em um Mac** — Abra `etapa-5-partida-contato-internet/comparar.html`. Os dois navegadores usaram a mesma conexão com o servidor público. A comparação mostra os mesmos dados por câmera nas versões anterior e atual, com a câmera normal e sem o placar ou o áudio.
 
-1. Grave antes e depois com o mesmo jogador, alvo, carga, câmera, resolução e taxa de quadros. Comece pelo forehand baixo parado. Compare em velocidade normal e a ¼, na câmera fixa e em três quartos apenas para diagnóstico. Separe guarda, descida, contato, continuação e retorno.
-2. Na passada baixa da imagem 2, identifique a perna que recebe o peso. O joelho acompanha o tênis, o pé apoiado permanece no chão e o calcanhar de trás se libera. Procure vincos, esferas aparentes, partes soltas e mudanças bruscas de espessura no braço e na perna.
+1. Em **1 · Oito golpes**, avance para o 7º golpe na câmera de Teo e o 8º na câmera de Lia. Alterne a perspectiva e compare em 1× e 0,25×. A câmera do adversário ajuda a ver a bola quando o corpo do jogador a encobre.
+2. Em **2 · Pausa na câmera de Lia**, observe a falta de quadros no 5º golpe na câmera de Lia e compare com a visão de Teo. O 6º golpe foi uma tentativa perdida. O vídeo completo tem a primeira partida em 0 e 9 s, a segunda em 18 e 27 s.
+3. Compare as marcas com a menor distância em cada versão. As câmeras têm tempos de chegada próprios. A posição da bola usa a amostra desenhada naquele cliente.
+
+**Teste em duas redes ainda pendente**
+
+1. Nos dois computadores autorizados, abrir a mesma cópia local de `teste-duas-redes.html` no Chrome com WebGL 2. Usar duas conexões independentes, por exemplo banda larga em um e acesso móvel compartilhado no outro. Confirmar essa condição separadamente. O arquivo não coleta o IP para comprová-la.
+2. No primeiro, selecionar **Criar sala**. No segundo, informar o código em até três minutos e escolher **Entrar na sala**. O arquivo usa o servidor público do jogo e a animação corrigida. Manter as abas visíveis, sem interagir com os controles, até a sequência programada terminar.
+3. Em cada computador, clicar em **Salvar registro**. Usar o par `partida-Lia.json` e `partida-Teo.json` da mesma execução. Os arquivos contêm a cena e a resposta aos comandos na respectiva tela. O script não os envia automaticamente.
+4. Reproduzir os registros nos dois modelos, conferir a câmera normal e comparar o saque e cada devolução aceita. Separar erros do servidor, pausas de renderização e divergências de animação. Registrar a condição de rede e os resultados em [validações](e2e-validation.md) sem incluir o código de convite nem dados de sessão.
+
+### Etapa 5 · Correção do contato com atraso alto
+
+Abra `etapa-5-partida-contato-rede-ajuste/comparar.html`. O lado esquerdo reproduz a primeira sincronização online, o direito mostra o ajuste. Selecione **3 · Atraso alto** e alterne **Lia** e **Teo**. O MP4 mostra o terceiro ponto a partir de 30 s e 37,5 s, respectivamente.
+
+1. Assista em 1×. Confira se a raquete alcança a bola no lançamento, se o cotovelo acompanha a devolução e se a mão volta à guarda sem interromper o gesto.
+2. Use **Próxima correção** para saltar entre os golpes aceitos que antes ficavam sem contato. No terceiro ponto, confira o saque, o 4º e o 5º golpes e o backhand de Teo no 6º. Repita a 0,25× ou avance quadro a quadro. Verifique a mão e o aro acima do saibro.
+3. Observe a 7ª tentativa do terceiro ponto e a 6ª do primeiro. O servidor registrou erro em ambas. A raquete deve passar sem buscar a bola. O botão de correções fica desativado quando todos os golpes aceitos já tinham contato na versão anterior.
+4. As marcas indicam a menor distância na versão corrigida. As folgas comparam os mínimos ao longo da mesma janela em cada versão. Os tempos medem a confirmação de comandos. As câmeras têm relógios de recepção independentes. Consulte o [registro da reprodução e dos testes online](e2e-validation.md#contato-com-atraso-alto--20122026).
+5. Como verificação complementar em computadores distintos, repetir com saque de vantagem, smash, salto, troca de ponto e reconexão. Verificar que a recuperação de um golpe anterior não impede iniciar o próximo.
+
+### Etapa 5 · Partida com latência variável
+
+Abra `etapa-5-partida-contato-rede/comparar.html`. Escolha o ponto e alterne entre **Lia** e **Teo**. Cada perspectiva mantém o tempo observado no respectivo cliente. O comando **Próxima falha visual** salta para um golpe aceito sem contato visível. As marcas cinza indicam tentativas que o servidor classificou como erro e ficam fora da contagem. O vídeo apresenta as duas câmeras de cada ponto, começando pela de Lia.
+
+| Ponto | Lia / Teo no MP4 | Verificação |
+| --- | --- | --- |
+| 1 · Variação gradual | 0 / 7,5 s | Veja quando a bola aparece no saque e o retorno da raquete no 5º golpe. |
+| 2 · Picos curtos | 15 / 22,5 s | Compare o saque nas duas perspectivas. Confira a aproximação no 6º golpe e repita a 0,25×. |
+| 3 · Atraso alto | 30 / 37,5 s | Selecione o 6º golpe. Avance até a inversão da trajetória. Observe que o braço já voltou à guarda. Compare com a 7ª tentativa, marcada como erro pelo servidor. |
+
+Os tempos em ms incluem a espera pela confirmação do comando no cliente. A distância é a menor folga observada durante a animação de cada versão. A câmera e o instante de cada par são iguais. A reprodução usa os dados recebidos por dois clientes no mesmo Mac com atraso artificial nos dois sentidos. Para a validação externa, repetir em máquinas e redes diferentes.
+
+### Etapa 5 · Sincronização da raquete
+
+Abra `etapa-5-partida-contato/comparar.html`. À esquerda está a partida da etapa 5 com os membros articulados, antes de corrigir a sincronização. À direita está o mesmo ponto com a correção. O MP4 repete o ponto de nove segundos nas câmeras de Lia e Teo.
+
+1. Em 1×, observe a chegada da raquete, a inversão da trajetória da bola e o retorno à guarda. Verifique se o braço termina o gesto sem acompanhar a bola para longe do corpo.
+2. Em **Ir ao contato**, confira o 2º e o 6º golpes pela câmera de Lia e o 9º pela câmera de Teo. Veja o jogador de frente para evitar que o tronco esconda a bola. Alterne o ângulo no mesmo quadro e use as setas para inspecionar a aproximação e a saída a 0,25×. Confira a mão e o aro sobre o saibro.
+3. Cada marca corresponde ao contato visual corrigido. As distâncias de antes e depois são medidas no mesmo quadro, entre a superfície da bola e a malha das cordas. Zero indica que a esfera alcança a malha. A menor distância ao longo de cada golpe é uma medição separada, descrita em [validações](e2e-validation.md).
+4. Em partida ao vivo, repetir com variações de latência, saque dos dois lados, chegada atrasada, salto, smash e golpe no vazio. Conferir se a animação termina mesmo após um erro. Manter a decisão de acerto no servidor.
+
+### Etapa 5 · Ponto com bola na câmera da partida
+
+Abra `etapa-5-partida/comparar.html`. Veja o ponto completo a 1× em **Lado a lado**. Alterne **Lia** e **Teo** para observar o mesmo instante dos dois fundos de quadra. **Antes** e **Depois** ampliam uma versão por vez, mantendo o enquadramento do jogo. O MP4 mostra primeiro a vista de Lia e, aos 9 s, a de Teo.
+
+1. Confira o saque, a chegada à bola, os apoios de cada jogador e a recuperação para a próxima troca. Observe em especial a transição entre o forehand de Lia (5º golpe) e o backhand de Teo (6º).
+2. Em **Ir ao golpe**, escolha uma das nove marcações do servidor. Recue alguns quadros, escolha 0,5× ou 0,25× e observe o instante em que a bola muda de direção em relação à raquete. Quando o corpo encobrir a bola, alterne a câmera com a reprodução pausada. O marcador do servidor e o contato aparente podem diferir pela interpolação do cliente.
+3. Registre a fluidez a 1× separadamente da leitura do contato quadro a quadro. A reprodução local usa comandos programados, sem latência de rede, placar ou áudio.
+
+### Etapa 5 · Partida, robô e lobby
+
+Abra `etapa-5/comparar.html` e escolha uma das nove cenas. À esquerda está a versão local imediatamente anterior à integração, com a revisão do backhand alto já feita no treino. À direita está a montagem compartilhada. Cada par usa a mesma câmera e os mesmos comandos. São sequências controladas com os modelos do jogo, sem bola visível. A marca de contato é uma referência da animação. O teste com dois clientes é separado.
+
+Use **Reproduzir** a 1× para julgar o ritmo. Em 0,25×, avance com as setas ou arraste a barra para conferir cada apoio. Em `etapa-5/movimentos.mp4`, cada trecho começa a 1× e se repete a 0,25×. A prévia `previa.gif` reúne os dois golpes do adversário.
+
+| Cena e início no vídeo | O que observar |
+| --- | --- |
+| 1 e 2 · 00:00 e 00:09 | Compare o forehand em corrida do adversário vermelho e do jogador azul. Observe o joelho da frente, o cotovelo, o pé que impulsiona e o braço livre. |
+| 3 · 00:18 | Pause na subida do backhand alto. Confira o espaço entre o aro e os olhos, o giro e o retorno. |
+| 4 · 00:27 | Compare com a cena 2. No forehand parado, os pés mantêm a base enquanto o tronco gira. |
+| 5 e 6 · 00:36 e 00:45 | Veja a aterrissagem do adversário e a leitura dos dois jogadores pela câmera de jogo. |
+| 7 · 00:54 | Acompanhe o braço do robô desde a preparação até a volta à guarda, com a mão junto ao cabo. |
+| 8 e 9 · 01:03 e 01:12 | Compare a guarda, a munhequeira e o perfil da pegada nas duas cores durante o giro do lobby. |
+
+Em jogo, repetir os itens 5 e 6 abaixo. Conferir a leitura com bola, troca de lado, reconexão e Time Slow. No lobby, ativar a redução de movimento e verificar se o giro para. Registrar separadamente a avaliação da postura e da fluidez nos [resultados](e2e-validation.md).
+
+### Etapa 4 · Revisão do backhand alto
+
+Em `etapa-4-backhand/comparar.html`, compare o jogador do treino antes e depois da correção. Use 1× para conferir o ritmo e 0,25× para acompanhar a passagem do aro. Use as setas para avançar ou voltar um quadro. A marca **Contato** indica o quadro mais próximo do contato ideal. As sequências usam alvos controlados sem bola.
+
+| Início no MP4 | Vista | Observar |
+| --- | --- | --- |
+| 00:00 | Detalhe do rosto | Alterne entre **Preparo** e **Subida**. O aro e as cordas devem deixar livres a máscara e os olhos. |
+| 00:09 | Câmera original da comparação | Verifique o peso na perna de apoio, o punho abaixo do aro e a abertura do tronco na finalização. |
+| 00:18 | Frontal | Confira a borda da máscara e a continuidade do cotovelo nos quadros 60 a 65. |
+| 00:27 | Base parada | Confira o giro sem passada adicional e a estabilidade dos pés. |
+| 00:36 | Alvo a 1,65 m | Compare com o alvo a 1,45 m e observe a distância entre aro e rosto. |
+| 00:45 | Recorte da câmera do treino | Observe o braço da raquete e a volta à guarda pelo lado do jogador. |
+
+Repita no treino com bola, variando a carga do botão esquerdo. Observe se a mão permanece no cabo e o golpe acompanha a bola sem saltos. Registre altura, movimento e instante de qualquer falha. Consulte o [registro da revisão](e2e-validation.md).
+
+### Etapa 4 · Mão livre
+
+Abra `etapa-4/comparar.html` da [comparação local](e2e-validation.md). À esquerda está a etapa 3 e à direita, a etapa 4. Reproduza em 1× e 0,25×. Use as setas para percorrer cada quadro. Os detalhes acompanham o punho e as vistas de corpo inteiro seguem o jogador. Em `etapa-4/movimentos.mp4`, cada cena dura nove segundos.
+
+| Início | Cena | Observar |
+| --- | --- | --- |
+| 00:00 | Corrida em detalhe | Compare **Impulso** e **Avanço**. O mínimo inicia a flexão e o polegar se acomoda por último. Confira a transição entre punho e munhequeira. |
+| 00:09 | Corrida de corpo inteiro | Braço em oposição à passada. A mão relaxa na freada. |
+| 00:18 | Forehand em corrida, detalhe | Ao recuar, a mão fecha sem esconder os nós dos dedos. Confira **Preparo**, **Contato** e **Retorno**. |
+| 00:27 | Forehand em corrida, corpo inteiro | Contrapeso do braço esquerdo, apoio da perna e retorno à guarda. |
+| 00:36 | Backhand alto, detalhe | Abertura dos dedos durante o giro e relaxamento na recuperação. |
+| 00:45 | Backhand alto, corpo inteiro | Braço livre afastado do tronco enquanto a raquete cruza o corpo. |
+| 00:54 | Forehand parado | Mão livre ativa com os pés estáveis. Confira a mão direita no cabo e a distância ao piso. |
+| 01:03 | Saque em detalhe | Bola apoiada na palma, dedos abertos na soltura e mão relaxada no retorno. |
+
+Os golpes usam alvos de teste sem bola. No saque, a câmera segue a mão após a soltura. Repita no treino ao vivo com bola e alterne a duração da carga. Verifique também a pegada direita no salto e no mergulho. Registre a cena, o quadro e a vista de qualquer descontinuidade.
+
+### Etapa 3 · Passada e recuperação
+
+Para rever a base do [plano de movimentação](../superpowers/plans/2026-12-20-movimento-bean.md), abra `etapa-3/comparar.html` e use o seletor de cenas. Compare o mesmo quadro nas duas versões. Reproduza em 1× e 0,25×. As setas percorrem a sequência a 60 quadros/s. No vídeo `etapa-3/movimentos.mp4`, cada cena dura nove segundos.
+
+| Início | Cena | Observar |
+| --- | --- | --- |
+| 00:00 | Forehand em corrida | Guarda, extensão das pernas, braço livre em oposição, apoio e retomada da passada. |
+| 00:09 | Diagonal e inversão | Troca de apoio entre A e D, recuo, parada e retorno à guarda. |
+| 00:18 | Backhand alto | Ombro à frente, mão fora do tronco e espaço para o antebraço cruzar o peito. |
+| 00:27 | Forehand parado | Pés e joelhos estáveis durante o giro. |
+| 00:36 | Salto | Recolhimento dos pés, absorção da queda e retorno. |
+| 00:45 | Mergulho sem bola | Raquete à frente, mão acima da quadra e recuperação. Em treino ao vivo, repetir com bola e verificar a passagem para a pose de contato. |
+| 00:54 | Saque | Soltura pela mão esquerda, contato e recuperação. |
+| 01:03 | Câmera elevada | Legibilidade dos apoios do forehand em corrida no recorte da câmera de jogo. |
+
+Para conferir a pegada aceita, abra `revisao-5/comparar.html`. Em **Ângulos da mão**, alterne entre **Palma**, **Polegar**, **Dedos** e **Dorso**.
+
+Em **Empunhadura**, compare **Guarda**, **Descida** e **Contato**. Confira o encaixe no cabo e a transição da mão para a munhequeira. Em **Corpo inteiro**, reveja o gesto em tempo real. Em `revisao-5/forehand.mp4`, o detalhe vem primeiro e a vista de corpo inteiro começa em 9,44 s.
+
+Para rever a postura de perfil ou o golpe parado, use a terceira comparação nos itens 1 e 2. Os itens 3 e 4 também se aplicam às etapas 3 e 4. Os itens 5 e 6 orientam a revisão da etapa 5.
+
+Abra `comparar.html` da pasta `revisao-3`. Alterne entre **Perfil**, **Empunhadura**, **Três quartos** e **Parado** sem mudar o instante. As setas avançam ou recuam 10 ms. Use **Repetir** em 0,25× ou 1×. Em `forehand.mp4`, as quatro vistas começam em 0 s, 9,44 s, 18,88 s e 28,32 s. As três primeiras mostram a corrida.
+
+1. Em **Perfil**, compare a descida, o contato (160 ms) e a continuação. Verifique a curva entre a coxa e o tênis, o calcanhar traseiro, o antebraço subindo até a munhequeira e o apoio sobre a linha da quadra. Repita em tempo real e em **Três quartos** para avaliar a transição de volta à corrida.
+2. Em **Empunhadura**, compare a guarda, a descida (90 ms) e o contato. Observe a palma atrás do mínimo, a ponta do cabo, o polegar cruzando os dedos e a junção com a munhequeira. Confira **Parado** para ver se a mão fica acima do piso e os pés mantêm a base durante o giro.
 3. Alterne A/D, avance na diagonal com Shift, recue e pare. Compare a extensão da imagem 1 e o retorno à guarda da imagem 3. Confira a oposição entre os braços, a sola do pé livre e o apoio sem patinação. Refaça com carga curta e longa durante o deslocamento.
 4. Repita forehand e backhand em bola baixa, média e alta. Confira em perfil e de costas se o cotovelo muda de lado de repente, se a mão atravessa o tronco ou se o cabo escapa. Observe os dedos livres durante a corrida e o lançamento do saque. Inclua smash, salto, mergulho e recuperação no treino.
 5. Confira o robô e as duas cores no lobby. Em dois clientes, observe a mesma passada e o mesmo golpe de cada lado, inclusive após troca de lado e reconexão. Verifique ambos os joelhos, o cotovelo esquerdo, a direita no cabo, o salto e Time Slow. Preserve a leitura da bola, da raquete e do adversário.
@@ -44,8 +204,10 @@ Para cada cenário, anote revisão, modo, navegador, clipe ou quadro, resultado 
 
 ## Abertura do site (UX-036)
 
-1. Recarregue a página inicial com a rede limitada. Confira a bola animada enquanto o arquivo é transferido. O menu deve ficar inacessível até o fim da transição. Teste **Pular** e Esc durante a espera e durante a animação.
-2. Reproduza a abertura inteira em paisagem e em retrato. Confira os sete contatos da bola com as raquetes, a curva do saque, a corrida elétrica, o rastro violeta, o relógio e a recuperação verde. Ative o som e compare as batidas, os poderes e a reação da torcida com a imagem.
+Com o vídeo em cache, recarregue a página e confirme que a bola completa um ciclo de 1,3 s sobre o fundo verde, sem antecipar o primeiro quadro do filme. Ative o som durante a espera. Repita usando **Pular** antes de completar o ciclo e verifique se a saída começa de imediato.
+
+1. Recarregue a página inicial com a rede limitada. Confira a bola animada e o percentual transferido quando o tamanho for conhecido. Sem tamanho, a barra deve continuar animada. O menu deve ficar inacessível até o fim da transição. Teste **Pular** e Esc durante a espera e durante a animação. Recarregue após pular e confirme que o vídeo aparece novamente.
+2. Use **Ativar som** ainda no carregamento. Confira a preparação do saque diante da torcida e os dois cortes de 9,6 s a 60 fps. Observe os contatos a 1,6 s, 2,8 s, 4 s, 5,6 s, 6,8 s, 7,6 s e 8,8 s. Confira a curva do saque, a corrida elétrica, o rastro violeta, o relógio e a recuperação verde. Compare os gestos da torcida com a trilha e os sons da arena. Confira se a música do menu aguarda o fim da abertura ou o pulo.
 3. No smash final, confira se a bola preenche a tela e o fade revela diretamente o título do menu, sem cartela intermediária. Entre no treino e volte. A abertura não deve se repetir. Verifique o acesso direto por convite e repita com movimento reduzido nas opções ou no sistema.
 4. Bloqueie o arquivo de vídeo ou a reprodução automática. Confira se o menu continua acessível e se o som do filme termina ao sair.
 

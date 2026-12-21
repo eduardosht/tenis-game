@@ -1,4 +1,4 @@
-import { movePlayer, movementWithPowers, type Vector2 } from "@tennis-duel/game-core";
+import { type ServeSide, movePlayer, movementWithPowers, type Vector2 } from "@tennis-duel/game-core";
 import { trainingDefaults } from "@tennis-duel/game-config";
 import {
   InputSessionGuard,
@@ -154,6 +154,18 @@ export class MatchMovementSession {
     if (!player || !Number.isFinite(amount) || amount < 0 || player.stamina < amount) return false;
     player.stamina = Math.max(0, player.stamina - amount);
     return true;
+  }
+
+  holdForServe(id: MatchPlayerId, side: ServeSide): void {
+    for (const player of this.players.values()) {
+      if (player.participant.id !== id) continue;
+      // Local coordinates, with the launch point just to the racket side.
+      const launchX = (side === "deuce" ? 1 : -1) * trainingDefaults.court.singlesWidth / 4;
+      player.position = { x: launchX - 0.45, z: trainingDefaults.player.start.z };
+      player.direction = player.pendingDirection = { x: 0, z: 0 };
+      player.sprinting = player.sprint = player.pendingSprint = player.hasPendingMovement = false;
+      player.jumpHeight = player.jumpVelocity = 0;
+    }
   }
 
   jump(sessionId: string): boolean {

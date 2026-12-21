@@ -4,7 +4,7 @@ Jogo web arcade de tênis 3D para desktop, com treino local e partidas privadas 
 
 ## Estado da versão atual
 
-A página inicial abre com uma troca de sete golpes dos Beans em 8,6 segundos. O smash final revela o menu. Use **Pular** ou Esc para ir direto ao menu. Os links de convite e a preferência por movimento reduzido levam direto à tela de destino.
+A cada acesso ou recarga da página inicial, o jogo carrega a abertura de 9,6 segundos a 60 fps. A torcida acompanha sete golpes dos Beans e o smash final revela o menu. Use **Ativar som** durante o carregamento para ouvir a trilha desde o início. **Pular** ou Esc leva direto ao menu, inclusive durante o download. Convites e a preferência por movimento reduzido levam direto à tela de destino.
 
 O menu e a sala de espera têm música instrumental em loop. Ajuste **Música do menu e lobby** nas opções da tela inicial. Se o navegador bloquear o áudio automático, clique ou pressione uma tecla. A música pausa no treino e na partida online.
 

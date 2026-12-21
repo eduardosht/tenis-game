@@ -161,7 +161,7 @@ Esta matriz registra requisitos aprovados do planejamento original, atualizados 
 | ART-008 | Uma quadra compartilhada treino e multiplayer | [art-bible](../03-art-direction/art-bible.md) | US-ART-008 |
 | ART-009 | Saibro em estádio esportivo | [art-bible](../03-art-direction/art-bible.md) | US-ART-009 |
 | ART-010 | Cenário detalhado com animações ambientais | [art-bible](../03-art-direction/art-bible.md) | US-ART-010 |
-| ART-011 | Público estático | [art-bible](../03-art-direction/art-bible.md) | US-ART-011 |
+| ART-011 | Público reage às conversas, ao espanto e às palmas, com alternativa estática | [DEC-ART-011](decision-log.md#dec-art-011--reações-da-arquibancada) e [art-bible](../03-art-direction/art-bible.md) | US-ART-011 |
 | ART-012 | Dia ensolarado | [art-bible](../03-art-direction/art-bible.md) | US-ART-012 |
 | ART-013 | Clima fixo | [art-bible](../03-art-direction/art-bible.md) | US-ART-013 |
 | ART-014 | Criador escolhe quadra | [art-bible](../03-art-direction/art-bible.md) | US-ART-014 |
@@ -214,7 +214,7 @@ Esta matriz registra requisitos aprovados do planejamento original, atualizados 
 | UX-033 | Abrir guia de controles por botão de ajuda com ícones de teclas | [art-bible](../03-art-direction/art-bible.md) | US-UX-033 |
 | UX-034 | Prévia 3D animada do personagem acompanha a cor escolhida | [art-bible](../03-art-direction/art-bible.md) | US-UX-034 |
 | UX-035 | Prontidão manual do convidado; seletor de cor em largura total com opções verticais | [art-bible](../03-art-direction/art-bible.md) | US-UX-035 |
-| UX-036 | Na entrada do site, carregar e exibir em tela cheia uma animação de 5 a 10 segundos com rebatidas e poderes. O golpe final revela o menu por fade, sem cartela de título | [art-bible](../03-art-direction/art-bible.md) | US-UX-036 |
+| UX-036 | Em cada acesso à página inicial, carregar e exibir em tela cheia uma abertura de 5 a 10 segundos a 60 fps, com saque, rebatidas, poderes e música própria. Permitir pular desde o carregamento. O golpe final revela o menu por fade, sem cartela de título | [art-bible](../03-art-direction/art-bible.md#abertura-do-site-ux-036) | US-UX-036 |
 | TRN-001 | Quadra livre individual compartilhada com multiplayer | [training-mode](../02-game-design/training-mode.md) | US-TRN-001 |
 | TRN-002 | Simulação local reutiliza Game Core | [training-mode](../02-game-design/training-mode.md) | US-TRN-002 |
 | TRN-003 | Lançador automático com apenas velocidade configurável | [training-mode](../02-game-design/training-mode.md) | US-TRN-003 |

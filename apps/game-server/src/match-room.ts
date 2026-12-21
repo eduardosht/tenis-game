@@ -211,6 +211,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       } else if (result.input.action === "ability") {
         this.activateAbility(client, result.input.slot, nowMs);
       } else if (result.input.action === "jump") {
+        if (!this.state.ballActive && this.state.players.get(client.sessionId)?.id === this.matchScore?.servingPlayer) return;
         if (!this.movementSession.jump(client.sessionId) &&
           (this.movementSession.getPlayerSnapshot(client.sessionId)?.stamina ?? 0) < trainingDefaults.player.jump.staminaCost) {
           this.sendError(client, "insufficient_stamina");
@@ -388,6 +389,9 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     );
     this.movementSession.endsSwapped = this.state.endsSwapped;
     this.state.serverTick = 0;
+    if (this.matchScore?.phase === "playing") {
+      this.movementSession.holdForServe(this.matchScore.servingPlayer, this.matchScore.serveSide);
+    }
     this.syncMovementState(false);
   }
 
@@ -400,18 +404,32 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     if (phase === "playing" || phase === "between-points") {
       this.cooldownClockMs += SERVER_SIMULATION_STEP_SECONDS * 1_000;
     }
+    if (this.matchScore?.phase === "playing" && !this.state.ballActive) {
+      this.movementSession.holdForServe(this.matchScore.servingPlayer, this.matchScore.serveSide);
+    }
     this.movementSession.step(nowMs, this.timeSlowOwner ? this.lobby.getSnapshot().players.find((p) => p.sessionId === this.timeSlowOwner)?.id : undefined, this.timeSlowOwner ? TIME_SLOW_FACTOR : 1);
     this.expireStaleCharges(nowMs);
     const previousBall = this.ballSimulation?.getSnapshot();
     if (this.matchScore && this.matchScore.phase !== "playing") {
       this.matchScore = advanceMatchInterval(this.matchScore, 1_000 / 60);
-      if (this.matchScore.phase === "playing") this.checkpoint = this.captureResources();
+      if (this.matchScore.phase === "playing") {
+        this.ballSimulation?.resetPoint();
+        this.movementSession.holdForServe(this.matchScore.servingPlayer, this.matchScore.serveSide);
+        this.checkpoint = this.captureResources();
+      }
       this.syncScore();
     }
     const ball = this.matchScore?.phase === "playing"
       ? this.ballSimulation?.step(1, this.timeSlowOwner ? TIME_SLOW_FACTOR : 1)
       : previousBall;
-    if (this.matchScore?.phase === "playing") this.processPendingShots(nowMs);
+    // A pending return must never become a serve on the terminal physics tick.
+    if (previousBall?.active && ball && !ball.active) {
+      this.pendingShots.clear();
+      this.chargeStarts.clear();
+      this.clearSwingAnimations();
+    } else if (this.matchScore?.phase === "playing") {
+      this.processPendingShots(nowMs);
+    }
     this.expireSwingAnimations();
     if (
       previousBall?.event !== "bounce" &&
@@ -507,6 +525,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     this.syncScore();
     void this.lock();
     this.syncState();
+    this.syncMovementState(false);
   }
 
   private releaseShot(client: Client, nowMs: number): void {
@@ -685,7 +704,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       this.movementSession.setPoisoned(sessionId, poisonTransferred);
       this.syncBallState(this.ballSimulation.getSnapshot());
       if (client && this.timeSlowOwner === client.sessionId) this.endTimeSlow();
-      client?.send("hitQuality", { quality: resolution.quality, stroke: isServe ? "serve" : shot.shotType });
+      client?.send("hitQuality", { quality: resolution.quality, stroke: isServe ? "serve" : shot.shotType, chargeRatio: shot.chargeRatio });
     }
   }
 

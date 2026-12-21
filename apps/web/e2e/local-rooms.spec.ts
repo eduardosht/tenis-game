@@ -53,7 +53,7 @@ test("dez partidas locais mantêm vinte clientes sincronizados", async ({ page }
         startupMs, commands: commands * rooms.length,
         durationMs: Math.round(performance.now() - start - startupMs),
         minTicks: Math.min(...rooms.map((r, i) => r.state.serverTick - ticks[i]!)),
-        moved: moved.size, errors: errors.length,
+        held: pairs.filter(([host]) => !moved.has(host)).length, moved: moved.size, errors: errors.length,
         distinct: new Set(pairs.map(([host]) => host.roomId)).size,
         active: rooms.filter((r, i) => r.state.phase === "in_progress" && r.state.serverTick > ticks[i]!).length,
         isolated: pairs.every(([host, guest], i) => [host, guest].every(r =>
@@ -71,7 +71,7 @@ test("dez partidas locais mantêm vinte clientes sincronizados", async ({ page }
     }
   }, { url: endpoint!, commands });
   console.log(results);
-  expect(results).toMatchObject({ errors: 0, distinct: 10, active: 20, moved: 20, isolated: true, interrupted: "interrupted", unaffected: true });
+  expect(results).toMatchObject({ errors: 0, distinct: 10, active: 20, held: 10, moved: 10, isolated: true, interrupted: "interrupted", unaffected: true });
 });
 
 test("frames Colyseus ficam abaixo de 4 KiB com latência e perda de input", async ({ page }) => {
@@ -117,39 +117,39 @@ test("frames Colyseus ficam abaixo de 4 KiB com latência e perda de input", asy
     }
     if (host.state.phase !== "in_progress" || guest.state.phase !== "in_progress") throw new Error("Patch de início da partida não chegou aos dois clientes.");
     (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe = { host, guest };
-    return host.state.players.get(host.sessionId)!.x;
+    return guest.state.players.get(guest.sessionId)!.x;
   }, endpoint!);
   expect(frameSizes.length).toBeGreaterThan(0);
   expect(Math.max(...frameSizes)).toBeLessThan(4 * 1_024);
 
   dropNextClientFrame = true;
   await page.evaluate(() => {
-    const host = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!.host;
-    host.send("input", { seq: 1, tick: host.state.serverTick, action: "move", sprint: false,
+    const receiver = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!.guest;
+    receiver.send("input", { seq: 1, tick: receiver.state.serverTick, action: "move", sprint: false,
       direction: { x: 1, z: 0 }, aim: { x: 0, z: -4 } });
   });
   await page.waitForTimeout(250);
   expect(droppedFrames).toBe(1);
   const afterDroppedInput = await page.evaluate(() => {
-    const host = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!.host;
-    return host.state.players.get(host.sessionId)!.x;
+    const receiver = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!.guest;
+    return receiver.state.players.get(receiver.sessionId)!.x;
   });
   expect(Math.abs(afterDroppedInput - initialX)).toBeLessThan(0.05);
 
   await page.evaluate(() => {
     const probe = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!;
-    probe.host.send("input", { seq: 2, tick: probe.host.state.serverTick, action: "move", sprint: false,
+    probe.guest.send("input", { seq: 2, tick: probe.guest.state.serverTick, action: "move", sprint: false,
       direction: { x: -1, z: 0 }, aim: { x: 0, z: -4 } });
   });
   await expect.poll(() => page.evaluate(() => {
     const probe = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!;
-    return probe.host.state.players.get(probe.host.sessionId)!.x < -0.1 &&
-      Math.abs(probe.host.state.players.get(probe.host.sessionId)!.x - probe.guest.state.players.get(probe.host.sessionId)!.x) < 0.05;
+    return probe.guest.state.players.get(probe.guest.sessionId)!.x > 0.1 &&
+      Math.abs(probe.guest.state.players.get(probe.guest.sessionId)!.x - probe.host.state.players.get(probe.guest.sessionId)!.x) < 0.05;
   }), { timeout: 5_000 }).toBe(true);
   expect(Math.max(...frameSizes)).toBeLessThan(4 * 1_024);
   const recoveredX = await page.evaluate(() => {
-    const host = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!.host;
-    return host.state.players.get(host.sessionId)!.x;
+    const receiver = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!.guest;
+    return receiver.state.players.get(receiver.sessionId)!.x;
   });
   console.log({ frameCount: frameSizes.length, maxFrameBytes: Math.max(...frameSizes), droppedFrames, initialX, afterDroppedInput, recoveredX });
   await page.evaluate(async () => {
@@ -267,21 +267,24 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
           await wait(400);
           send(host, 3, "chargeRelease");
           await until(() => guest.state.ballActive);
-          const aimDeep = (room: ColyseusRoom, seq: number) => room.send("input", {
+          const aimDeep = (room: ColyseusRoom, seq: number, x = 0) => room.send("input", {
             seq, action: "move", tick: room.state.serverTick,
-            direction: { x: 0, z: 0 }, sprint: false, aim: { x: 0, z: -8.5 },
+            direction: { x, z: 0 }, sprint: false, aim: { x: 0, z: -8.5 },
           });
           aimDeep(guest, 1);
-          aimDeep(host, 4);
+          // The server starts on the deuce side and recovers to centre after contact.
+          aimDeep(host, 4, -1);
+          await until(() => host.state.players.get(host.sessionId)!.x < 0.25);
+          aimDeep(host, 5);
           await until(() => guest.state.ballZ < 1);
           send(guest, 2, "chargeStart");
           await until(() => guest.state.ballZ < -4);
           send(guest, 3, "chargeRelease");
           await until(() => host.state.ballVz > 0 && guest.state.ballVz > 0);
           await until(() => host.state.ballZ > -1);
-          send(host, 5, "chargeStart");
+          send(host, 6, "chargeStart");
           await until(() => host.state.ballZ > 4);
-          send(host, 6, "chargeRelease");
+          send(host, 7, "chargeRelease");
           await until(() => guest.state.ballVz < 0 && host.state.ballVz < 0);
           await until(() => guest.state.ballZ < 0 && host.state.ballZ < 0);
           return { rally: true, errors };
@@ -289,12 +292,12 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
         if (scenario.endsWith("games")) {
           const target = Number.parseInt(scenario);
           const seq = new Map<ColyseusRoom, number>();
-          const send = (room: ColyseusRoom, action: string, depth = 0, x = 0) => {
+          const send = (room: ColyseusRoom, action: string, depth = 0, x = 0, moveX = 0) => {
             const next = (seq.get(room) ?? 0) + 1;
             seq.set(room, next);
             room.send("input", { action, seq: next, tick: room.state.serverTick,
               ...(action === "chargeStart" ? { shotType: "regular" } : {}),
-              ...(action === "move" ? { direction: { x: 0, z: 0 }, sprint: false, aim: { x, z: depth } } : {}),
+              ...(action === "move" ? { direction: { x: moveX, z: 0 }, sprint: false, aim: { x, z: depth } } : {}),
             });
           };
           let games = 0;
@@ -320,6 +323,11 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
               send(server, "chargeRelease");
               await until(() => host.state.ballActive);
               if (server === guest) {
+                const localX = () => host.state.players.get(host.sessionId)!.x * side;
+                if (Math.abs(localX()) > 0.3) {
+                  send(host, "move", -8.5, 0, -Math.sign(localX()));
+                  await until(() => Math.abs(localX()) < 0.3 || !host.state.ballActive);
+                }
                 send(host, "move", -8.5);
                 await until(() => host.state.ballZ * side > -1 || !host.state.ballActive);
                 if (host.state.ballActive) {

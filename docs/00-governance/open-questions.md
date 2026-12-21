@@ -2,11 +2,15 @@
 
 O responsável declarou concluída a versão atual em 2026-12-14. Os registros abaixo preservam decisões e questões técnicas que podem orientar futuras versões. Não representam bloqueios nem tarefas ativas para o estado aceito atual. Os valores de poderes da versão atual estão consolidados em [current-release.md](current-release.md).
 
+## ART-011 · Reações da arquibancada (20/12/2026)
+
+O planejamento original prescrevia público estático. O responsável pediu expressamente que as pessoas da arquibancada reajam às conversas, ao espanto e às palmas durante os lances. Esse pedido resolve a divergência para esses gestos visuais no treino e na partida. Preservar a alternativa estática com movimento reduzido. A revisão não cria espectadores conectados, sons ou regras de pontuação. A abertura fica para depois da avaliação da quadra.
+
 ## ART-007 · Cabo no forehand baixo de treino (20/12/2026)
 
-A pose de raquete compartilhada por visual e contato já levava o pulso direito abaixo do piso antes do refinamento dos membros. Com carga completa e alvo local de 0,50 m, o pulso chega a cerca de 9 cm abaixo do saibro na descida. A mão segue o cabo nas duas versões. O novo apoio também aproxima a perna dianteira da empunhadura na preparação. A [comparação](../08-planning/e2e-validation.md) preserva a trajetória original.
+**Decisão do responsável em 20/12/2026** — Corrigir a mão no saibro e reservar a passada da imagem 2 para a rebatida em corrida. A primeira versão levava o pulso abaixo do piso na descida e aplicava a passada ao jogador parado.
 
-**TBD** — Avaliar com o responsável uma correção da inclinação visual do cabo nessa fase, mantendo centro, plano das cordas, sensor e tempos. A alteração de orientação ficou fora das etapas 1 e 2. Não alterar a simulação para resolver a sobreposição.
+No forehand baixo, a versão local gira a raquete visual no plano das cordas e prende a mão ao cabo. Centro, normal das cordas, sensor e tempos permanecem iguais. A quinta comparação da mão foi aceita para prosseguir. O responsável pediu o avanço para a [etapa 4](../08-planning/e2e-validation.md). A revisão da etapa 4 corrige a passagem da raquete diante do rosto no backhand alto do treino. O responsável aceitou a revisão para avançar à etapa 5. Falta avaliar a montagem compartilhada nas [nove cenas](../08-planning/manual-playtest.md). No mergulho sem alvo, a montagem visual afasta o aro e a mão do piso. Quando há alvo, preserva a pose da raquete calculada pelo treino. Conferir a transição entre as duas situações em bolas rasteiras.
 
 ## Hospedagem atual e futuras publicações
 

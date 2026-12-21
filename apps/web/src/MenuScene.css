@@ -1,0 +1,144 @@
+/* The still illustration also covers slow or failed downloads of the empty court. */
+.home-arena {
+  container-type: size;
+  pointer-events: none;
+  --view-x: 0;
+  --view-y: 0;
+}
+.home-arena[data-layered="false"] :is(.menu-court, .menu-scene),
+.home-arena[data-layered="true"] > img:first-child { visibility: hidden; }
+.home-arena > img.menu-court {
+  inset: -1.5%;
+  width: 103%;
+  height: 103%;
+  object-position: 65% center;
+}
+.menu-scene {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  right: max(0px, (100cqw - 215cqh) * .32);
+  width: min(100cqw, 215cqh);
+  aspect-ratio: 1672 / 941;
+  translate: 0 -50%;
+  transform-origin: 68% 48%;
+}
+
+/* Each SVG uses a tight viewBox in the same illustration. */
+.menu-scene > div { position: absolute; }
+.menu-scene svg { display: block; width: 100%; overflow: hidden; }
+.menu-floor { left: 35.89%; top: 55.26%; width: 59.81%; }
+.menu-runner { left: 46.35%; top: 20.19%; width: 37.08%; }
+.menu-flight { left: 70%; top: 8.93%; width: 30.14%; }
+.menu-ball { transform-origin: 67.66% 50.84%; scale: .94; }
+.menu-spin { transform-origin: 1531px 265px; }
+.menu-grit { opacity: 0; }
+
+@media (min-aspect-ratio: 19/10) {
+  .menu-scene { top: 54%; }
+}
+@media (max-aspect-ratio: 4/3) and (min-width: 761px) {
+  .menu-scene { width: 108cqw; top: 52%; }
+}
+@media (min-width: 761px) and (max-width: 990px) {
+  .home-page .game-menu { width: 38vw; }
+  .home-page .game-menu button { padding-inline: 15px; gap: 10px; }
+  .home-page .game-menu-icon { width: 38px; height: 38px; }
+  .home-page .hero-copy h1 { font-size: 9vw; }
+}
+@media (max-width: 760px) {
+  .home-arena > img.menu-court { object-position: 80% center; }
+  .menu-scene { width: min(181cqw, 124cqh); right: 0; top: 52%; }
+  .home-page .home-hero { padding-top: clamp(12px, 17svh - 94px, 42px); }
+  .home-page .hero-copy h1 { font-size: clamp(2.8rem, 8svh, 4rem); }
+  .home-arena::after {
+    background: linear-gradient(180deg, #f8f5e4ed, #f8f5e499 26%, transparent 51%, #142d232b 85%),
+      linear-gradient(100deg, #f8f5e4b0, transparent 60%);
+  }
+}
+@media (max-height: 560px) and (min-width: 560px) {
+  .home-page { min-height: 360px; }
+  .home-page .home-topbar { height: 56px; }
+  .home-page .home-hero { inset: 56px 0 0; padding-top: 5svh; }
+  .home-page .hero-copy h1 { font-size: min(8.6vw, 14svh); }
+  .home-page .game-menu { width: min(44vw, 320px); bottom: 5svh; gap: 8px; }
+  .home-page .game-menu button { min-height: 50px; padding: 5px 12px; gap: 8px; }
+  .home-page .game-menu button strong { font-size: .95rem; }
+  .home-page .game-menu-icon { width: 30px; height: 30px; }
+  .menu-scene { width: min(98cqw, 190cqh); top: 56%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion="true"]) {
+    .menu-court, .menu-scene > div {
+      transition: transform 520ms cubic-bezier(.16,.72,.29,1);
+    }
+    .menu-court {
+      transform: translate3d(calc(var(--view-x) * -.55cqw), calc(var(--view-y) * -.6cqh), 0);
+    }
+    .menu-floor {
+      transform: translate3d(calc(var(--view-x) * -1.05cqw), calc(var(--view-y) * -.8cqh), 0);
+    }
+    .menu-runner {
+      transform: translate3d(calc(var(--view-x) * -1.6cqw), calc(var(--view-y) * -1.5cqh), 0);
+    }
+    .menu-flight {
+      transform: translate3d(calc(var(--view-x) * -2.35cqw), calc(var(--view-y) * -3.2cqh), 0);
+    }
+    .menu-player { animation: menu-stride 5.6s ease-in-out infinite; }
+    .menu-ground { animation: menu-contact-shadow 5.6s ease-in-out infinite; }
+    .menu-grit { animation: menu-grit 2.8s ease-out infinite; }
+    .menu-grit-light { animation-delay: -1.4s; }
+    .menu-ball { animation: menu-arc 4.8s ease-in-out infinite; }
+    .menu-spin { animation: menu-spin 8.4s ease-in-out infinite alternate; }
+    .home-arena[data-paused] * { animation-play-state: paused; }
+
+    .hero-copy h1 em::after {
+      transform-origin: left;
+      animation: menu-underline 360ms 150ms cubic-bezier(.22,.8,.24,1) backwards;
+    }
+    .home-page .game-menu button { animation: menu-reveal 320ms 90ms ease-out backwards; }
+    .home-page .game-menu button + button { animation-delay: 155ms; }
+    .menu-scene { animation: menu-approach 650ms cubic-bezier(.18,.78,.26,1) backwards; }
+    .game-intro:not(.is-leaving) + .home-page :is(.game-menu button, .menu-scene),
+    .game-intro:not(.is-leaving) + .home-page .hero-copy h1 em::after { animation-play-state: paused; }
+
+    .game-menu :is(.menu-arrow, .game-menu-icon), .home-options-button span {
+      transition: transform 200ms cubic-bezier(.2,.76,.35,1);
+    }
+    .game-menu button:is(:hover, :focus-visible) .menu-arrow { transform: translateX(6px); }
+    .game-menu button:is(:hover, :focus-visible) .game-menu-icon { transform: scale(1.08) rotate(-5deg); }
+    .game-menu button:active { transform: translateY(1px) scale(.984); }
+    .home-options-button:is(:hover, :focus-visible) span { transform: rotate(42deg); }
+  }
+}
+@keyframes menu-stride {
+  0%, 100% { transform: translate(-.8%, .7%) rotate(-.5deg); }
+  48% { transform: translate(.85%, -1.55%) rotate(.65deg); }
+}
+@keyframes menu-contact-shadow {
+  0%, 100% { transform: translateX(-.28%); opacity: .97; }
+  48% { transform: translateX(.35%); opacity: .77; }
+}
+@keyframes menu-arc {
+  0%, 100% { transform: translate(-2.2%, 1.8%) scale(.98); }
+  54% { transform: translate(1%, -3.8%) scale(1.045); }
+}
+@keyframes menu-spin { from { transform: rotate(-12deg); } to { transform: rotate(28deg); } }
+@keyframes menu-grit {
+  0% { transform: translate(0, 25px); opacity: 0; }
+  20% { opacity: .8; }
+  60% { transform: translate(-46px, -45px); opacity: .4; }
+  100% { transform: translate(-73px, -33px); opacity: 0; }
+}
+@keyframes menu-underline { from { transform: scaleX(0); } }
+@keyframes menu-reveal { from { opacity: 0; translate: -16px 6px; } }
+@keyframes menu-approach { from { transform: translateX(-2.2%) scale(.94); } }
+
+:root[data-reduce-motion="true"] .home-page :is(.game-menu button, .home-options-button) {
+  transition: none;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-page :is(.game-menu button, .home-options-button) { transform: none; }
+}

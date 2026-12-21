@@ -1,7 +1,7 @@
 # Infraestrutura de produção e guia de migração
 
 **Última atualização:** 20/12/2026
-**Estado:** revisão `fb3c35fe672a77705886866ce01ddd98cded9e87` publicada na VPS HostGator, release `20261220140841`.
+**Estado em produção.** Frontend `20261221005046` e servidor `fb3c35fe672a77705886866ce01ddd98cded9e87` na HostGator.
 **Escopo:** hospedagem do frontend e do servidor de partidas do Tennis Duel.
 
 Este documento registra a infraestrutura atualmente em uso, os caminhos e comandos operacionais e o procedimento para reconstruí-la ou migrá-la. Ele descreve o que foi efetivamente configurado e separa os itens ainda não implantados.
@@ -21,7 +21,7 @@ Consulte o [estado da versão atual](../00-governance/current-release.md) para c
 | Usuário de implantação | `tennis-game-vps-deploy` (UID 1001, grupo `sudo`) |
 | Acesso remoto | SSH na porta `22022`, autenticação por chave Ed25519 |
 | Frontend | `https://tennis.wezoa.com.br` |
-| Release ativo | `20261220140841` (`fb3c35fe672a77705886866ce01ddd98cded9e87`) |
+| Release ativo | `20261221005046` (frontend estático) |
 | API de salas e WebSocket | `https://matches.wezoa.com.br` e `wss://matches.wezoa.com.br` |
 | Proxy e arquivos estáticos | Nginx; frontend em `/var/www/tennis-duel/current` |
 | Processo do jogo | Node.js/Colyseus gerenciado por `systemd`, porta `2567` apenas em loopback |
@@ -30,6 +30,8 @@ Consulte o [estado da versão atual](../00-governance/current-release.md) para c
 O apex `wezoa.com.br` e os demais serviços/domínios existentes foram mantidos fora da publicação do jogo. A configuração do Tennis Duel usa somente os dois subdomínios acima. O Nginx do projeto foi instalado como site separado para preservar o serviço preexistente `api.fujisys.com.br`.
 
 ### Evidência funcional
+
+Em 20/12/2026 os releases estáticos `20261221002704` e `20261221005046` foram ativados por troca atômica de `current`, sem reiniciar o processo de partidas. O segundo manteve o primeiro disponível para reversão. [Registro da última publicação](../08-planning/e2e-validation.md#publicação-20261221005046).
 
 A [PR #9](https://github.com/eduardosht/tenis-game/pull/9) foi integrada à `main` como `fb3c35fe672a77705886866ce01ddd98cded9e87` e publicada em 20/12/2026 na HostGator como release `20261220140841`. O [site](https://tennis.wezoa.com.br/) e a [API de partidas](https://matches.wezoa.com.br/health) responderam HTTP 200. Os quatro cenários no Chrome em produção passaram. Foram verificados a abertura com transição para o menu, os avisos de nick e convite, os cinco vídeos de habilidades e uma partida privada com dois clientes, incluindo cores, movimento, salto, gasto de Stamina, poderes, reconexão e saída.
 
@@ -226,6 +228,8 @@ Os scripts `deploy/deploy-vps.sh` e `deploy/install-node24.sh` passaram em `bash
 O rollback não foi executado em produção. A restauração completa continua dependendo de uma reversão versionada seguida da publicação manual. Apontar apenas `current` a um bundle antigo reverte somente o frontend e pode deixá-lo incompatível com o servidor.
 
 ## 8. Build e publicação
+
+**Atenção.** O frontend em produção contém alterações locais que ainda não estão na `main`. Um deploy completo a partir da versão anterior no Git substituiria as melhorias. Integrar as alterações antes de usar o script para atualizar esta instalação.
 
 O script `deploy/deploy-vps.sh` é o mecanismo atual de publicação. Ele deve ser executado na VPS como `tennis-game-vps-deploy`, a partir do clone `~/tenis-game`:
 

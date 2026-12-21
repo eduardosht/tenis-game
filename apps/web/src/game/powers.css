@@ -1,21 +1,20 @@
 .power-hud {
   position: absolute; z-index: 3; bottom: 16px; left: 50%; transform: translateX(-50%);
-  width: 232px; max-width: calc(100vw - 84px); padding: 8px 13px 9px; box-sizing: border-box;
+  width: max-content; padding: 8px 13px 9px; box-sizing: border-box;
   border: 1px solid #edfaff38; border-radius: 17px;
-  background: linear-gradient(145deg,#103a36ef,#081f24f5);
-  color: #fffcef; box-shadow: 0 6px 18px #03212736;
+  background: linear-gradient(145deg, #103a3699, #081f24b8);
+  color: #fffcef; box-shadow: 0 5px 15px #03212724; text-shadow: 0 1px 3px #04191cec;
   font: 850 11px var(--font-data); font-variant-numeric: tabular-nums;
 }
 .power-stamina, .power-row { display: flex; align-items: center; justify-content: space-between; }
-.power-row { justify-content: center; }
+.power-row { justify-content: center; gap: 14px; }
 .power-stamina { color: #fff9ed; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
 .power-stamina strong { color: #d2f56a; font: 800 12px var(--font-data); letter-spacing: 0; }
 .power-stamina.is-low strong { color: #ff9e65; }
 .power-meter { margin: 3px 0 8px; height: 4px; background: #fff2; border-radius: 6px; }
 .power-meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#82b521,#d1ed55); transition: width .15s; }
 .power-meter.is-low i { background: linear-gradient(90deg,#e8a43c,#ed704e); }
-.power-row { gap: 8px; }
-.power-slot { position: relative; text-align: center; }
+.power-slot { position: relative; text-align: center; white-space: nowrap; }
 .power-face {
   display: block; position: relative; width: 60px; aspect-ratio: 1; box-sizing: border-box;
   border-radius: 6px; overflow: hidden; background: #071416;
@@ -67,15 +66,13 @@
 .power-options button[aria-pressed=true] { background: #215147; }
 .power-options button small { display: block; color: inherit; opacity: .82; font-size: 10px; }
 .power-options button b { margin-left: auto; padding-right: 4px; }
-.training-screen .power-hud { bottom: 16px; width: 244px; }
 .training-screen .training-panel { max-height: calc(100svh - 105px); overflow-y: auto; }
 .training-screen .training-ability-loadout { margin-top: 10px; padding: 10px 8px; gap: 6px; }
-.training-ability-loadout .power-picker { min-width: 0; gap: 2px; }
+.training-ability-loadout .power-picker { min-width: 0; gap: 6px; }
 .training-ability-loadout .power-picker > button { padding: 3px 1px; min-width: 0; flex: 1; }
 .training-ability-loadout .power-face { width: 100%; max-width: 40px; border-radius: 4px; }
 .training-ability-loadout .power-clock { font-size: 16px; }
-.training-screen .power-hud { padding-inline: 9px; }
-.training-screen .power-row { gap: 4px; }
+.training-screen .power-row { gap: 12px; }
 .training-screen .power-row .power-face { width: 40px; border-radius: 4px; }
 .training-screen .power-slot kbd { top: 29px; font-size: 10px; width: 14px; line-height: 14px; }
 .training-screen .power-slot small { font-size: 9px; margin-top: 7px; }
@@ -102,17 +99,18 @@ main.is-time-slow::before {
   .training-screen, .online-match-screen, .power-meter i { transition: none; }
 }
 
-@media (max-width: 700px) {
-  .power-hud { bottom: 10px; width: min(232px, calc(100vw - 84px)); padding: 7px 8px; }
-  .training-screen .power-hud { width: min(244px, calc(100vw - 84px)); }
-  .training-screen .power-row { gap: 3px; }
-  .training-screen .power-row .power-face { width: 32px; }
-  .training-screen .power-slot kbd { top: 22px; }
-  .training-screen .power-slot small { font-size: 7px; }
-  .online-match-screen .power-row { gap: 6px; }
-  .online-match-screen .power-face { width: 42px; }
-  .online-match-screen .power-slot kbd { top: 30px; width: 15px; font-size: 10px; line-height: 14px; }
-  .online-match-screen .power-slot small { font-size: 8px; }
+@media (max-width: 700px), (max-height: 540px) {
+  .power-hud { --icon: clamp(30px, calc(20vw - 34px), 42px); bottom: 10px; padding: 7px 9px; }
+  .training-screen .power-hud { --icon: clamp(30px, calc(20vw - 34px), 34px); }
+  .power-hud .power-row { gap: clamp(8px, 2.4vw, 11px); }
+  .training-screen .power-row .power-face, .online-match-screen .power-row .power-face { width: var(--icon); }
+  .power-hud .power-slot kbd { top: calc(var(--icon) - 11px); width: 14px; font-size: 10px; line-height: 14px; }
+  .power-hud .power-slot small { font-size: clamp(6.5px, 2vw, 8px); }
+}
+@media (max-height: 540px) {
+  .power-hud { bottom: 6px; padding-block: 5px; }
+  .power-hud .power-meter { margin: 2px 0 6px; }
+  .power-hud .power-slot small { margin-top: 5px; }
 }
 
 [data-power-serve="true"] :is(.charge-meter__ring,.online-charge-ring) {

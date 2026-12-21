@@ -1,0 +1,94 @@
+.lobby-arena[data-layered="false"] .room-stage,
+.lobby-arena[data-layered="true"] .lobby-background { visibility: hidden; }
+
+.room-stage {
+  position: absolute;
+  inset: 0 0 0 42%;
+  container-type: size;
+  pointer-events: none;
+}
+.room-court {
+  position: absolute;
+  right: -3%;
+  top: -2%;
+  width: 143%;
+  height: 104%;
+  object-fit: cover;
+  object-position: 84% center;
+}
+@container (aspect-ratio < 9/10) {
+  .room-court { object-position: 86.5% center; }
+}
+.room-art {
+  position: absolute;
+  width: min(142cqw, 170cqh);
+  top: 48%;
+  left: 50%;
+  translate: -64% -50%;
+  overflow: visible;
+  transform-origin: 64% 55%;
+}
+.is-joining .room-art { translate: -68% -50%; top: 50%; }
+.room-runner { transform-origin: 877px 809px; }
+.room-shot, .room-spin { transform-origin: 1213px 417px; }
+.room-spin { filter: drop-shadow(0 0 9px #ffff69); }
+.room-blue, .room-red, .room-spark { transform-origin: 1140px 299px; }
+.room-roll image { transform-origin: 1088px 701px; }
+@media (max-width: 900px) {
+  .lobby-page:has(.lobby-connect-card) {
+    --art-height: clamp(280px, 72vw, 46svh);
+    .lobby-arena { height: var(--art-height); min-height: 0; }
+    .lobby-content { margin-top: calc(var(--art-height) - 12px); }
+  }
+  .lobby-header .brand-mark {
+    padding: 5px 10px 5px 5px;
+    border-radius: 99px;
+    background: #fff9edeb;
+    white-space: nowrap;
+    font-size: clamp(.68rem, 3.15vw, .9rem);
+  }
+  .lobby-header .lobby-back { padding-inline: 12px; font-size: .9rem; }
+  .room-stage { inset: 0; }
+  .room-art, .is-joining .room-art { top: 53%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion="true"]) {
+    .room-court, .room-players, .room-ball {
+      transition: transform 520ms cubic-bezier(.16,.72,.29,1);
+      transform: translate3d(calc(var(--view-x, 0) * var(--depth-x)), calc(var(--view-y, 0) * var(--depth-y)), 0);
+    }
+    .room-court { --depth-x: -.8cqw; --depth-y: -.6cqh; }
+    .room-players { --depth-x: -2.2cqw; --depth-y: -1.35cqh; }
+    .room-ball { --depth-x: -4.3cqw; --depth-y: -3cqh; }
+    .is-joining .room-ball { --depth-y: -1.35cqh; }
+    .room-runner { animation: room-stride 5s ease-in-out infinite; }
+    .room-shot { animation: room-flight 4.8s ease-in-out infinite; }
+    .room-spin { animation: room-turn 4.8s ease-in-out infinite; }
+    .room-blue, .room-red { animation: room-salute 3.6s ease-in-out infinite; }
+    .room-red { --tilt: -.72deg; }
+    .room-spark { animation: room-cheer 3.6s ease-in-out infinite; }
+    .room-roll { animation: room-roll 5.4s ease-in-out infinite; }
+    .room-roll image { animation: room-turn 5.4s ease-in-out infinite; }
+    .lobby-arena[data-layered="true"] .room-art { animation: room-approach 550ms ease-out backwards; }
+    .lobby-arena[data-paused] * { animation-play-state: paused; }
+    .lobby-content:has(.lobby-connect-card) h1, .lobby-connect-card,
+    .lobby-connect-card :is(.lobby-form-grid, .lobby-field + .lobby-field) {
+      animation: room-enter 320ms ease-out backwards;
+    }
+  }
+}
+@keyframes room-enter { from { opacity: 0; translate: 0 10px; } }
+@keyframes room-approach { from { transform: scale(.955); } }
+@keyframes room-stride { 50% { transform: rotate(1.3deg); } }
+@keyframes room-flight {
+  0%, 100% { transform: translate(-32px, 10px); }
+  50% { transform: translate(9px, -24px) scale(1.065); }
+}
+@keyframes room-turn { 50% { transform: rotate(37deg); } }
+@keyframes room-salute { 50% { transform: rotate(var(--tilt, .72deg)); } }
+@keyframes room-cheer {
+  0%, 100% { opacity: .38; transform: scale(.82); }
+  14% { opacity: 1; transform: scale(1.08); }
+  31%, 67% { opacity: 1; transform: scale(1); }
+}
+@keyframes room-roll { 50% { transform: translateX(25px); } }

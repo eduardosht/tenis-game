@@ -9,19 +9,20 @@ const circle = Array.from({ length: SIDES }, (_, i) => {
   return { x: Math.cos(angle), y: Math.sin(angle) };
 });
 
-export function createLimbGeometry() {
+export function createLimbGeometry(compact = false) {
+  const sides = compact ? SIDES / 2 : SIDES;
   const geometry = new BufferGeometry();
-  const count = (LAST + 1) * SIDES;
+  const count = (LAST + 1) * sides;
   for (const attribute of ["position", "normal"]) {
     geometry.setAttribute(attribute, new BufferAttribute(new Float32Array(count * 3), 3)
       .setUsage(DynamicDrawUsage));
   }
   const indices: number[] = [];
   for (let ring = 0; ring < LAST; ring++) {
-    for (let i = 0; i < SIDES; i++) {
-      const a = ring * SIDES + i;
-      const b = ring * SIDES + (i + 1) % SIDES;
-      indices.push(a, b, a + SIDES, b, b + SIDES, a + SIDES);
+    for (let i = 0; i < sides; i++) {
+      const a = ring * sides + i;
+      const b = ring * sides + (i + 1) % sides;
+      indices.push(a, b, a + sides, b, b + sides, a + sides);
     }
   }
   geometry.setIndex(indices);
@@ -47,6 +48,7 @@ export function updateLimbGeometry(
   const arm = kind === "arm";
   const radius = arm ? 0.108 : 0.123;
   const vertices = geometry.getAttribute("position");
+  const sides = vertices.count / (LAST + 1);
   midpoint.lerpVectors(start, end, 0.5);
   let trim = 0, angle = 0, arcRadius = 0;
   // A centerline tighter than the tube would fold its inside surface over
@@ -101,9 +103,9 @@ export function updateLimbGeometry(
     }
     binormal.crossVectors(tangent, normal);
     const r = radius - (arm ? 0.026 : 0.028) * MathUtils.smoothstep(t, 0.27, 1);
-    for (let i = 0; i < SIDES; i++) {
-      const { x, y } = circle[i]!;
-      vertices.setXYZ(ring * SIDES + i,
+    for (let i = 0; i < sides; i++) {
+      const { x, y } = circle[i * (SIDES / sides)]!;
+      vertices.setXYZ(ring * sides + i,
         center.x + r * (normal.x * x + binormal.x * y),
         center.y + r * (normal.y * x + binormal.y * y),
         center.z + r * (normal.z * x + binormal.z * y));

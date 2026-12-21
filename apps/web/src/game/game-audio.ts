@@ -1,3 +1,5 @@
+import { updateCrowdFrame, voiceLevel, type CrowdCue, type CrowdFrame } from "./crowd-motion";
+
 export type GameSoundCue =
   | "perfect"
   | "good"
@@ -74,7 +76,32 @@ let menuMusic: HTMLAudioElement | undefined;
 let menuActive = false;
 let fadeTimer: number | undefined;
 let arenaActive = false;
-let ambience: { source: AudioBufferSourceNode; level: GainNode; filter: BiquadFilterNode } | undefined;
+let ambience: {
+  source: AudioBufferSourceNode;
+  level: GainNode;
+  filter: BiquadFilterNode;
+  left: AnalyserNode;
+  right: AnalyserNode;
+} | undefined;
+
+const voiceWindow = new Float32Array(1024);
+let crowdCue: CrowdCue | undefined;
+
+function readChannel(node: AnalyserNode) {
+  node.getFloatTimeDomainData(voiceWindow);
+  return voiceLevel(voiceWindow);
+}
+
+function crowdTime() {
+  return audioContext?.currentTime ?? performance.now() / 1000;
+}
+
+export function readCrowdFrame(frame: CrowdFrame, reduced: boolean) {
+  const active = !reduced && arenaActive;
+  updateCrowdFrame(frame, crowdCue, active ? crowdTime() : 0,
+    active && ambience ? readChannel(ambience.left) : 0,
+    active && ambience ? readChannel(ambience.right) : 0, !active);
+}
 
 // Stream the long track separately from the decoded, time-scaled court samples.
 // Reuse one player so moving between menus or leaving a match keeps the playhead.
@@ -161,8 +188,16 @@ function syncAmbience() {
     const level = context.createGain();
     level.gain.value = 0;
     source.connect(filter).connect(level).connect(context.destination);
+    // Passive taps before the volume control. No microphone or second output.
+    const channels = context.createChannelSplitter(2);
+    const left = context.createAnalyser();
+    const right = context.createAnalyser();
+    left.fftSize = right.fftSize = voiceWindow.length;
+    filter.connect(channels);
+    channels.connect(left, 0);
+    channels.connect(right, 1);
     source.start();
-    ambience = { source, level, filter };
+    ambience = { source, level, filter, left, right };
     syncArenaSpeed();
   }
   ambience.level.gain.setTargetAtTime(ambienceVolume * 0.21, context.currentTime, 0.15);
@@ -268,9 +303,15 @@ let surprise: AudioBufferSourceNode | undefined;
 let nextSurprise = 0;
 
 export function playCrowdSurprise() {
-  if (!arenaActive || !crowdMixer?.gain.value || surprise || applause) return;
+  if (!arenaActive || surprise || applause) return;
+  const now = crowdTime();
+  if (crowdCue && now < crowdCue.start + crowdCue.duration) return;
   const clip = nextSurprise++ % 2 ? "crowd-oh-long" : "crowd-oh";
-  const source = sample(clip, 0.095, 0.96 + Math.random() * 0.08, 0.14, crowdMixer);
+  const rate = 0.96 + Math.random() * 0.08;
+  const delay = 0.14;
+  const duration = (samples.get(clip)?.duration ?? 1) / rate;
+  crowdCue = { kind: "surprise", start: now + delay, duration, strength: 1 };
+  const source = crowdMixer && sample(clip, 0.095, rate, delay, crowdMixer);
   if (!source) return;
   surprise = source;
   source.addEventListener("ended", () => {
@@ -279,6 +320,7 @@ export function playCrowdSurprise() {
 }
 
 export function stopCrowd() {
+  crowdCue = undefined;
   applause?.stop();
   applause = undefined;
   surprise?.stop();
@@ -289,14 +331,16 @@ export function playCrowd(phase: string, bounces: number) {
   const reaction = crowdReaction(phase, bounces);
   const buffer = samples.get("applause");
   const context = audioContext;
-  if (!arenaActive || !reaction || !buffer || !context || context.state !== "running" || !crowdMixer?.gain.value) return;
+  if (!arenaActive || !reaction) return;
   stopCrowd();
+  const duration = Math.min(buffer?.duration ?? reaction.duration, reaction.duration);
+  const now = crowdTime() + 0.27;
+  crowdCue = { kind: "applause", start: now, duration, strength: reaction.gain };
+  if (!buffer || !context || context.state !== "running" || !crowdMixer?.gain.value) return;
   const source = context.createBufferSource();
   const envelope = context.createGain();
-  const duration = Math.min(buffer.duration, reaction.duration);
   // Skip the quiet lead-in and vary the slice so consecutive points sound different.
   const offset = Math.min(2.1 + Math.random() * 1.3, buffer.duration - duration);
-  const now = context.currentTime + 0.27;
   envelope.gain.setValueAtTime(0, now);
   envelope.gain.linearRampToValueAtTime(reaction.gain, now + duration * 0.08);
   envelope.gain.setValueAtTime(reaction.gain, now + duration * 0.65);
@@ -384,6 +428,8 @@ export function getGameSoundSpec(cue: GameSoundCue): GameSoundSpec {
 function unlockEffects() {
   if (typeof window === "undefined" || typeof window.AudioContext === "undefined") return;
   if (!audioContext) {
+    // Any silent reaction before unlock was timed against performance.now().
+    crowdCue = undefined;
     audioContext = new window.AudioContext();
     mixer = audioContext.createGain();
     mixer.connect(audioContext.destination);

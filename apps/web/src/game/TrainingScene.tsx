@@ -1,6 +1,5 @@
 import { GameErrorDialog } from "./GameErrorDialog";
-import { BeanFace, BeanHand, Wristband } from "./BeanDetails";
-import { Racket, HeldRacket } from "./Racket";
+import { applyBeanPose, BeanModel, createBeanRig, type BeanRig } from "./BeanModel";
 import { enterArenaAudio, getAbilitySoundCue, playCrowdSurprise, playStep, playGameSound, setGameAudioTimeScale, unlockGameAudio } from "./game-audio";
 import { RenderStats, showStats } from "./RenderStats";
 import { abilityRules } from "@tennis-duel/game-config";
@@ -8,7 +7,7 @@ import { PowerHud, PowerIcon, PowerPicker, RecoveryPulse } from "./PowerHud";
 import { ControlsHelp } from "./ControlsHelp";
 import { assistedReach } from "@tennis-duel/game-config";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { createRef, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import {
   createCurveFlight, curveVelocityX, flashReturn, type CurveFlight,
@@ -32,10 +31,9 @@ import { GAMEPLAY_CAMERA } from "./gameplay-camera";
 import { createTrainingPhysicsWorld } from "@tennis-duel/game-physics/training-world";
 import { Court } from "./Court";
 import { isE2EFastRender } from "./render-mode";
-import { TennisShoe } from "./TennisShoe";
 import { getTrainingAccuracy, TRAINING_ABILITY_IDS, useTrainingStore, type AbilityId } from "./training-store";
 import { attachTrainingTestApi } from "./training-test-api";
-import { calculateGuardedPose, serveTiming } from "./racket-animation";
+import { calculateGuardedPose, calculatePracticeReturn, serveTiming } from "./racket-animation";
 import { getRobotRallyTarget, moveRobotTowardTarget } from "./robot-movement";
 import { sweptBallTouchesRacket, type ContactTransform } from "./swept-racket-contact";
 import { getRemainingCountdownSeconds } from "./training-countdown";
@@ -47,16 +45,7 @@ import {
   updateBallTrailGeometry,
   type BallTrailSample,
 } from "./ball-trail";
-import {
-  createBeanBodyGeometry,
-  createBeanHeadbandGeometry,
-  createBeanShoeGeometry,
-  createBeanShoeSoleGeometry,
-  createTerryclothTexture,
-} from "./mascot-model";
-import {
-  RACKET_GRIP_ANCHOR,
-} from "./racket-model";
+import { getRacketGripOffset } from "./racket-model";
 import {
   advancePlayerHeading,
   calculateCharacterPose, type CharacterAnimationInput,
@@ -64,9 +53,8 @@ import {
   getMovementHeadingTarget,
 } from "./character-animation";
 
-import { BeanLimb } from "./BeanLimb";
-import { updateLimbGeometry } from "./bean-limb";
-import { createBeanPoseSolver, LEFT_ARM_REST, LEG_SPREAD, type BeanVisualPose } from "./bean-pose";
+import { advanceGaitPhase } from "./bean-footwork";
+import { LEFT_ARM_REST, LEG_SPREAD } from "./bean-pose";
 
 const {
   release: SERVE_RELEASE_SECONDS,
@@ -101,6 +89,7 @@ type Runtime = {
   lastRobotReturnTarget: { x: number; z: number } | null;
   preparationBlend: number;
   gaitPhase: number;
+  strideVelocity: { x: number; z: number };
   headingYaw: number;
   playerAction: PlayerActionState;
   jumpRequested: boolean;
@@ -139,14 +128,6 @@ type TrainingSceneProps = {
 };
 
 const config = trainingDefaults;
-const armUp = new THREE.Vector3(0, 1, 0);
-const gripAnchor = new THREE.Vector3(
-  RACKET_GRIP_ANCHOR.x,
-  RACKET_GRIP_ANCHOR.y,
-  RACKET_GRIP_ANCHOR.z,
-).multiplyScalar(config.racket.modelScale);
-
-
 const halfCourt = {
   halfWidth: config.court.singlesWidth / 2,
   halfLength: config.court.length / 2,
@@ -261,10 +242,7 @@ export function TrainingScene({ onExit, isLeaving = false }: TrainingSceneProps)
         </button>
         <div className="training-title">
           <span className={`status-dot${error ? " is-error" : ""}`} />
-          <div>
-            <strong>TENNIS DUEL</strong>
-            <span>{error ? "Falha na simulação" : ready ? "Simulação ativa" : "Preparando quadra…"}</span>
-          </div>
+          <span>{error ? "Falha na simulação" : ready ? "Simulação ativa" : "Preparando quadra…"}</span>
         </div>
         <button
           className="quiet-button panel-toggle"
@@ -420,12 +398,12 @@ function TrainingWorld({
   const feedbackPoint = useMemo(() => new THREE.Vector3(), []);
   const playerRef = useRef<THREE.Group | null>(null);
   const robotRef = useRef<THREE.Group | null>(null);
-  const torsoRef = useRef<THREE.Group | null>(null);
-  const rig = useMemo(createTrainingRig, []);
+  const robotRig = useMemo(() => createBeanRig(0.77), []);
+  const rig = useMemo(createBeanRig, []);
+  const { torso: torsoRef, racket: racketRef } = rig;
   const ballRef = useRef<THREE.Mesh | null>(null);
   const ballShadowRef = useRef<THREE.Mesh | null>(null);
   const landingMarkerRef = useRef<THREE.Group | null>(null);
-  const racketRef = useRef<THREE.Group | null>(null);
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
   const cameraTarget = useMemo(() => new THREE.Vector3(...GAMEPLAY_CAMERA.target), []);
@@ -449,6 +427,7 @@ function TrainingWorld({
         mode: current?.mode ?? state.mode,
         robotReturns: current?.robotReturns ?? 0,
         robotVisible: robotRef.current?.visible ?? false,
+        robotGripDistance: getRacketGripDistance(robotRig.racket.current, robotRig.rightHand.current, robotRig.racketScale),
         robotPosition: current ? { ...current.robotPosition } : null,
         robotReturnTarget: current?.lastRobotReturnTarget ?? null,
         serveProgress: current?.serveAction ? Math.min(1, current.serveAction.elapsed / SERVE_ACTION_DURATION_SECONDS) : null,
@@ -511,6 +490,13 @@ function TrainingWorld({
         characterVisual: getCharacterVisualSnapshot(playerRef.current, camera),
         mascotParts: getMascotPartsSnapshot(playerRef.current),
         characterMotion: {
+          leftFingerCurls: rig.freeFingers.map(ref => {
+            const weights = ref.current?.morphTargetInfluences;
+            return weights ? 0.5 * weights[0]! + weights[1]! : -1;
+          }),
+          support: rig.pose?.support ?? null,
+          leftShoe: rig.leftShoe.current ? { ...rig.leftShoe.current.position } : null,
+          rightShoe: rig.rightShoe.current ? { ...rig.rightShoe.current.position } : null,
           leftLegRotationX: rig.pose?.leftLegRotationX ?? null,
           rightLegRotationX: rig.pose?.rightLegRotationX ?? null,
           leftLegRotationZ: rig.pose ? rig.pose.leftLegRotationZ - LEG_SPREAD : null,
@@ -583,6 +569,7 @@ function TrainingWorld({
         lastRobotReturnTarget: null,
         preparationBlend: 0,
         gaitPhase: 0,
+        strideVelocity: { x: 0, z: 0 },
         headingYaw: config.player.animation.readyStanceYawRadians,
         playerAction: {
           phase: "grounded",
@@ -816,14 +803,12 @@ function TrainingWorld({
       updateVisuals(
         runtime,
         playerRef.current,
-        torsoRef.current,
         rig,
         ballRef.current,
         ballTrailGeometry,
         camera.position,
         ballShadowRef.current,
         landingMarkerRef.current,
-        racketRef.current,
       );
       if (robotRef.current) {
         robotRef.current.visible = mode === "robot";
@@ -905,17 +890,14 @@ function TrainingWorld({
 
   return (
     <>
-      <Court canRotateAds={() => !runtimeRef.current?.ballActive} showLauncher={mode === "rally"} showAudience={!isE2EFastRender} onPointerDown={onPointerDown} onPointerMove={onPointerMove} />
+      <Court showBoardTitle={false} canRotateAds={() => !runtimeRef.current?.ballActive} showLauncher={mode === "rally"} showAudience={!isE2EFastRender} onPointerDown={onPointerDown} onPointerMove={onPointerMove} />
       <TrainingDashTrail runtimeRef={runtimeRef} />
       <group ref={playerRef}>
           {recovering && <RecoveryPulse />}
-        <Mascot ballRef={ballRef} torsoRef={torsoRef} rig={rig} />
-        <group ref={racketRef}>
-          <Racket scale={config.racket.modelScale} />
-        </group>
+        <BeanModel rig={rig} ballRef={ballRef} color="#0866df" variant="training" />
       </group>
       <group ref={robotRef} position={[0, 0, -halfCourt.halfLength + 0.75]} visible={mode === "robot"}>
-        {mode === "robot" && <PracticePartner runtimeRef={runtimeRef} ballRef={ballRef} />}
+        {mode === "robot" && <PracticePartner rig={robotRig} runtimeRef={runtimeRef} ballRef={ballRef} />}
       </group>
       <mesh ref={ballRef} visible={false} castShadow>
         <sphereGeometry args={[config.ball.visualRadius * 1.32, 16, 12]} />
@@ -1025,12 +1007,17 @@ function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: n
           z: clampToRange(actionStep.position.z, halfCourt.halfLength - 3, halfCourt.halfLength - 0.35),
         }
       : actionStep.position;
-    const distance = Math.hypot(runtime.player.x - previousPosition.x, runtime.player.z - previousPosition.z);
+    const dx = runtime.player.x - previousPosition.x;
+    const dz = runtime.player.z - previousPosition.z;
+    const distance = Math.hypot(dx, dz);
+    // Actual travel in the rig's local space, including stops at court bounds.
+    const cos = Math.cos(runtime.headingYaw), sin = Math.sin(runtime.headingYaw);
+    runtime.strideVelocity.x = (cos * dx - sin * dz) / deltaSeconds;
+    runtime.strideVelocity.z = (sin * dx + cos * dz) / deltaSeconds;
     const running = distance > config.player.walkSpeed * deltaSeconds * 1.01;
-    const cadence = running ? config.player.animation.sprintCadenceHz : config.player.animation.walkCadenceHz;
     if (actionStep.action.phase === "grounded") {
       const foot = Math.floor(runtime.gaitPhase / Math.PI);
-      runtime.gaitPhase += distance * cadence * 2 * Math.PI / (running ? config.player.sprintSpeed : config.player.walkSpeed);
+      runtime.gaitPhase = advanceGaitPhase(runtime.gaitPhase, distance, running);
       if (Math.floor(runtime.gaitPhase / Math.PI) !== foot) playStep();
     }
     if (!runtime.swing) {
@@ -1519,10 +1506,10 @@ function getRacketVisualSnapshot(group: THREE.Group | null) {
   };
 }
 
-function getRacketGripDistance(racket: THREE.Group | null, hand: THREE.Group | null) {
+function getRacketGripDistance(racket: THREE.Group | null, hand: THREE.Group | null, scale = config.racket.modelScale) {
   if (!racket || !hand) return null;
   const rotation = new THREE.Quaternion().setFromEuler(racket.rotation);
-  const expectedGrip = gripAnchor.clone().applyQuaternion(rotation).add(racket.position);
+  const expectedGrip = new THREE.Vector3().copy(getRacketGripOffset(scale)).applyQuaternion(rotation).add(racket.position);
   const distance = hand.position.distanceTo(expectedGrip);
   return Number.isFinite(distance) ? distance : null;
 }
@@ -2195,19 +2182,20 @@ function updateBallLifecycle(runtime: Runtime) {
 function updateVisuals(
   runtime: Runtime,
   player: THREE.Group | null,
-  torso: THREE.Group | null,
-  rig: TrainingRig,
+  rig: BeanRig,
   ball: THREE.Mesh | null,
   ballTrailGeometry: THREE.BufferGeometry,
   cameraPosition: THREE.Vector3,
   shadow: THREE.Mesh | null,
   landingMarker: THREE.Group | null,
-  racket: THREE.Group | null,
 ) {
   const input = getCharacterInput(runtime);
   const racketPose = getRacketPose(runtime);
-  const characterPose = rig.solve(calculateCharacterPose(config.player.animation, input), input, racketPose);
-  rig.pose = characterPose;
+  const visualInput = runtime.mode === "serve" && !runtime.serveAction
+    ? { ...input, servePreparation: THREE.MathUtils.smoothstep(getChargeRatio(runtime), 0, 0.4) }
+    : input;
+  const characterPose = rig.solve(calculateCharacterPose(config.player.animation, input), visualInput, racketPose,
+    runtime.strideVelocity, { x: runtime.player.x, z: runtime.player.z, yaw: runtime.headingYaw });
   if (player) {
     player.position.set(
       runtime.player.x,
@@ -2216,23 +2204,7 @@ function updateVisuals(
     );
     player.rotation.copy(getPlayerRootRotation(runtime));
   }
-  if (torso) {
-    torso.position.set(
-      characterPose.bodyPosition.x,
-      0.88 + characterPose.bodyPosition.y,
-      characterPose.bodyPosition.z,
-    );
-    torso.rotation.set(
-      characterPose.bodyRotation.x,
-      characterPose.bodyRotation.y,
-      characterPose.bodyRotation.z,
-    );
-  }
-  if (racket) {
-    racket.position.copy(racketPose.position);
-    racket.quaternion.copy(characterPose.gripRotation);
-  }
-  poseTrainingRig(rig, characterPose);
+  applyBeanPose(rig, characterPose);
   if (ball) {
     ball.visible = runtime.ballActive;
     const ballMaterial = ball.material as THREE.MeshStandardMaterial;
@@ -2317,48 +2289,54 @@ function updateVisuals(
 }
 
 /** Lower-detail opponent for the far baseline. */
-function PracticePartner({ runtimeRef, ballRef }: { runtimeRef: RefObject<Runtime | null>; ballRef: RefObject<THREE.Mesh | null> }) {
-  const body = useMemo(createBeanBodyGeometry, []);
-  const band = useMemo(createBeanHeadbandGeometry, []);
-  const shoes = useMemo(createBeanShoeGeometry, []);
-  const soles = useMemo(createBeanShoeSoleGeometry, []);
-  const cloth = useMemo(createTerryclothTexture, []);
-  const torso = useRef<THREE.Group>(null);
-  const arm = useRef<THREE.Group>(null);
-  const feet = useRef<THREE.Group>(null);
+function PracticePartner({ runtimeRef, ballRef, rig }: {
+  runtimeRef: RefObject<Runtime | null>;
+  ballRef: RefObject<THREE.Mesh | null>;
+  rig: BeanRig;
+}) {
   const poisonIcon = useRef<THREE.Group>(null);
   const bodyMaterial = useRef<THREE.MeshStandardMaterial>(null);
-  const motion = useRef({ x: 0, z: -halfCourt.halfLength + 0.75, stride: 0, returns: 0, hitAt: -1 });
-  useEffect(() => () => { body.dispose(); band.dispose(); shoes.dispose(); soles.dispose(); cloth.dispose(); }, [body, band, shoes, soles, cloth]);
-  useFrame(() => {
+  const motion = useRef({ x: 0, z: -halfCourt.halfLength + 0.75, stride: 0, returns: 0, hitAt: -1, height: 1.1 });
+  useFrame((_, delta) => {
     const runtime = runtimeRef.current;
-    if (!runtime || !torso.current || !arm.current || !feet.current) return;
+    if (!runtime) return;
     if (poisonIcon.current) poisonIcon.current.visible = runtime.poisonedRobot;
     bodyMaterial.current?.color.set(runtime.poisonedRobot ? "#82c970" : "#f34038");
     const m = motion.current;
     const { x, z } = runtime.robotPosition;
     const distance = Math.hypot(x - m.x, z - m.z);
-    m.stride += distance * 3.6;
+    // This player faces the other baseline. Express travel in its own axes.
+    const moving = delta > 0 && distance < 1;
+    const velocity = moving ? { x: (m.x - x) / delta, z: (m.z - z) / delta } : { x: 0, z: 0 };
+    const sprinting = moving && distance / delta > config.player.walkSpeed;
+    m.stride = moving ? advanceGaitPhase(m.stride, distance, sprinting) : 0;
     m.x = x;
     m.z = z;
-    if (m.returns !== runtime.robotReturns) {
-      m.returns = runtime.robotReturns;
-      m.hitAt = runtime.elapsed;
-    }
-    const step = Math.sin(m.stride) * Math.min(1, distance * 18);
-    const finish = 1 - THREE.MathUtils.smoothstep(runtime.elapsed - m.hitAt, 0, 0.38);
+    // The simulation alone decides whether the robot returns the ball.
+    // Approach the contact pose by distance, then finish on the return clock.
     const ball = runtime.physics.ballBody.translation();
-    const load = runtime.lastHitBy === "player" && runtime.ballActive
-      ? 1 - THREE.MathUtils.smoothstep(Math.hypot(ball.x - x, ball.z - z), 0.8, 5) : 0;
-    torso.current.position.y = 0.9 + Math.abs(step) * 0.065 - load * 0.08;
-    torso.current.rotation.y = -0.42 * load + 0.55 * finish;
-    arm.current.rotation.y = -0.62 * load + 1.32 * finish;
-    arm.current.rotation.x = 0.25 * load - 0.44 * finish;
-    feet.current.children.forEach((foot, i) => {
-      const wave = step * (i === 0 ? -1 : 1);
-      foot.position.y = 0.12 + Math.max(0, wave) * 0.16;
-      foot.position.z = wave * 0.2;
-    });
+    const approaching = runtime.lastHitBy === "player" && runtime.ballActive;
+    if (approaching || m.returns < runtime.robotReturns) {
+      m.height = THREE.MathUtils.clamp(ball.y, config.racket.contactReach.minY, config.racket.contactReach.maxY);
+    }
+    if (m.returns !== runtime.robotReturns) {
+      m.hitAt = runtime.robotReturns > m.returns ? runtime.elapsed : -1;
+      m.returns = runtime.robotReturns;
+    }
+    const sinceHit = runtime.elapsed - m.hitAt;
+    const progress = sinceHit >= 0 && sinceHit < 0.38
+      ? 0.5 + 0.5 * sinceHit / 0.38
+      : approaching ? 0.5 * (1 - THREE.MathUtils.smoothstep(Math.hypot(ball.x - x, ball.z - z), 1.2, 5)) : 0;
+    const input: CharacterAnimationInput = {
+      elapsedSeconds: runtime.elapsed, gaitPhase: m.stride, movement: velocity,
+      actionPhase: "grounded", jumpHeight: 0, diveProgress: 0, sprinting, chargeRatio: 0,
+      ...(progress > 0 ? { swingKind: "regular", swingSide: "forehand",
+        swingProgress: progress, contactHeight: m.height } : {}),
+    };
+    const racket = calculatePracticeReturn(config.racket.animation, progress, m.height);
+    const pose = rig.solve(calculateCharacterPose(config.player.animation, input), input, racket,
+      velocity, { x, z, yaw: Math.PI });
+    applyBeanPose(rig, pose);
   });
   return (
     <group rotation={[0, Math.PI, 0]}>
@@ -2367,37 +2345,7 @@ function PracticePartner({ runtimeRef, ballRef }: { runtimeRef: RefObject<Runtim
         <mesh position={[-0.06, 0.02, -0.13]}><sphereGeometry args={[0.035, 8, 6]} /><meshBasicMaterial color="#33452d" /></mesh>
         <mesh position={[0.06, 0.02, -0.13]}><sphereGeometry args={[0.035, 8, 6]} /><meshBasicMaterial color="#33452d" /></mesh>
       </group>
-      <group ref={torso} position={[0, 0.9, 0]}>
-        <mesh geometry={body} castShadow><meshStandardMaterial ref={bodyMaterial} vertexColors color="#f34038" roughness={0.42} /></mesh>
-        <mesh geometry={band} position={[0, 0.68, 0]}><meshStandardMaterial map={cloth} /></mesh>
-        <BeanFace ball={ballRef} color="#f34038" />
-        <mesh position={[-0.51, -0.12, -0.1]} rotation={[0.5, 0, -0.68]}>
-          <capsuleGeometry args={[0.104, 0.38, 6, 16]} /><meshStandardMaterial color="#ed4439" />
-        </mesh>
-        <group position={[-0.68, -0.31, -0.2]} rotation={[0.5, 0, -0.68]}>
-          <Wristband position={[0, 0.066, 0]} texture={cloth} />
-          <BeanHand side="left" color="#ed4439" />
-        </group>
-        <group ref={arm} position={[0.39, 0, -0.1]}>
-          <mesh position={[0.12, -0.06, -0.22]} rotation={[1.3, -0.5, 0]}>
-            <capsuleGeometry args={[0.104, 0.37, 6, 16]} /><meshStandardMaterial color="#f34038" />
-          </mesh>
-          <Wristband position={[0.215, -0.078, -0.401]} rotation={[1.3, -0.5, 0]} texture={cloth} />
-          <group position={[0.25, -0.09, -0.47]} rotation={[-0.2, 0, -0.56]}>
-            <HeldRacket color="#f34038" scale={0.77} />
-          </group>
-        </group>
-      </group>
-      <group ref={feet}>
-        {[-1, 1].map(side => <group key={side} position={[side * 0.24, 0.12, 0]}>
-          <mesh position={[0, 0.18, 0.065]} castShadow>
-            <capsuleGeometry args={[0.11, 0.15, 6, 16]} />
-            <meshStandardMaterial color="#f34038" />
-          </mesh>
-          <TennisShoe geometry={shoes} soleGeometry={soles} side={side < 0 ? "left" : "right"}
-            shoeName="practice-tennis-shoe" position={[0, 0, 0]} />
-        </group>)}
-      </group>
+      <BeanModel rig={rig} variant="robot" color="#f34038" bodyMaterial={bodyMaterial} ballRef={ballRef} />
     </group>
   );
 }
@@ -2440,97 +2388,4 @@ function TrainingDashTrail({ runtimeRef }: { runtimeRef: RefObject<Runtime | nul
     <meshBasicMaterial color="#54dcff" transparent opacity={0.72} depthWrite={false} />
     </mesh>
   </>;
-}
-
-function createTrainingRig() {
-  return {
-    solve: createBeanPoseSolver(),
-    pose: null as BeanVisualPose | null,
-    leftArm: createRef<THREE.Mesh>(),
-    rightArm: createRef<THREE.Mesh>(),
-    leftLeg: createRef<THREE.Mesh>(),
-    rightLeg: createRef<THREE.Mesh>(),
-    leftHand: createRef<THREE.Group>(),
-    rightHand: createRef<THREE.Group>(),
-    leftShoe: createRef<THREE.Group>(),
-    rightShoe: createRef<THREE.Group>(),
-    leftBand: createRef<THREE.Mesh>(),
-    rightBand: createRef<THREE.Mesh>(),
-    direction: new THREE.Vector3(),
-  };
-}
-
-type TrainingRig = ReturnType<typeof createTrainingRig>;
-
-function poseTrainingRig(rig: TrainingRig, pose: BeanVisualPose) {
-  const place = (group: THREE.Group | null, position: THREE.Vector3, rotation: THREE.Quaternion) => {
-    if (!group) return;
-    group.position.copy(position);
-    group.quaternion.copy(rotation);
-  };
-  place(rig.leftHand.current, pose.leftArm.end, pose.leftPalm);
-  place(rig.rightHand.current, pose.grip, pose.gripRotation);
-  place(rig.leftShoe.current, pose.leftLeg.shoe, pose.leftLeg.rotation);
-  place(rig.rightShoe.current, pose.rightLeg.shoe, pose.rightLeg.rotation);
-  for (const name of ["leftArm", "rightArm", "leftLeg", "rightLeg"] as const) {
-    const mesh = rig[name].current;
-    if (!mesh) continue;
-    const { start, joint, end } = pose[name];
-    const arm = name === "leftArm" || name === "rightArm";
-    updateLimbGeometry(mesh.geometry, start, joint, end, arm ? "arm" : "leg", rig.direction);
-    if (arm) {
-      const band = name === "leftArm" ? rig.leftBand.current : rig.rightBand.current;
-      if (!band) continue;
-      band.position.copy(end).addScaledVector(rig.direction, -0.062);
-      band.quaternion.setFromUnitVectors(armUp, rig.direction);
-    }
-  }
-}
-
-function Mascot({ ballRef, torsoRef, rig }: {
-  ballRef: RefObject<THREE.Mesh | null>;
-  torsoRef: RefObject<THREE.Group | null>;
-  rig: TrainingRig;
-}) {
-  const blue = "#0866df";
-  const bodyGeometry = useMemo(createBeanBodyGeometry, []);
-  const headbandGeometry = useMemo(createBeanHeadbandGeometry, []);
-  const headbandTexture = useMemo(createTerryclothTexture, []);
-  const shoeGeometry = useMemo(createBeanShoeGeometry, []);
-  const shoeSoleGeometry = useMemo(createBeanShoeSoleGeometry, []);
-
-  useEffect(() => () => {
-    bodyGeometry.dispose();
-    headbandGeometry.dispose();
-    headbandTexture.dispose();
-    shoeGeometry.dispose();
-    shoeSoleGeometry.dispose();
-  }, [bodyGeometry, headbandGeometry, headbandTexture, shoeGeometry, shoeSoleGeometry]);
-
-  return (
-    <group>
-      <group ref={torsoRef} position={[0, 0.88, 0]}>
-        <mesh name="mascot-bean-body" geometry={bodyGeometry} castShadow receiveShadow>
-          <meshStandardMaterial color={blue} vertexColors roughness={0.41} />
-        </mesh>
-        <mesh name="mascot-headband" geometry={headbandGeometry} position={[0, 0.68, 0]} castShadow receiveShadow>
-          <meshStandardMaterial map={headbandTexture} bumpMap={headbandTexture} bumpScale={0.003} roughness={0.96} side={THREE.DoubleSide} />
-        </mesh>
-        <BeanFace ball={ballRef} color={blue} />
-      </group>
-      {(["leftArm", "rightArm", "leftLeg", "rightLeg"] as const).map(name => (
-        <BeanLimb key={name} ref={rig[name]} color={blue} />
-      ))}
-      <Wristband ref={rig.leftBand} texture={headbandTexture} />
-      <Wristband ref={rig.rightBand} texture={headbandTexture} />
-      <group ref={rig.leftHand}><BeanHand side="left" color={blue} /></group>
-      <group ref={rig.rightHand}><BeanHand side="right" color={blue} /></group>
-      {(["left", "right"] as const).map(side => (
-        <group key={side} ref={side === "left" ? rig.leftShoe : rig.rightShoe}>
-          <TennisShoe geometry={shoeGeometry} soleGeometry={shoeSoleGeometry} side={side}
-            shoeName="mascot-tennis-shoe" position={[0, 0, 0]} />
-        </group>
-      ))}
-    </group>
-  );
 }

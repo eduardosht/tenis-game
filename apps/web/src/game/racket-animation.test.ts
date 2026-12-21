@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { trainingDefaults } from "@tennis-duel/game-config";
-import { calculateRacketPose } from "./racket-animation.js";
+import { calculateGuardedPose, calculatePracticeReturn, calculateRacketPose } from "./racket-animation.js";
 
 const animation = trainingDefaults.racket.animation;
 
@@ -209,4 +209,21 @@ describe("provisional racket animation", () => {
     expect(recovering.position.y).toBeGreaterThan(prone.position.y);
     expect(upright).toEqual(animation.rest);
   });
+});
+
+it("brings the practice racket back to guard smoothly from low and high returns", () => {
+  const guard = calculateGuardedPose(animation, {});
+  for (const height of [0.45, 1.12, 1.6, 2.15]) {
+    expect(calculatePracticeReturn(animation, 0, height)).toEqual(guard);
+    expect(calculatePracticeReturn(animation, 0.5, height).position.y).toBeCloseTo(height);
+    expect(calculatePracticeReturn(animation, 1, height)).toEqual(guard);
+    let previous = guard;
+    for (let frame = 1; frame <= 60; frame++) {
+      const pose = calculatePracticeReturn(animation, frame / 60, height);
+      expect(pose.position.y).toBeGreaterThan(0.4);
+      expect(Math.abs(pose.rotation.z)).toBeLessThan(1.2);
+      expect(Math.abs(pose.rotation.z - previous.rotation.z)).toBeLessThan(0.16);
+      previous = pose;
+    }
+  }
 });

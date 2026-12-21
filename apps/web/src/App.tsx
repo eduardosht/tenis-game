@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTrainingStore } from "./game/training-store";
 import { enterMenuMusic, playButtonSound, unlockGameAudio } from "./game/game-audio";
 import { GameOptionsDialog, restoreAudioPreferences } from "./game/GameOptionsDialog";
 import { GameIntro } from "./GameIntro";
 import "./App.css";
+import { MenuScene } from "./MenuScene";
 
 const TrainingScene = lazy(() => import("./game/TrainingScene").then((module) => ({ default: module.TrainingScene })));
 const LobbyScreen = lazy(() => import("./multiplayer/LobbyScreen").then((module) => ({ default: module.LobbyScreen })));
@@ -17,6 +18,7 @@ export function App() {
   const [isReturningHome, setIsReturningHome] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [showIntro, setShowIntro] = useState(() => screen === "home" && !shouldReduceGameMotion());
+  const menuArt = useRef<HTMLImageElement>(null);
 
   useLayoutEffect(restoreAudioPreferences, []);
   useEffect(() => {
@@ -75,11 +77,9 @@ export function App() {
   }
 
   return <>
-  {showIntro && <GameIntro onFinish={() => setShowIntro(false)} />}
+  {showIntro && <GameIntro menuArt={menuArt} onFinish={() => setShowIntro(false)} />}
   <main className={`home-page${isLeavingHome ? " is-leaving" : ""}`} tabIndex={-1} inert={showIntro}>
-    <div className="home-arena" aria-hidden="true">
-<img src="/images/rebrand/menu-main-background.jpg" alt="" />
-    </div>
+    <MenuScene menuArt={menuArt} paused={showIntro || optionsOpen || isLeavingHome} />
     <div className="home-topbar">
       <a className="brand-mark" href="#inicio" aria-label="Tennis Duel, inicio">
         <span className="brand-ball" /><span>TENNIS DUEL</span>

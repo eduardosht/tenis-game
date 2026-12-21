@@ -14,6 +14,8 @@ type RacketAnimationState = {
   preparationBlend?: number;
   serveProgress?: number;
   contactTarget?: Vector3;
+  /** A rendered ball supplies the actual contact point, even across the body. */
+  trackBall?: boolean;
   diveProgress?: number;
 };
 
@@ -119,7 +121,8 @@ export function calculateRacketPose(
     if (state.swingProgress === undefined) return start;
     const target = state.contactTarget ?? { x: back ? -0.82 : 0.54, y: 1.1, z: -0.94 };
     // An assisted return on the opposite side still plays the requested stroke.
-    const hit = { ...target, x: back ? Math.min(-0.48, target.x) : Math.max(0.18, target.x) };
+    const hit = state.trackBall ? target
+      : { ...target, x: back ? Math.min(-0.48, target.x) : Math.max(0.18, target.x) };
     const height = Math.max(-0.6, Math.min(0.7, hit.y - 1.1));
     const sweep = back ? leftSetup : backswing;
     const low = {
@@ -161,6 +164,11 @@ export function calculateRacketPose(
     pose.position.x += (state.contactTarget.x - contact.position.x) * contactArc;
     pose.position.y += (state.contactTarget.y - contact.position.y) * contactArc;
     pose.position.z += (state.contactTarget.z - contact.position.z) * contactArc;
+    if (state.trackBall && state.kind === "smash") {
+      // Roll the handle clear of the clay without changing the string plane.
+      const low = smoothstep(clamp01((1.1 - state.contactTarget.y) / 0.7));
+      pose.rotation.z += low * contactArc * 0.95;
+    }
   }
 
   if (state.kind === "smash") {
@@ -174,6 +182,20 @@ export function calculateRacketPose(
   }
 
   return pose;
+}
+
+/** The practice partner uses a shorter handle and returns on its own clock. */
+export function calculatePracticeReturn(settings: RacketAnimationSettings, progress: number, height: number) {
+  const guard = calculateGuardedPose(settings, {});
+  if (progress <= 0 || progress >= 1) return guard;
+  const low = smoothstep(clamp01((1.12 - height) / 0.67));
+  return samplePoseSpline([
+    guard,
+    { position: { x: 1.14, y: 1.15 - low * 0.32, z: -0.72 }, rotation: { x: -0.28, y: 0, z: -0.62 } },
+    { position: { x: 0.8, y: height, z: -1.06 }, rotation: { x: -0.56, y: 0, z: -0.26 - 0.87 * low } },
+    { position: { x: 0.53, y: 1.78, z: -1.02 }, rotation: { x: -0.22, y: 0, z: 0.14 } },
+    guard,
+  ], [0, 0.27, 0.5, 0.73, 1], progress);
 }
 
 function samplePoseSpline(poses: RacketPose[], times: number[], progress: number): RacketPose {

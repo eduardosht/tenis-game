@@ -3,6 +3,7 @@ export type TrainingTestSnapshot = Readonly<{
   mode: "rally" | "serve" | "robot";
   robotReturns: number;
   robotVisible: boolean;
+  robotGripDistance: number | null;
   robotPosition: Readonly<{ x: number; z: number }> | null;
   robotReturnTarget: Readonly<{ x: number; z: number }> | null;
   serveProgress: number | null;
@@ -72,6 +73,10 @@ export type TrainingTestSnapshot = Readonly<{
     visibleGripFingerCount: number;
   }>;
   characterMotion: Readonly<{
+    leftFingerCurls: number[];
+    support: "left" | "right" | null;
+    leftShoe: Readonly<{ x: number; y: number; z: number }> | null;
+    rightShoe: Readonly<{ x: number; y: number; z: number }> | null;
     leftLegRotationX: number | null;
     rightLegRotationX: number | null;
     leftLegRotationZ: number | null;

@@ -2,6 +2,12 @@
 
 Entradas anteriores preservam o histórico das versões anteriores. Para o sistema de recurso e HUD vigente, DEC-RES-002 substitui as decisões de ganho e custos por energia especial.
 
+## DEC-ART-011 — Reações da arquibancada
+
+Em 20/12/2026, o responsável pediu mais realismo no saibro e nas arquibancadas e expressões que acompanhem as conversas, os sons de espanto e as palmas. A solicitação substitui a exigência de público estático de ART-011 no treino e na partida. O público continua imóvel fora da arena ativa e com movimento reduzido.
+
+A torcida é local e usa os sons e eventos existentes. A decisão não cria participantes conectados, não muda a pontuação e não altera a abertura. A avaliação visual da execução permanece pendente.
+
 ## DEC-ABL-017 — Cinco poderes equipados no multiplayer
 
 - **Data/aprovação:** 2026-12-19; confirmado pelo responsável durante esta implementação.

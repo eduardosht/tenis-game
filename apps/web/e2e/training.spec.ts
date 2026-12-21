@@ -50,6 +50,9 @@ test("training opens a controls guide from the help button and keeps stamina abo
   const powerHud = page.locator(".power-hud");
   await expect(helpButton).toBeVisible();
   await expect(powerHud).toBeVisible();
+  await expect(page.locator(".training-title")).not.toContainText(/tennis duel/i);
+  await expect(page.locator(".training-title")).toContainText("Simulação ativa");
+  await expect(powerHud.locator(".power-row")).toHaveCSS("column-gap", "12px");
   await expect(powerHud.getByRole("progressbar", { name: "Stamina" })).toBeVisible();
   await expect(powerHud).not.toContainText("Energia");
   const hudBounds = await powerHud.boundingBox();
@@ -352,6 +355,7 @@ test("robot training mode starts from the opponent side and shows the robot", as
     contactReachMaxZ: trainingDefaults.racket.contactReach.maxZ + trainingDefaults.racket.sensorHalfExtents.z,
   });
   expect(returnedRally?.mode).toBe("robot");
+  expect(returnedRally?.robotGripDistance).toBeLessThan(0.001);
   expect(returnedRally?.robotReturnTarget?.x).toBeGreaterThan(0);
   await expect.poll(async () => (await readTrainingSnapshot(page))?.hits ?? 0, { timeout: 10_000 }).toBeGreaterThan(1);
   await expect.poll(async () => (await readTrainingSnapshot(page))?.robotReturns ?? 0, { timeout: 12_000 }).toBeGreaterThan(1);
@@ -982,6 +986,7 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
   );
   const airborne = await readTrainingSnapshot(page);
   expect(airborne?.playerMotion?.stamina).toBeLessThan(100);
+  expect(airborne?.characterMotion.support).toBeNull();
   expect(airborne?.racketGripDistance).toBeLessThan(0.001);
   await assertCharacterVisible(page);
   await expect
@@ -1098,10 +1103,12 @@ test("Space jumps and F automatically plays a low dive shot with stamina and rec
   expect(movingDive.swing?.kind).toBe("dive");
   expect(movingDive.player?.z).toBeLessThan((beforeDive.player?.z ?? 0) - 0.2);
   expect(movingDive.playerRootRotationX).toBeLessThan(-0.2);
+  expect(movingDive.characterMotion.support).toBeNull();
   expect(movingDive.racketGripDistance).toBeLessThan(0.001);
   expect(hitSnapshot.hits).toBeGreaterThan(beforeDive.hits);
   await expect(page.locator("html")).toHaveAttribute(surprise, /^[01]$/);
   expect(recoveryPosition.playerMotion?.phase).toBe("recovering");
+  expect(recoveryPosition.characterMotion.support).toBeNull();
   expect(recoveryPosition.racketGripDistance).toBeLessThan(0.001);
   expect(afterRecoveryDelay.player?.z).toBe(recoveryPosition.player?.z);
   expect(recoveryPosition.playerMotion?.stamina).toBeLessThan(beforeDive.playerMotion?.stamina ?? 100);
@@ -1130,4 +1137,52 @@ test("mouse buttons choose the stroke even without a ball on that side", async (
     await swingStarted;
     await expect.poll(async () => (await readTrainingSnapshot(page))?.swing).toBeNull();
   }
+});
+
+test("footwork releases a diagonal sprint, reverses and settles back into guard", async ({ page }) => {
+  await openMenu(page, "/?e2e=1");
+  await page.getByRole("button", { name: /Treino/i }).click();
+  await expect.poll(() => readTrainingSnapshot(page)).toMatchObject({ status: "ready", error: null });
+  await expect(page.locator(".countdown-overlay")).toBeHidden({ timeout: 8_000 });
+  const initial = await readTrainingSnapshot(page);
+  const guard = initial!.characterMotion;
+  expect(guard.support).toBeNull();
+  expect(guard.leftFingerCurls).toHaveLength(5);
+  for (const curl of guard.leftFingerCurls) {
+    expect(curl).toBeGreaterThanOrEqual(0);
+    expect(curl).toBeLessThan(0.3);
+  }
+  expect(guard.rightShoe!.x - guard.leftShoe!.x).toBeGreaterThan(0.62);
+  await page.keyboard.down("Shift");
+  await page.keyboard.down("w");
+  await page.keyboard.down("d");
+  try {
+    const sides = await page.evaluate(async () => {
+      const observed = new Set<string>();
+      const end = performance.now() + 850;
+      while (performance.now() < end && observed.size < 2) {
+        await new Promise(requestAnimationFrame);
+        const motion = window.__TENNIS_TRAINING_TEST__!.snapshot().characterMotion;
+        if (!motion.support) continue;
+        const shoe = motion.support === "right" ? motion.rightShoe : motion.leftShoe;
+        if (shoe && Math.abs(shoe.y - 0.102) < 0.001) observed.add(motion.support);
+      }
+      return [...observed].sort();
+    });
+    expect(sides).toEqual(["left", "right"]);
+    const turn = await readTrainingSnapshot(page);
+    for (const curl of turn!.characterMotion.leftFingerCurls) expect(curl).toBeGreaterThan(0.35);
+    expect(turn!.racketGripDistance).toBeLessThan(0.001);
+    await page.keyboard.up("w");
+    await page.keyboard.up("d");
+    await page.keyboard.down("a");
+    await expect.poll(async () => (await readTrainingSnapshot(page))!.player!.x)
+      .toBeLessThan(turn!.player!.x - 0.45);
+  } finally {
+    for (const key of ["a", "w", "d", "Shift"]) await page.keyboard.up(key);
+  }
+  await expect.poll(async () => {
+    const motion = (await readTrainingSnapshot(page))!.characterMotion;
+    return [motion.support, motion.leftShoe, motion.rightShoe, motion.leftFingerCurls];
+  }).toEqual([null, guard.leftShoe, guard.rightShoe, guard.leftFingerCurls]);
 });

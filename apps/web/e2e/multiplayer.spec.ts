@@ -1,6 +1,7 @@
 import { openMenu } from "./open-menu";
 import { musicState, sampleAttribute, watchArenaAudio, watchMenuMusic } from "./arena-audio";
 import { expect, test, type Page } from "@playwright/test";
+import type { MotionSample } from "../src/multiplayer/online-motion-test";
 import type { TrainingTestSnapshot } from "../src/game/training-test-api";
 
 async function readTrainingPosition(page: Page) {
@@ -218,6 +219,42 @@ test("modal de habilidades troca demonstração e atalhos sem fechar", async ({ 
   await expect(row.getByRole("button", { name: "Tecla 2 · Time Slow" })).toBeVisible();
 });
 
+async function sampleStride(page: Page, local: boolean) {
+  return page.evaluate((isLocal) => new Promise<MotionSample[]>((resolve, reject) => {
+    const samples: MotionSample[] = [];
+    const timer = setTimeout(() => {
+      delete window.__BEAN_MOTION_TEST__;
+      reject(new Error("Incomplete rendered stride on " + (isLocal ? "local" : "remote") + " player"));
+    }, 8_000);
+    window.__BEAN_MOTION_TEST__ = sample => {
+      if (sample.local !== isLocal) return;
+      samples.push(sample);
+      if (sample.phase - samples[0]!.phase < 2 * Math.PI) return;
+      delete window.__BEAN_MOTION_TEST__;
+      clearTimeout(timer);
+      resolve(samples);
+    };
+  }), local);
+}
+
+async function walkOneStride(player: Page, opponent: Page) {
+  const [local, remote] = await Promise.all([
+    sampleStride(player, true),
+    sampleStride(opponent, false),
+    player.keyboard.down("w"),
+  ]);
+  for (const samples of [local, remote]) {
+    for (const sample of samples) {
+      expect(sample.bends).toHaveLength(3);
+      expect(sample.error).toBeLessThan(1e-5);
+    }
+    for (const index of [0, 1, 2]) {
+      const bends = samples.map(sample => sample.bends[index]!);
+      expect(Math.max(...bends) - Math.min(...bends)).toBeGreaterThan(0.001);
+    }
+  }
+}
+
 test("dois jogadores entram em lados opostos, movimentam e encerram sem falso erro", async ({ browser, baseURL }) => {
   const hostPage = await browser.newPage();
   const guestPage = await browser.newPage();
@@ -286,6 +323,11 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     await expect(hostPage.getByRole("button", { name: "Ajuda: como jogar" })).toBeVisible();
     await expect(hostPage.locator(".power-hud").getByRole("progressbar", { name: "Stamina" })).toBeVisible();
     await expect(hostPage.locator(".power-hud")).not.toContainText("Energia");
+    await expect(hostPage.locator(".power-row")).toHaveCSS("column-gap", "14px");
+    expect(await hostPage.locator(".power-hud").evaluate(hud =>
+      [...hud.querySelectorAll(".power-face")].every(icon =>
+        icon.getBoundingClientRect().left >= hud.getBoundingClientRect().left &&
+        icon.getBoundingClientRect().right <= hud.getBoundingClientRect().right))).toBe(true);
     await hostPage.getByRole("button", { name: "Ajuda: como jogar" }).click();
     const controlsDialog = hostPage.getByRole("dialog", { name: "Controles" });
     await expect(controlsDialog).toBeVisible();
@@ -324,20 +366,17 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     await expect(hostPage.getByTestId("online-player-colors")).toHaveText("player1:red|player2:blue");
     await expect(guestPage.getByTestId("online-player-colors")).toHaveText("player1:red|player2:blue");
 
+    await expect(hostPage.locator(".serve-notice")).toContainText("Seu saque");
+    await expect(guestPage.locator(".serve-notice")).toContainText("Saque de");
     await hostPage.keyboard.down("w");
-    await expect.poll(async () => {
-      const snapshot = await readPositions(hostPage);
-      return Number(snapshot?.match(/player1:[^,]+,([^|]+)/)?.[1]);
-    }, { timeout: 15_000 }).toBeLessThan(z1);
+    await hostPage.keyboard.press("Space");
+    await hostPage.waitForTimeout(300);
+    expect(await readPositions(hostPage)).toBe(hostStart);
+    expect(await readPositions(guestPage)).toBe(hostStart);
+    await expect(hostPage.getByTestId("online-player-heights")).toContainText("player1:0.00");
     await hostPage.keyboard.up("w");
-    await hostPage.evaluate(() => window.dispatchEvent(new Event("blur")));
-    await hostPage.waitForTimeout(150);
-    const stoppedAt = Number((await readPositions(hostPage))?.match(/player1:[^,]+,([^|]+)/)?.[1]);
-    await hostPage.waitForTimeout(250);
-    const stoppedAfter = Number((await readPositions(hostPage))?.match(/player1:[^,]+,([^|]+)/)?.[1]);
-    expect(Math.abs(stoppedAfter - stoppedAt)).toBeLessThan(0.05);
 
-    await guestPage.keyboard.down("w");
+    await walkOneStride(guestPage, hostPage);
     await expect.poll(async () => {
       const snapshot = await readPositions(guestPage);
       return Number(snapshot?.match(/player2:[^,]+,([^|]+)/)?.[1]);
@@ -363,21 +402,21 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
       });
     }, { timeout: 15_000 }).toBe(true);
 
-    const stamina = hostPage.getByRole("progressbar", { name: "Stamina" });
+    const stamina = guestPage.getByRole("progressbar", { name: "Stamina" });
     const beforeJump = Number(await stamina.getAttribute("aria-valuenow"));
     // Observe both clients and the HUD together. Stamina recovers in just 800 ms.
-    const seeHostJump = (page: Page) => page.waitForFunction(() => {
+    const seeReceiverJump = (page: Page) => page.waitForFunction(() => {
       const heights = document.querySelector('[data-testid="online-player-heights"]')?.textContent;
-      return Number(heights?.match(/player1:([0-9.]+)/)?.[1]) > 0.2;
+      return Number(heights?.match(/player2:([0-9.]+)/)?.[1]) > 0.2;
     }, undefined, { polling: 20, timeout: 10_000 });
     await Promise.all([
-      seeHostJump(hostPage),
-      seeHostJump(guestPage),
-      hostPage.waitForFunction(previous => {
+      seeReceiverJump(hostPage),
+      seeReceiverJump(guestPage),
+      guestPage.waitForFunction(previous => {
         const value = document.querySelector(".power-hud [role=progressbar]")?.getAttribute("aria-valuenow");
         return value != null && Number(value) < previous;
       }, beforeJump, { polling: 20, timeout: 10_000 }),
-      hostPage.keyboard.press("Space"),
+      guestPage.keyboard.press("Space"),
     ]);
 
     await guestPage.keyboard.press("1");
@@ -396,11 +435,14 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     await expect(hostPage.locator(".online-match-screen")).not.toHaveClass(/is-time-slow/);
     await expect.poll(() => readScore(hostPage)).toEqual(scoreBeforeReload);
     await expect.poll(async () => Number(await guestPage.locator(".power-hud [role=progressbar]").getAttribute("aria-valuenow"))).toBe(100);
-    await guestPage.keyboard.down("w");
+    await walkOneStride(guestPage, hostPage);
     await expect.poll(guestZ).toBeGreaterThan(z2);
     await guestPage.keyboard.up("w");
     await guestPage.getByRole("button", { name: "Sair da partida" }).click();
     await expect(guestPage.getByRole("alertdialog")).toHaveCount(0);
+    await expect(hostPage.getByRole("alertdialog", { name: "Partida interrompida" })).toBeVisible();
+    await hostPage.getByRole("button", { name: "Voltar" }).click();
+    await expect(hostPage.locator(".online-match-screen")).toHaveCount(0);
     expect(guestErrors).toEqual([]);
   } finally {
     await Promise.all([hostPage.close(), guestPage.close()]);
@@ -595,6 +637,7 @@ test("ambiente multiplayer inicia após interação e termina ao sair da partida
       await hostPage.mouse.up();
     };
     await serve();
+    await expect(hostPage.locator(".online-hit-quality")).toContainText(/Contato (Perfeito|Bom).*%/);
     await expect(guestRoot).toHaveAttribute(strings, /^[01]$/);
     await expect(guestRoot).toHaveAttribute(swerve, /^[01]$/);
     for (const client of [root, guestRoot]) await expect(client).toHaveAttribute(surprise, /^[01]$/);

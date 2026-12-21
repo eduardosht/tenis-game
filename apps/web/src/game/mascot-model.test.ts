@@ -11,6 +11,9 @@ import {
   createWristbandGeometry,
   beanEyePose,
   createMascotFingers,
+  createTrainingFreeFingers,
+  createTrainingGrip,
+  TRAINING_GRIP_YAW,
   createMascotPalmGeometry,
 } from "./mascot-model.js";
 
@@ -169,6 +172,77 @@ describe("rounded mascot model geometry", () => {
     expect(boxes[4]!.min.z).toBeLessThan(boxes[0]!.min.z);
   });
 
+  it("opposes a raised thumb to the index and staggers the curled fingertips", () => {
+    const { palm, fingers } = createTrainingGrip();
+    geometries.push(palm, ...fingers);
+    const tips = fingers.map(finger => {
+      const points = finger.rotateY(-TRAINING_GRIP_YAW).getAttribute("position");
+      const base = new THREE.Vector3().fromBufferAttribute(points, 0);
+      const tip = new THREE.Vector3().fromBufferAttribute(points, points.count - 1);
+      expect(base.z).toBeGreaterThan(0.04);
+      expect(tip.z).toBeLessThan(-0.035);
+      return tip;
+    });
+    const [index, middle, ring, little, thumb] = tips;
+    expect(thumb!.y).toBeGreaterThan(middle!.y);
+    expect(thumb!.y).toBeLessThanOrEqual(index!.y);
+    expect(thumb!.distanceTo(index!)).toBeLessThan(0.012);
+    expect(thumb!.distanceTo(little!)).toBeGreaterThan(0.1);
+    expect(middle!.x).toBeLessThan(ring!.x);
+    expect(ring!.x).toBeLessThan(little!.x - 0.008);
+    expect(middle!.x).toBeLessThan(index!.x - 0.012);
+  });
+
+  it("tapers the training fingers from the middle to the little finger", () => {
+    const { palm, fingers } = createTrainingGrip();
+    geometries.push(palm, ...fingers);
+    const widths = fingers.map(diameter);
+    expect(widths[0]).toBeLessThan(widths[1]!);
+    expect(widths[2]).toBeLessThan(widths[1]!);
+    expect(widths[3]).toBeLessThan(widths[2]! * 0.9);
+    expect(widths[3]).toBeGreaterThan(widths[1]! * 0.7);
+    expect(widths[4]).toBeGreaterThan(widths[1]!);
+  });
+
+  it("keeps each digit and palm in contact with the wrapped handle while clearing its core", () => {
+    const { palm, fingers } = createTrainingGrip();
+    geometries.push(palm, ...fingers);
+    for (const part of [palm, ...fingers]) {
+      const points = part.getAttribute("position");
+      let nearest = Infinity;
+      for (let i = 0; i < points.count; i++) {
+        nearest = Math.min(nearest, Math.hypot(points.getX(i), points.getZ(i)));
+      }
+      // The octagonal handle has a local radius of about 0.023–0.025 at training scale.
+      expect(nearest).toBeGreaterThan(0.02);
+      expect(nearest).toBeLessThan(0.023);
+    }
+  });
+
+  it("closes the training grip around the handle from index to little finger", () => {
+    const { palm, fingers } = createTrainingGrip();
+    geometries.push(palm, ...fingers);
+    expect(fingers).toHaveLength(5);
+    const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const parts = [palm, ...fingers].map(g => new THREE.Mesh(g, material));
+    const ray = new THREE.Raycaster();
+    // The back stays closed, but a strip of tape is visible under the thumb.
+    for (const y of [-0.025, 0, 0.025, 0.05, 0.075, 0.105, 0.13]) {
+      for (let i = -3; i <= 6; i++) {
+        const angle = TRAINING_GRIP_YAW + i * Math.PI / 12;
+        ray.set(new THREE.Vector3(0, y, 0), new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)));
+        const hits = ray.intersectObjects(parts);
+        expect(hits.at(-1)?.distance).toBeGreaterThan(0.05);
+      }
+      if (y <= 0.05) {
+        const angle = TRAINING_GRIP_YAW + Math.PI + 0.5;
+        ray.set(new THREE.Vector3(0, y, 0), new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)));
+        expect(ray.intersectObjects(parts)).toHaveLength(0);
+      }
+    }
+    material.dispose();
+  });
+
   it("creates a wraparound headband and rounded tennis shoe proportions", () => {
     const headband = bounds(createBeanHeadbandGeometry());
     const shoe = bounds(createBeanShoeGeometry());
@@ -199,4 +273,51 @@ describe("rounded mascot model geometry", () => {
       expect(new Set(edges.values())).toEqual(new Set([2]));
     }
   });
+});
+
+it("curls the left fingertips towards the palm and brings the thumb across the index", () => {
+  const open = createMascotFingers("left");
+  const bent = createMascotFingers("left", 0.5);
+  const closed = createMascotFingers("left", 1);
+  geometries.push(...open, ...bent, ...closed);
+  const center = new THREE.Vector3(0, -0.077, -0.032);
+  const tip = (finger: THREE.BufferGeometry) => {
+    const p = finger.getAttribute("position");
+    return new THREE.Vector3().fromBufferAttribute(p, p.count - 1);
+  };
+  expect(closed).toHaveLength(5);
+  for (const [i, finger] of closed.entries()) {
+    const start = open[i]!;
+    for (const pose of [bent[i]!, finger]) {
+      expect(pose.index!.array).toEqual(start.index!.array);
+      for (const name of ["position", "normal"]) {
+        expect(pose.getAttribute(name).count).toBe(start.getAttribute(name).count);
+        expect(Array.from(pose.getAttribute(name).array).every(Number.isFinite)).toBe(true);
+      }
+      const root = new THREE.Vector3().fromBufferAttribute(pose.getAttribute("position"), 0);
+      expect(root.distanceTo(new THREE.Vector3().fromBufferAttribute(start.getAttribute("position"), 0))).toBeLessThan(1e-6);
+    }
+    const closedTip = tip(finger);
+    expect(closedTip.distanceTo(center)).toBeLessThan(tip(start).distanceTo(center) - 0.035);
+    expect(closedTip.z).toBeLessThan(-0.05);
+    if (i < 4) expect(closedTip.y).toBeGreaterThan(tip(bent[i]!).y);
+  }
+  expect(tip(closed[4]!).x).toBeGreaterThan(tip(closed[0]!).x);
+  expect(tip(closed[4]!).z).toBeLessThan(tip(closed[0]!).z);
+});
+
+it("binds bent and closed positions and normals to all five free fingers", () => {
+  const fingers = createTrainingFreeFingers();
+  geometries.push(...fingers);
+  expect(fingers).toHaveLength(5);
+  for (const finger of fingers) {
+    for (const attribute of ["position", "normal"] as const) {
+      const targets = finger.morphAttributes[attribute]!;
+      expect(targets).toHaveLength(2);
+      for (const target of targets) {
+        expect(target.count).toBe(finger.getAttribute(attribute).count);
+        expect(Array.from(target.array).every(Number.isFinite)).toBe(true);
+      }
+    }
+  }
 });

@@ -1,0 +1,101 @@
+.online-match-screen :is(.serve-notice, .sync-notice, .online-hit-quality, .online-ball-event) {
+  position: absolute;
+  z-index: 10;
+  top: clamp(22px, 4vh, 46px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  pointer-events: none;
+  padding: 8px 15px;
+  min-height: 44px;
+  color: #fffef4;
+  background: #0b3434f5;
+  border: 1px solid #ffffff59;
+  border-radius: 16px;
+  box-shadow: 0 4px 0 #072625, 0 9px 22px #122e354d;
+  font: 800 clamp(.85rem, 1.4vw, 1.16rem)/1.2 var(--font-ui);
+  white-space: nowrap;
+  letter-spacing: -.015em;
+  text-shadow: none;
+}
+.serve-notice strong { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; }
+.serve-notice span:last-child { padding: 5px 8px; border-radius: 8px; background: #d7f63e; color: #133a30; font-size: .85em; }
+.serve-ball {
+  width: 22px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: rotate(35deg);
+  background: radial-gradient(ellipse 70% 85% at -30% center, transparent 90%, white 92% 100%, transparent 103%),
+              radial-gradient(ellipse 70% 85% at 130% center, transparent 90%, white 92% 100%, transparent 103%),
+              radial-gradient(circle at 40% 24%, #f7ff81, #c1ed12 58%, #79ac13);
+  box-shadow: 0 0 12px #d6fb4866;
+}
+.online-match-screen :is(.online-hit-quality, .online-ball-event) {
+  --signal: #dd263e;
+  --glow: #ff5b5b;
+  background: linear-gradient(165deg, var(--signal), #901633);
+  box-shadow: 0 3px 0 #531425, 0 0 21px color-mix(in srgb, var(--glow) 65%, transparent);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  animation: match-feedback-in 1.2s ease-out both;
+}
+.online-match-screen :is(.online-hit-quality.is-perfect, .online-hit-quality.is-good, .online-ball-event.is-success) {
+  --signal: #06985b;
+  --glow: #65ff95;
+  background: linear-gradient(165deg, var(--signal), #005234);
+  box-shadow: 0 3px 0 #043527, 0 0 22px #57f59888;
+}
+.online-match-screen :is(.online-hit-quality,.online-ball-event) b {
+  background: #fffef4;
+  color: var(--signal);
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+:is(.online-hit-quality,.online-ball-event) small { font-size: .8em; font-weight: 700; text-transform: none; letter-spacing: 0; border-left: 1px solid #ffffff70; padding-left: 11px; }
+.online-match-screen .online-ball-event { top: max(15%, 86px); }
+.online-match-screen .sync-notice { top: max(17%, 86px); min-height: 32px; font-size: .85rem; }
+.online-match-screen .online-charge-readout {
+  width: clamp(74px, 11vh, 105px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 5px;
+  border: 2px solid #fffcec;
+  background: #092c3bdb;
+  box-shadow: 0 5px 14px #0820207a;
+}
+.online-match-screen .online-charge-ring {
+  width: 100%;
+  height: 100%;
+  mask: radial-gradient(circle, transparent 47%, #000 49%);
+}
+.online-charge-readout::after {
+  content: "";
+  grid-area: 1 / 1;
+  border-radius: 50%;
+  width: 61%;
+  height: 61%;
+  background: repeating-conic-gradient(#fffdf0d9 0deg 4deg, transparent 4deg 36deg);
+  mask: radial-gradient(circle, transparent 56%, #000 57%);
+}
+.serve-notice small { padding-left: 10px; border-left: 1px solid #ffffff59; color: #efffa8; }
+@keyframes match-feedback-in {
+  0% { opacity: 0; scale: .78; }
+  16% { opacity: 1; scale: 1.06; }
+  24%, 83% { opacity: 1; scale: 1; }
+  100% { opacity: 0; }
+}
+@media (max-width: 780px) {
+  .online-match-screen :is(.serve-notice,.online-hit-quality) { top: 108px; }
+  .online-match-screen :is(.online-ball-event,.sync-notice) { top: 160px; }
+  .online-match-screen :is(.serve-notice,.online-hit-quality,.online-ball-event) { gap: 6px; padding-inline: 10px; font-size: .78rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .online-match-screen :is(.online-hit-quality,.online-ball-event) { animation-timing-function: steps(1,end); animation-name: match-feedback-still; }
+}
+@keyframes match-feedback-still { from { opacity: 1; } to { opacity: 0; } }

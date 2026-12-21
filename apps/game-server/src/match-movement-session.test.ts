@@ -8,6 +8,24 @@ const participants = [
 ];
 
 describe("MatchMovementSession", () => {
+  it("locks only the server, preserves aim, and mirrors the stance after changing ends", () => {
+    const session = new MatchMovementSession(participants);
+    const aim = { x: -1, z: -4 };
+    session.holdForServe("player1", "deuce");
+    const start = session.getPlayerSnapshot("host")!;
+    for (const { sessionId } of participants) {
+      session.acceptInput(sessionId, { action: "move", seq: 1, tick: 0, direction: { x: 1, z: 0 }, sprint: true, aim }, 10);
+    }
+    session.holdForServe("player1", "deuce");
+    session.step(20);
+    expect(session.getPlayerSnapshot("host")).toMatchObject({ position: start.position, aim, stamina: start.stamina, sprinting: false });
+    expect(session.getPlayerSnapshot("guest")!.position.x).toBeLessThan(0);
+    session.endsSwapped = true;
+    session.holdForServe("player2", "ad");
+    expect(session.getPlayerSnapshot("guest")!.position.x).toBeLessThan(0);
+    expect(session.getPlayerSnapshot("guest")!.position.z).toBeGreaterThan(0);
+  });
+
   it("spends shared stamina only when the full power cost is available", () => {
     const session = new MatchMovementSession(participants);
     const maxStamina = trainingDefaults.player.staminaMax;

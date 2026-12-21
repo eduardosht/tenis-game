@@ -12,11 +12,11 @@
 
 ## Abertura do site (UX-036)
 
-A abertura usa a quadra, os modelos e os sons do projeto em onze planos animados sem HUD. Sete golpes alternam entre os Beans. A câmera acompanha a curva do saque e o deslocamento elétrico de Flash Dash. Um plano aberto mostra a troca sobre a rede. A bola de Poison Shot deixa um rastro violeta. O relógio de Time Slow desacelera a ação antes da defesa com Recovery e da sequência de voleio e smash. A percussão acompanha os contatos.
+A abertura usa a quadra, os modelos e os sons do projeto em doze planos animados sem HUD. A câmera desce da arquibancada para o sacador. Sete golpes alternam entre os Beans. A câmera acompanha a curva do saque e o deslocamento elétrico de Flash Dash. Um plano aberto mostra a troca sobre a rede. A bola de Poison Shot deixa um rastro violeta. O relógio de Time Slow desacelera a ação antes da defesa com Recovery e da sequência de voleio e smash. Cordas, metais e percussão sintetizados a 150 bpm acompanham os contatos, com uma pausa rítmica no Time Slow. A trilha é exclusiva da abertura.
 
-O filme dura 8,6 segundos a 30 quadros por segundo. A página escolhe um único WebM conforme a orientação inicial. Os cortes horizontal e vertical usam enquadramentos próprios. O carregamento usa a bola verde-limão e o título sobre fundo verde-escuro. No último golpe, a bola avança até preencher a tela e a luz do impacto se dissolve em 500 ms sobre o menu interativo. O vídeo termina sem cartela de título.
+O filme dura 9,6 segundos a 60 quadros por segundo. A página baixa integralmente um único WebM conforme a orientação inicial e prepara a imagem do menu em paralelo. Os cortes horizontal e vertical usam enquadramentos próprios. O carregamento usa a bola verde-limão e o título sobre fundo verde-escuro, barra de progresso e percentual quando o tamanho da resposta é conhecido. Desde a espera, o usuário pode ativar o som ou pular. No último golpe, o Bean comprime as pernas, impulsiona o corpo e alterna a extensão dos pés no ar. A câmera se aproxima no contato e abre espaço para a continuação do golpe. A bola avança até preencher a tela e a luz do impacto se dissolve em 500 ms sobre o menu interativo. O vídeo termina sem cartela de título.
 
-A abertura aparece ao carregar a página inicial. Convites, reconexões por link e a preferência por movimento reduzido dispensam o vídeo. Voltar ao menu ou iniciar uma partida não repete a execução (UX-015).
+A abertura aparece a cada acesso e recarga da página inicial, mesmo após ter sido pulada. A bola completa um ciclo de 1,3 segundo enquanto o corte é carregado. Isso permite ativar o áudio antes do saque em acessos com cache. Pular interrompe a espera imediatamente. Convites, reconexões por link e a preferência por movimento reduzido dispensam o vídeo. Voltar ao menu ou iniciar uma partida não repete a execução (UX-015).
 
 ## Regras visuais
 
@@ -31,6 +31,13 @@ A abertura aparece ao carregar a página inicial. Convites, reconexões por link
 - Rede compartilhada entre treino, lobby e partida: grade quadrada fina em verde-carvão com transparência, fita superior marfim e postes claros, evitando a malha triangular escura que competia com a bola.
 - Priorizar silhuetas legíveis, formas arredondadas e detalhes em escala coerente. Geometria decorativa não pode competir com bola, jogador, linhas ou HUD.
 - Criar assets próprios ou proceduralmente. As referências do usuário são guias de direção e não devem ser incorporadas como conteúdo do produto.
+
+### Saibro e arquibancada (ART-011)
+
+- Variar a granulação do saibro com rastros de manutenção e desgaste nas linhas de fundo. Preservar o contraste das linhas, da bola e dos jogadores. As marcas no piso são parte da textura.
+- Separar as fileiras com corredores, escadas e corrimãos. Variar as roupas, os cabelos e os rostos da torcida. Usar formas arredondadas compatíveis com os Beans, com mais detalhes nas primeiras filas.
+- No repouso, cada pessoa varia sutilmente a postura em ritmo próprio. Durante o murmúrio, poucas pessoas por vez se viram e conversam. Suavizar os picos de áudio antes de aplicá-los às poses. Reservar gestos amplos para as reações da torcida. No espanto, variar as sobrancelhas, a boca e as mãos. Nas palmas, variar o ritmo individual e acompanhar a intensidade e a duração da comemoração do jogo.
+- Com movimento reduzido ou fora da arena ativa, manter as poses em repouso. Ao silenciar tudo, cessam as conversas animadas e permanecem os gestos que sinalizam os lances.
 
 ### Cor
 
@@ -62,14 +69,17 @@ Os valores acima são tokens de implementação definidos pelo brief desta taref
 
 **Habilidades na sala de espera (UX-013).** Os cinco ícones formam uma linha logo abaixo do texto da seção. Cada um mostra nome e tecla. Ao selecionar um poder, o jogador vê um modal verde escuro com ícone, título, custo, recarga e descrição. Abaixo do texto, um vídeo curto em 16:9 demonstra o efeito na quadra. Os clipes usam a arena e os personagens do jogo. Com movimento reduzido, a reprodução depende de uma ação do jogador. Na base do modal, cinco keycaps numéricas com os ícones permitem alternar a demonstração sem fechar. Antes da prontidão, arrastar um atalho ou usar seta esquerda/direita reordena os poderes no próprio modal; essa fileira não tem rótulo visível.
 
-- **Home:** uma imagem de fundo original da arena e dos Beans; marca esportiva e navegação com "Jogar online" como ação primária e "Treino" como secundária. Estrutura de menu de jogo, sem seção de marketing ou formulário longo.
-- **Criar partida:** imagem de fundo de duelo e configurações; seletores segmentados; convite só aparece após criar a sala.
-- **Entrar por convite:** imagem de fundo de encontro amistoso; foco em nick, estado da sala e prontidão do convidado; não mostrar configuração de anfitrião.
+- **Menu principal.** A ilustração original do Bean e da bola fica sobre uma quadra sem jogadores. O movimento do ponteiro desloca as camadas em profundidades diferentes. A bola gira e se desloca mais que o Bean, e a arena se move menos. O título e as ações permanecem legíveis e fixos após a entrada. Preservar “Jogar online” como ação primária e “Treino” como secundária. Em retrato, manter o personagem e a bola visíveis entre o título e os controles.
+- **Criar partida.** Usar a arte de duelo. A quadra com o adversário se desloca menos que o Bean azul, e a bola em voo gira e acompanha o ponteiro com maior amplitude. Manter os campos estáveis e o convite disponível somente após a criação.
+- **Entrar por convite.** Manter as raquetes em contato durante o cumprimento. Os traços sobre o encontro pulsam e a bola rola pelo saibro. O link direto pede apenas o nick. Na entrada manual, exibir também o campo para código ou link.
+- **Ações do menu e das salas.** Usar verde-limão para a ação principal e creme para a secundária, com luz superior e borda inferior. Ao passar o mouse, elevar a face do botão. Ao pressionar, aproximá-la da borda. Manter foco visível e evitar movimento de controles desabilitados. Respeitar a redução de animações do jogo e do sistema. Se a quadra em camadas falhar, preservar a arte original.
 - **Lobby:** usar arte contextual no palco visual, configuração e escolha de personagem integradas à interface, estado de prontidão bilateral e convite evidente. No seletor de cor, ocupar toda a largura disponível; exibir somente uma miniatura 3D do Bean escolhido em rotação de 360° e amostras compactas de azul/vermelho dispostas verticalmente ao lado; a miniatura reflete imediatamente a cor selecionada e respeita movimento reduzido.
-- **Treino/partida:** quadra ocupa o palco. Câmera fixa, elevada e central atrás do jogador local; personagem no terço inferior, rede perto do meio, adversário e as duas metades da quadra visíveis. No lado oposto, inverter a câmera para conservar essa leitura. HUD e painéis flutuam sobre a cena com fundo opaco o suficiente para leitura; placar/estatísticas no topo, poderes centralizados na parte inferior com Stamina logo acima e botão de ajuda no canto inferior direito, ajustes em painel lateral recolhível.
+- **Treino/partida:** quadra ocupa o palco. Câmera fixa, elevada e central atrás do jogador local; personagem no terço inferior, rede perto do meio, adversário e as duas metades da quadra visíveis. No lado oposto, inverter a câmera para conservar essa leitura. No treino, usar o estado da simulação sem título e manter apenas o símbolo gráfico da marca nas placas. O painel de poderes tem fundo verde translúcido, com respiro entre os cinco ícones e rótulos de alto contraste. Manter placar/estatísticas no topo, poderes centralizados na parte inferior com Stamina logo acima e botão de ajuda no canto inferior direito, ajustes em painel lateral recolhível.
 - **Preset atual da câmera:** posição `[0, 7.8, 25.5]`, alvo `[0, 0.9, 2.4]`, campo de visão de 34°. O sinal do eixo longitudinal se inverte para o lado oposto. É um ponto de partida visual; revisar cortes em 16:9 e telas estreitas antes de fixar o aceite.
 
 ## Movimento e transições
+
+- No menu, limitar o movimento contínuo à cena. Usar a sombra e pequenas partículas de saibro para acompanhar a passada. Na entrada, revelar o sublinhado e as duas ações em sequência. Responder ao foco de teclado e ao ponteiro. Pausar a cena durante a abertura, nas opções e enquanto a página estiver oculta. Com redução de movimento, manter a cena estática.
 
 - Transições de entrada/saída comunicam mudança de tela com deslocamento curto, fade e resposta do botão; transferem o foco programático ao novo palco e não travam input de volta nem bloqueiam o canvas por duração longa. A cena de home/lobby pode ter movimento ocioso discreto; respeitar `prefers-reduced-motion`.
 - Alvo inicial recomendado: 140–220 ms para feedback de controle e 220–360 ms para mudança de tela. Usar `prefers-reduced-motion` e respeitar o padrão já existente do app.

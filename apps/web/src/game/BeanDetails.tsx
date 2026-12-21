@@ -8,6 +8,8 @@ import {
   createBeanFaceGeometry,
   createBeanFaceRimGeometry,
   createWristbandGeometry,
+  createTrainingGrip,
+  createTrainingFreeFingers,
   createMascotFingers,
   createMascotPalmGeometry,
 } from "./mascot-model";
@@ -70,10 +72,18 @@ export function BeanFace({ color, ball }: { color: string; ball?: RefObject<THRE
   );
 }
 
-export function BeanHand({ color, side }: { color: string; side: HandSide }) {
+export function BeanHand({ color, side, trainingGrip = false, freeFingers }: {
+  color: string;
+  side: HandSide;
+  trainingGrip?: boolean;
+  freeFingers?: RefObject<THREE.Mesh | null>[];
+}) {
   const gripping = side === "right";
-  const palm = useMemo(() => createMascotPalmGeometry(side), [side]);
-  const fingers = useMemo(() => createMascotFingers(side), [side]);
+  const { palm, fingers } = useMemo(() => {
+    if (side === "right" && trainingGrip) return createTrainingGrip();
+    const fingers = side === "left" && freeFingers ? createTrainingFreeFingers() : createMascotFingers(side);
+    return { palm: createMascotPalmGeometry(side), fingers };
+  }, [side, trainingGrip, freeFingers]);
   const material = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.44 }), [color]);
 
   useEffect(() => () => {
@@ -86,8 +96,8 @@ export function BeanHand({ color, side }: { color: string; side: HandSide }) {
     <group name={`mascot-${side}-hand`}>
       <mesh name={gripping ? "mascot-grip-palm" : "mascot-palm"} geometry={palm} material={material} castShadow />
       {fingers.map((geometry, index) => (
-        <mesh key={index} name={gripping ? "mascot-grip-finger" : "mascot-finger"}
-          geometry={geometry} material={material} castShadow />
+        <mesh key={index} ref={freeFingers?.[index]} name={gripping ? "mascot-grip-finger" : "mascot-finger"}
+          args={[geometry, material]} castShadow />
       ))}
     </group>
   );

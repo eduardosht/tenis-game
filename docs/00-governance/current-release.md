@@ -1,12 +1,22 @@
 # Estado da versão atual
 
-**Atualizado em 20/12/2026.** A [PR #9](https://github.com/eduardosht/tenis-game/pull/9) foi integrada à `main` como `fb3c35fe672a77705886866ce01ddd98cded9e87` e publicada em 20/12/2026 na HostGator como release `20261220140841`.
+**Atualizado em 21/12/2026, horário de Brasília.** O [Tennis Duel](https://tennis.wezoa.com.br/) está no release `20261221213024` (UTC). Foram publicados o saque online, os indicadores de força e resultado, os modais e as correções de sincronização. O servidor usa a compilação local do jogo com as alterações em `match-room` e `match-movement-session`. O checkout da VPS continua em `fb3c35f`. [Evidências e reversão](../08-planning/e2e-validation.md#publicação-20261221213024).
 
-## Decisão do responsável
+A publicação usou a árvore local de `codex/bean-forehand` sobre `fcc082c`. Ainda é preciso integrar essas alterações à `main` antes de recompilar o servidor ou o site a partir do Git. As fontes locais usadas na compilação foram arquivadas em `coverage/publicacao-20261221213024/fontes-20261221213024.tar.gz`.
+
+## Publicações anteriores do frontend
+
+O responsável aprovou e o [site do Tennis Duel](https://tennis.wezoa.com.br/) recebeu o release estático `20261221005046` (ID em UTC). Foram publicados o novo smash da abertura, a suavização dos movimentos da torcida, o treino sem o título e a nova barra de poderes. O servidor permaneceu ativo em `fb3c35f`. [Validação em produção](../08-planning/e2e-validation.md#publicação-20261221005046).
+
+Após aprovação do responsável, o [site do Tennis Duel](https://tennis.wezoa.com.br/) passou a servir o release estático `20261221002704` (ID em UTC). Inclui a abertura a 60 fps, as melhorias visuais dos jogadores e da quadra, a paralaxe do menu e das salas e as novas respostas dos botões. O servidor permanece ativo em `fb3c35f`, sem reinicialização. [Validação em produção](../08-planning/e2e-validation.md#publicação-20261221002704).
+
+A [PR #9](https://github.com/eduardosht/tenis-game/pull/9) foi integrada à `main` como `fb3c35fe672a77705886866ce01ddd98cded9e87` e publicada em 20/12/2026 na HostGator como release `20261220140841`.
+
+### Decisão do responsável
 
 O responsável aprovou a publicação após a revisão do tema claro dos avisos de erro. O rebrand permanece concluído.
 
-## Trabalho publicado nesta revisão
+### Trabalho publicado na PR #9
 
 O jogo recebeu salto online, cores sincronizadas, confirmação do convidado e cinco poderes equipados com demonstrações e atalhos reordenáveis. A abertura animada, a modelagem dos personagens, a música do menu e do lobby, os efeitos de partida e de navegação e os novos avisos de erro estão em produção. A simulação e a Stamina continuam sob autoridade do servidor.
 
@@ -27,7 +37,7 @@ Em 19/12/2026, a PR #7 passou no [CI #54](https://github.com/eduardosht/tenis-ga
 
 ## Implantação
 
-O servidor está ativo no commit `fb3c35fe672a77705886866ce01ddd98cded9e87`. O site público entregou o mesmo `index.html` do release `20261220140841`. Os arquivos públicos da abertura nas duas orientações, da música do menu e do ambiente da arena coincidiram com os originais verificados por SHA-256.
+O servidor está ativo no commit `fb3c35fe672a77705886866ce01ddd98cded9e87`. O site público entregou o mesmo `index.html` do release `20261221005046`. Os arquivos públicos da abertura nas duas orientações, da música do menu e do ambiente da arena coincidiram com os originais verificados por SHA-256.
 
 ### Publicações anteriores
 

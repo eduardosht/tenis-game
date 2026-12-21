@@ -269,10 +269,8 @@ export function createMascotPalmGeometry(side: HandSide) {
 type Point = [number, number, number];
 
 /** Sweep a tapered, closed fingertip along a bent knuckle path. */
-function roundedDigit(path: Point[], radius: number, taper = 0.18) {
+function roundedDigit(path: Point[], radius: number, taper = 0.18, rings = 24, sides = 16) {
   const curve = new THREE.CatmullRomCurve3(path.map(point => new THREE.Vector3(...point)));
-  const rings = 24;
-  const sides = 16;
   const capLength = radius / curve.getLength();
   const frames = curve.computeFrenetFrames(4 * rings, false);
   const digit = new THREE.SphereGeometry(1, sides, rings);
@@ -313,26 +311,35 @@ function roundedDigit(path: Point[], radius: number, taper = 0.18) {
 }
 
 /** Index through little finger, then the opposing thumb. */
-export function createMascotFingers(side: HandSide) {
+export function createMascotFingers(side: HandSide, curl = 0) {
   if (side === "left") {
-    // In the resting pose the palm faces -Z and the fingertips point down.
-    // The little finger curls more than the index as the hand relaxes.
+    // The palm faces -Z. Keep each root fixed while the pads travel in
+    // an arc around the knuckles, then bring the thumb across the index.
+    const t = THREE.MathUtils.clamp(curl, 0, 1);
+    const bend = Math.sin(Math.PI * t);
+    const mix = (open: number, closed: number) => THREE.MathUtils.lerp(open, closed, t);
     const fingers = [
-      { x: -0.067, length: 0.234, curl: 0.036, radius: 0.027 },
-      { x: -0.02, length: 0.252, curl: 0.045, radius: 0.028 },
-      { x: 0.028, length: 0.233, curl: 0.055, radius: 0.026 },
-      { x: 0.071, length: 0.199, curl: 0.061, radius: 0.022 },
-    ].map(({ x, length, curl, radius }) => roundedDigit([
-      [x * 0.81, -0.067, 0.01],
-      [x, -0.119, 0.009],
-      [x * 1.05, -length * 0.73, 0.001],
-      [x * 1.08, -length * 0.91, -curl * 0.45],
-      [x * 1.06, -length, -curl],
-    ], radius));
+      { x: -0.067, length: 0.234, depth: 0.036, radius: 0.027, tip: -0.104 },
+      { x: -0.02, length: 0.252, depth: 0.045, radius: 0.028, tip: -0.079 },
+      { x: 0.028, length: 0.233, depth: 0.055, radius: 0.026, tip: -0.078 },
+      { x: 0.071, length: 0.199, depth: 0.061, radius: 0.022, tip: -0.092 },
+    ].map(({ x, length, depth, radius, tip }) => {
+      const scale = length / 0.252;
+      return roundedDigit([
+        [x * 0.81, -0.067, 0.01],
+        [x, -0.119, 0.009],
+        [x * mix(1.05, 1), mix(-length * 0.73, -0.12 - 0.053 * scale), mix(0.001, -0.018)],
+        [x * mix(1.08, 1), mix(-length * 0.91, -0.113 - 0.048 * scale),
+          mix(-depth * 0.45, -0.076 * scale) - 0.009 * bend],
+        [x * mix(1.06, 0.93), mix(-length, tip) - 0.023 * bend,
+          mix(-depth, -0.078 * scale) - 0.045 * scale * bend],
+      ], radius);
+    });
     fingers.push(roundedDigit([
       [-0.032, -0.032, -0.006], [-0.073, -0.057, -0.022],
-      [-0.101, -0.084, -0.044], [-0.122, -0.11, -0.063],
-      [-0.128, -0.143, -0.077],
+      [mix(-0.101, -0.098), -0.084, mix(-0.044, -0.069)],
+      [mix(-0.122, -0.077), -0.11, mix(-0.063, -0.109)],
+      [mix(-0.128, -0.015), mix(-0.143, -0.116), mix(-0.077, -0.111) - 0.018 * bend],
     ], 0.038, 0.34));
     return fingers;
   }
@@ -356,4 +363,96 @@ export function createMascotFingers(side: HandSide) {
     [-0.041, 0.083, -0.083], [0.024, 0.047, -0.086],
   ], 0.041, 0.28));
   return fingers;
+}
+
+/** Bake the half curl as well as the fist so the pads curve around the palm. */
+export function createTrainingFreeFingers() {
+  const fingers = createMascotFingers("left");
+  const normal = new THREE.Vector3(), knuckle = new THREE.Vector3();
+  // Shade the finger roots into the palm while retaining individual pads.
+  function blendRoots(finger: THREE.BufferGeometry) {
+    const positions = finger.getAttribute("position");
+    const normals = finger.getAttribute("normal");
+    for (let i = 0; i < positions.count; i++) {
+      const { x, y, z } = knuckle.fromBufferAttribute(positions, i);
+      const blend = THREE.MathUtils.smoothstep(y, -0.168, -0.098)
+        * THREE.MathUtils.smoothstep(z, -0.065, -0.009);
+      knuckle.set(x, y + 0.062, z * 2.6).normalize();
+      normal.fromBufferAttribute(normals, i).lerp(knuckle, blend).normalize();
+      normals.setXYZ(i, normal.x, normal.y, normal.z);
+    }
+  }
+  fingers.forEach(blendRoots);
+  for (const curl of [0.5, 1]) {
+    const targets = createMascotFingers("left", curl);
+    for (const [i, target] of targets.entries()) {
+      blendRoots(target);
+      const morphs = fingers[i]!.morphAttributes;
+      (morphs.position ??= []).push(target.getAttribute("position"));
+      (morphs.normal ??= []).push(target.getAttribute("normal"));
+      target.dispose();
+    }
+  }
+  return fingers;
+}
+
+// Inside the fleshy heel, leaving room for the forearm under the cuff.
+export const TRAINING_GRIP_WRIST = new THREE.Vector3(0.045, 0.054, 0.076);
+
+// Rotation about the shaft that brings the heel in line with the wrist.
+export const TRAINING_GRIP_YAW = 0.71;
+
+/** Closed right hand for the training player. The handle runs along local Y. */
+export function createTrainingGrip() {
+  // Cup the palm over the back of the handle. The thumb side is fuller.
+  const palm = new THREE.SphereGeometry(1, 48, 32);
+  const points = palm.getAttribute("position");
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
+    const width = 1 + 0.32 * y * y;
+    const side = x * width;
+    const heel = THREE.MathUtils.smoothstep(z, -0.8, 0.6);
+    const cup = (0.064 - 0.022 * side) * side * side;
+    points.setXYZ(i, 0.102 * side - 0.01 * heel, 0.053 + 0.102 * y,
+      0.084 + (0.062 + 0.031 * heel) * z * width - cup * (1 - heel));
+  }
+  palm.computeVertexNormals();
+
+  // From the strings towards the butt cap. Stagger the knuckles and
+  // shorten the return of the index and little finger around the tape.
+  const fingers = [
+    { y: 0.12, radius: 0.031, reach: 0.011, rise: 0.007 },
+    { y: 0.07, radius: 0.033, reach: -0.008, rise: 0 },
+    { y: 0.022, radius: 0.031, reach: -0.003, rise: -0.002 },
+    { y: -0.021, radius: 0.026, reach: 0.009, rise: -0.001 },
+  ].map(({ y, radius, reach, rise }) => {
+    const r = 0.02 + radius;
+    return roundedDigit([
+      [0.018, 0.01 + y * 0.8, 0.083], [r, 0.005 + y * 0.9, 0.048],
+      [r + 0.001, y, 0], [r * 0.82, y + rise, -0.033],
+      [reach, y + rise, -0.058],
+    ], radius, 0.1, 28, 24);
+  });
+  // The thumb rises from the opposite side, meeting the index at the tape.
+  fingers.push(roundedDigit([
+    [-0.024, 0.01, 0.071], [-0.065, 0.05, 0.022],
+    [-0.062, 0.088, -0.018], [-0.043, 0.115, -0.046],
+    [0.008, 0.124, -0.06],
+  ], 0.047, 0.34, 28, 24));
+
+  // Blend the knuckles into the back of the hand, keeping each pad distinct.
+  const normal = new THREE.Vector3(), back = new THREE.Vector3();
+  for (const part of [palm, ...fingers]) {
+    const positions = part.getAttribute("position");
+    const normals = part.getAttribute("normal");
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
+      const weight = THREE.MathUtils.smoothstep(z, -0.05, 0.021);
+      back.set(x, y - 0.053, z - 0.027).normalize();
+      normal.fromBufferAttribute(normals, i).lerp(back, weight).normalize();
+      normals.setXYZ(i, normal.x, normal.y, normal.z);
+    }
+    part.rotateY(TRAINING_GRIP_YAW);
+  }
+  return { palm, fingers };
 }

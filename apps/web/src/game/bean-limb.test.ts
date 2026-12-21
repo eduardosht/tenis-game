@@ -2,6 +2,28 @@ import { expect, it } from "vitest";
 import { Vector3 } from "three";
 import { createLimbGeometry, updateLimbGeometry, SIDES } from "./bean-limb";
 
+it("keeps the full curve and wrist tangent with half the radial samples for lobby and partner", () => {
+  const full = createLimbGeometry();
+  const compact = createLimbGeometry(true);
+  const tangents = [new Vector3(), new Vector3()];
+  for (const [i, geometry] of [full, compact].entries()) {
+    updateLimbGeometry(geometry, new Vector3(0, 0.5, 0), new Vector3(0.2, 0.3, -0.1),
+      new Vector3(0.3, 0.4, -0.4), "arm", tangents[i]);
+    expect(Array.from(geometry.getAttribute("normal").array).every(Number.isFinite)).toBe(true);
+  }
+  const a = full.getAttribute("position");
+  const b = compact.getAttribute("position");
+  expect(b.count * 2).toBe(a.count);
+  for (let i = 0; i < b.count; i++) {
+    expect(new Vector3().fromBufferAttribute(b, i).distanceTo(
+      new Vector3().fromBufferAttribute(a, i * 2),
+    )).toBeLessThan(1e-6);
+  }
+  expect(tangents[0]!.distanceTo(tangents[1]!)).toBeLessThan(1e-6);
+  full.dispose();
+  compact.dispose();
+});
+
 it("keeps a continuous indexed surface and finite normals even when joints coincide", () => {
   const geometry = createLimbGeometry();
   const positions = geometry.getAttribute("position");

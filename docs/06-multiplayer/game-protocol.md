@@ -1,5 +1,13 @@
 # Contratos multiplayer — RECOMMENDED
 
+## Saque e sincronização em operação desde 21/12/2026
+
+O cliente usa Colyseus sobre WebSocket seguro em produção. O contrato de sala permanece na versão 2. A simulação autoritativa roda a 60 Hz, com dois subpassos Rapier por tick. Patches públicos e atualizações privadas periódicas seguem a 30 Hz. A mensagem privada de contato `hitQuality` admite `chargeRatio` de 0 a 1 calculado pelo servidor. As faixas visuais do saque usam a porcentagem arredondada, fraco abaixo de 30%, médio entre 30% e 84%, forte a partir de 85%. O resultado do ponto segue a trajetória validada pelo servidor.
+
+Na fase `playing`, com `ballActive=false`, só o sacador permanece fixo. A mira e os números de sequência continuam atualizados. Movimento, corrida e salto do sacador ficam bloqueados até o lançamento. O quique na mão livre é apenas visual. A primeira falta permite outra tentativa. Ao encerrar o voo, o servidor limpa golpes e cargas pendentes antes de abrir uma nova janela de saque. Ao sair do intervalo, redefine a bola para `waiting`.
+
+O cliente exibe a bola com dois ticks de atraso e até 100 ms de extrapolação. O relógio visual não retrocede na mesma trajetória, a altura respeita o piso e a extrapolação acompanha Time Slow. Uma lacuna superior a 12 ticks reinicia o histórico. Após 180 ms sem amostra durante o voo, a tela sinaliza sincronização até chegar estado novo. O cliente não simula um resultado de ponto na ausência de dados.
+
 ## Estado implementado da partida - 2026-12-19
 
 Política de fase aplicada no servidor: movimento e cancelamento de carga são aceitos durante intervalos da partida; início/liberação de golpe e `jump` exigem um ponto em jogo; `ability` é validado no servidor conforme os recursos e o equipamento do jogador. O servidor executa o salto com gravidade e velocidade vertical configuradas, cobra a Stamina e replica a altura; `dive` permanece fora do recorte online.

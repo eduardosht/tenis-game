@@ -1,6 +1,6 @@
 # Plano de implementação da movimentação dos Beans
 
-> Para execução por agentes, usar `superpowers:executing-plans` ou `superpowers:subagent-driven-development` conforme o método escolhido. As etapas 1 e 2 foram implementadas no treino e aguardam avaliação visual. As demais estão fora desta entrega.
+> Para execução por agentes, usar `superpowers:executing-plans` ou `superpowers:subagent-driven-development` conforme o método escolhido. As cinco etapas foram implementadas localmente. A etapa 5 aguarda avaliação visual e validação em Edge.
 
 **Objetivo** — Fazer o Bean carregar o peso em uma perna, alcançar a bola e voltar à guarda com curvas contínuas nos braços e nas pernas, mantendo a mão firme no cabo.
 
@@ -12,7 +12,11 @@
 
 ## Estado da comparação
 
-O [registro de validação](../../08-planning/e2e-validation.md) compara `acf9d54` com `e14b826`. A versão local cria um solucionador por jogador com `createBeanPoseSolver()` e usa as posições resultantes apenas para renderizar. O apoio direito da imagem 2 se aplica ao forehand em solo parado. As mãos preservam a anatomia anterior. A descida do cabo abaixo do piso permanece em [questões abertas](../../00-governance/open-questions.md).
+A etapa 5 compara a versão anterior à integração com a montagem compartilhada em nove cenas de partida, treino com robô e lobby. O [roteiro](../../08-planning/manual-playtest.md) descreve as cenas e o [registro](../../08-planning/e2e-validation.md) inclui o custo por quadro e os testes com dois clientes.
+
+A revisão da etapa 4, aceita para avançar, compara o backhand alto com a primeira versão da mão livre em seis cenas. O tronco sustenta o giro durante a subida da raquete e o punho fica abaixo do aro. Centro e normal das cordas permanecem iguais aos da simulação.
+
+A etapa 3 serve de base para a [comparação anterior da etapa 4](../../08-planning/e2e-validation.md). A mão esquerda acompanha a passada, fecha no forehand, abre no backhand e sustenta a bola no início do saque. A direita mantém a pegada da quinta revisão. O [roteiro](../../08-planning/manual-playtest.md) inclui oito cenas para avaliação do responsável.
 
 ## Restrições globais
 
@@ -22,7 +26,7 @@ O [registro de validação](../../08-planning/e2e-validation.md) compara `acf9d5
 
 ## Pontos de revisão
 
-1. Bola baixa com o jogador parado — distinguir a perna que freia da que impulsiona.
+1. Bola baixa — distinguir a perna que freia da que impulsiona em corrida. Parado, verificar se o golpe parte do tronco e do braço sem abrir a passada.
 2. Braço quase reto ou cruzando o peito — evitar inversão do cotovelo, vinco e alongamento excessivo.
 3. Troca rápida de direção — soltar o apoio antigo sem arrastar o tênis nem atrasar o jogador.
 4. Saque e mergulho — preservar o lançamento, a mão no cabo e a recuperação mesmo nas poses extremas.
@@ -88,10 +92,10 @@ type BeanVisualPose = CharacterPose & {
 
 ### 1 · Apoio e alcance no treino — TASK-ART-007-12
 
-**Arquivos** — Criar `game/bean-pose.ts` e `game/bean-pose.test.ts`. Integrar em `game/TrainingScene.tsx` usando as peças atuais. Ler `game/character-animation.ts`, `game/racket-animation.ts` e `game/racket-model.ts` como entradas.
+**Arquivos** — Criar `game/bean-pose.ts` e `game/bean-pose.test.ts`. Integrar em `game/TrainingScene.tsx` usando as peças atuais. O refinamento da mão direita usa `createTrainingGrip` em `game/mascot-model.ts` e `game/BeanDetails.tsx`, com testes em `game/mascot-model.test.ts`. Ler `game/character-animation.ts`, `game/racket-animation.ts` e `game/racket-model.ts` como entradas.
 
 - [x] Gravar a referência inicial conforme o [roteiro manual](../../08-planning/manual-playtest.md). Reproduzir as três amostras da tabela com os mesmos alvos antes de mudar a pose.
-- [x] Escrever o teste do forehand baixo com a perna direita de apoio nessa amostra. Comparar também a extensão do braço entre as três alturas e verificar que as entradas da raquete ficam intactas.
+- [x] Escrever o teste do forehand baixo com a perna direita de apoio em corrida frontal e pés estáveis no golpe parado. Comparar também a extensão do braço entre as três alturas e verificar que as entradas da raquete ficam intactas.
 
   ```ts
   expect(low.rightKneeRotationX).toBeGreaterThan(low.leftKneeRotationX)
@@ -100,7 +104,7 @@ type BeanVisualPose = CharacterPose & {
   expect(racket).toEqual(before)
   ```
 
-- [x] Implementar `resolveBeanPose(base: CharacterPose, input: CharacterAnimationInput, racket: ReturnType<typeof calculateGuardedPose>): BeanVisualPose`. Usar somente na montagem visual, depois do cálculo da raquete. Deslocar o quadril visual e o tronco juntos, aproximar o ombro do pulso e distribuir a flexão entre os joelhos. Conservar a pose original do saque usada em `getServeHandPosition` e `getServeTossPosition`.
+- [x] Implementar `resolveBeanPose(base: CharacterPose, input: CharacterAnimationInput, racket: ReturnType<typeof calculateGuardedPose>, velocity: { x: number, z: number }): BeanVisualPose`. Usar somente na montagem visual, depois do cálculo da raquete. Deslocar o quadril visual e o tronco juntos, aproximar o ombro do pulso e distribuir a flexão entre os joelhos. Conservar a pose original do saque usada em `getServeHandPosition` e `getServeTossPosition`.
 - [x] Resolver a cadeia ombro–cotovelo–pulso com o pulso como alvo. Usar os comprimentos de repouso como referência, escolher o lado de dobra a partir do tronco e estabilizar a direção quando o braço se alinha. No limite, priorizar o encaixe no cabo, registrar a extensão residual e revisar a pose. Nunca deslocar a raquete ou o sensor para encurtar o braço.
 - [x] Rodar `pnpm test bean-pose character-animation racket-animation racket-model`. Conferir o apoio em três quartos, a passagem do braço pelo tronco e a altura das solas. A diferença de 0,233 m é uma comparação inicial. Rejeitar uma redução obtida apenas alongando as demais poses.
 
@@ -125,27 +129,31 @@ type BeanVisualPose = CharacterPose & {
 
 ### 3 · Passada, impulso e recuperação — TASK-ART-007-14
 
-**Arquivos** — Estender `game/bean-pose.ts`, `game/bean-pose.test.ts` e `game/TrainingScene.tsx`. Cobrir transições em `apps/web/e2e/training.spec.ts`.
+**Arquivos** — Criar `game/bean-footwork.ts`. Estender `game/training-test-api.ts`, `game/bean-pose.ts`, `game/bean-pose.test.ts` e `game/TrainingScene.tsx`. Cobrir transições em `apps/web/e2e/training.spec.ts`.
 
-- [ ] Testar saída da guarda, corrida diagonal, inversão A/D, recuo e parada em duas taxas de quadros. Para a mesma distância em solo, exigir `expect(phase30).toBeCloseTo(phase60)`. Com apoio ativo, medir deslocamento da sola no mundo. No salto e no mergulho, exigir `expect(support).toBeNull()`.
-- [ ] Extrair o avanço por distância já usado no treino em `advanceGaitPhase(phase: number, distance: number, running: boolean): number`. Manter os parâmetros e os sons atuais. Usar `gaitPhase` para alternar apoio, impulso e retorno. Guardar o ponto de apoio da sola no mundo em uma referência por jogador. Transformá-lo de volta ao espaço local do Bean a cada quadro e resolver quadril–joelho–tornozelo com o joelho voltado para a ponta do tênis. Liberar o apoio na troca de direção, ao sair do chão ou ao atingir o limite natural da perna. Não prender a raiz do jogador.
-- [ ] Aplicar a guarda da imagem 3 e a oposição braço–perna da imagem 1. Variar o arco do pé livre e a inclinação da sola. Sobrepor o golpe à passada em curso sem zerar a fase. No backhand, avançar o ombro direito ao cruzar o peito. Tratar separadamente extensão alta, aterrissagem e recuperação do mergulho.
-- [ ] Rodar `pnpm test bean-pose character-animation racket-animation swept-racket-contact` e repetir o teste de treino da etapa 2. Inspecionar apoio e inversão em velocidade normal e quadro a quadro. Conferir a trajetória do saque nos instantes de soltura e contato e a recuperação sem cancelamento.
+- [x] Testar saída da guarda, corrida diagonal, inversão A/D, recuo e parada em duas taxas de quadros. Para a mesma distância em solo, exigir `expect(phase30).toBeCloseTo(phase60)`. Com apoio ativo, medir deslocamento da sola no mundo. No salto e no mergulho, exigir `expect(support).toBeNull()`.
+- [x] Extrair o avanço por distância já usado no treino em `advanceGaitPhase(phase: number, distance: number, running: boolean): number`. Manter os parâmetros e os sons atuais. Usar `gaitPhase` para alternar apoio, impulso e retorno. Guardar o ponto de apoio da sola no mundo em uma referência por jogador. Transformá-lo de volta ao espaço local do Bean a cada quadro e resolver quadril–joelho–tornozelo com o joelho voltado para a ponta do tênis. Liberar o apoio na troca de direção, ao sair do chão ou ao atingir o limite natural da perna. Não prender a raiz do jogador.
+- [x] Aplicar a guarda da imagem 3 e a oposição braço–perna da imagem 1. Variar o arco do pé livre e a inclinação da sola. Sobrepor o golpe à passada em curso sem zerar a fase. No backhand, avançar o ombro direito ao cruzar o peito. Tratar separadamente extensão alta, aterrissagem e recuperação do mergulho.
+- [x] Rodar `pnpm test bean-pose character-animation racket-animation swept-racket-contact` e repetir o teste de treino da etapa 2. Inspecionar apoio e inversão em velocidade normal e quadro a quadro. Conferir a trajetória do saque nos instantes de soltura e contato e a recuperação sem cancelamento.
 
 ### 4 · Mãos, pegada e punhos — TASK-ART-007-15
 
-**Arquivos** — Alterar `game/mascot-model.ts`, `game/mascot-model.test.ts`, `game/BeanDetails.tsx` e a montagem em `game/TrainingScene.tsx`. Preservar `game/Racket.tsx`.
+**Arquivos** — Alterar `game/mascot-model.ts`, `game/mascot-model.test.ts`, `game/BeanDetails.tsx`, `game/bean-pose.ts`, os testes de pose, a montagem em `game/TrainingScene.tsx` e a instrumentação do treino. Preservar `game/Racket.tsx`.
 
-- [ ] Nos testes da esquerda, comparar repouso e corrida com `expect(closedTip.distanceTo(palmCenter)).toBeLessThan(openTip.distanceTo(palmCenter))` para cada um dos quatro dedos. Preservar os testes de lateralidade e de oposição do polegar direito.
-- [ ] Estender `createMascotFingers(side: HandSide, curl = 0): THREE.BufferGeometry[]` para gerar extremos de mesma topologia na esquerda. Em `BeanHand`, interpolar entre repouso e mão semicerrada com os dados pré-calculados. Relaxar na guarda, fechar parcialmente no impulso e abrir no lançamento. Manter o indicador direito perto das cordas e o polegar envolvendo o cabo.
-- [ ] Conferir palma, nó dos dedos, transição sob a munhequeira e leitura do punho em perfil. Rodar `pnpm test mascot-model racket-model` e o cenário de treino. Manter os cinco dedos e `expect(snapshot.racketGripDistance).toBeLessThan(0.001)` em guarda, carga, contato, salto e mergulho.
+- [x] Nos testes da esquerda, comparar repouso e corrida com `expect(closedTip.distanceTo(palmCenter)).toBeLessThan(openTip.distanceTo(palmCenter))` para cada um dos quatro dedos. Preservar os testes de lateralidade e de oposição do polegar direito.
+- [x] Estender `createMascotFingers(side: HandSide, curl = 0): THREE.BufferGeometry[]` para gerar extremos de mesma topologia na esquerda. Em `BeanHand`, interpolar entre repouso e mão semicerrada com os dados pré-calculados. Relaxar na guarda, fechar parcialmente no impulso e abrir no lançamento. Manter o indicador direito perto das cordas e o polegar envolvendo o cabo.
+- [x] Conferir palma, nó dos dedos, transição sob a munhequeira e leitura do punho em perfil. Rodar `pnpm test mascot-model racket-model` e o cenário de treino. Manter os cinco dedos e `expect(snapshot.racketGripDistance).toBeLessThan(0.001)` em guarda, carga, contato, salto e mergulho.
+
+- [x] Revisar o backhand alto no jogador do treino. Medir a visibilidade dos olhos em dois ângulos e comparar a preparação, a subida, o contato e o retorno no [roteiro manual](../../08-planning/manual-playtest.md).
 
 ### 5 · Mesmo movimento nas duas pontas da quadra — TASK-ART-007-16
 
 **Arquivos** — Reutilizar a montagem em `multiplayer/OnlineMatchScreen.tsx`, `multiplayer/LobbyCharacter.tsx` e `PracticePartner` em `game/TrainingScene.tsx`. Testar em `multiplayer/online-player-animation.test.ts`, `apps/web/e2e/multiplayer.spec.ts` e `apps/web/e2e/training.spec.ts`.
 
-- [ ] Criar o caso de dois clientes. Amostrar a montagem visual local e remota durante uma passada completa. Para cada joelho e cotovelo livre, comparar os pontos efetivamente aplicados à malha com os da pose local correspondente e exigir `expect(maxBend - minBend).toBeGreaterThan(0)`. Usar instrumentação exclusiva de teste, sem expor dados privados nem exigir quadros simultâneos.
-- [ ] Aplicar as quatro cadeias nos dois jogadores, com a distância renderizada após previsão ou interpolação, preservando a suavização remota. Reiniciar o apoio em reposicionamento ou reconexão. Manter os ticks do golpe, a orientação e o alvo visual existentes. Não adicionar mergulho online.
-- [ ] Reaproveitar a superfície e os punhos na pose de exibição do lobby e no robô com menor detalhe, mantendo a rotação reduzida e a lógica própria de cada cena. Verificar as duas cores e os dois lados da rede.
-- [ ] Rodar `pnpm test`, `pnpm typecheck`, `pnpm build` e `node scripts/test-local.mjs training.spec.ts multiplayer.spec.ts --project=chromium --workers=1`. Repetir o roteiro em Firefox e Edge, identificando o que foi executado e o que ficou pendente.
-- [ ] Fazer a comparação final de movimento e desempenho pelo [roteiro manual](../../08-planning/manual-playtest.md). Anotar arquivos, clipes, medições, falhas e pendências no [registro de validação](../../08-planning/e2e-validation.md) e atualizar o backlog. A avaliação visual do responsável encerra a proposta. Uma eventual nova renderização dos vídeos é decisão posterior.
+- [x] Criar o caso de dois clientes. Amostrar a montagem visual local e remota durante uma passada completa. Para cada joelho e cotovelo livre, comparar os pontos efetivamente aplicados à malha com os da pose local correspondente e exigir `expect(maxBend - minBend).toBeGreaterThan(0)`. Usar instrumentação exclusiva de teste, sem expor dados privados nem exigir quadros simultâneos.
+- [x] Aplicar as quatro cadeias nos dois jogadores, com a distância renderizada após previsão ou interpolação, preservando a suavização remota. Reiniciar o apoio em reposicionamento ou reconexão. Manter os ticks do golpe, a orientação e o alvo visual existentes. Não adicionar mergulho online.
+- [x] Reaproveitar a superfície e os punhos na pose de exibição do lobby e no robô com menor detalhe, mantendo a rotação reduzida e a lógica própria de cada cena. Verificar as duas cores e os dois lados da rede.
+- [x] Rodar `pnpm test`, `pnpm typecheck`, `pnpm build` e `node scripts/test-local.mjs training.spec.ts multiplayer.spec.ts --project=chromium --workers=1`. Repetir o roteiro em Firefox.
+- [ ] Repetir o roteiro em Edge. O executável não está instalado neste Mac.
+- [x] Fazer a comparação final de movimento e desempenho pelo [roteiro manual](../../08-planning/manual-playtest.md). Anotar arquivos, clipes, medições, falhas e pendências no [registro de validação](../../08-planning/e2e-validation.md) e atualizar o backlog.
+- [ ] A avaliação visual do responsável encerra a proposta. Uma eventual nova renderização dos vídeos é decisão posterior.

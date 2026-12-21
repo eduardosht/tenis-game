@@ -1,3 +1,4 @@
+import { RoomScene } from "./RoomScene";
 import { GameErrorDialog, type GameError } from "../game/GameErrorDialog";
 import { loadColyseus } from "./load-colyseus";
 import { enterMenuMusic, unlockGameAudio } from "../game/game-audio";
@@ -6,6 +7,14 @@ import { powerName as abilityLabel, type Power as AbilityId } from "../game/Powe
 import { LobbyAbilities } from "./LobbyAbilities";
 import { LobbyCharacterPreview } from "./LobbyCharacterPreview";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+
+function ActionArrow() {
+  return (
+    <svg aria-hidden="true" className="action-arrow" width="21" height="21" viewBox="0 0 24 24">
+      <path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 type AbilityLoadout = [AbilityId, AbilityId, AbilityId, AbilityId, AbilityId];
 type LobbyError = GameError & { field?: "name" | "invite" };
@@ -385,6 +394,7 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
     );
   }
 
+  const joining = isInviteFlow || lobbyMode === "join";
   return (
     <main className={isLeaving ? "lobby-page is-leaving" : "lobby-page"} tabIndex={-1}>
       <header className="lobby-header">
@@ -392,22 +402,14 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
           <span className="brand-ball" />
           <span>TENNIS DUEL</span>
         </a>
-        <button className="lobby-back" data-ui-sound="back" onClick={room ? leaveRoom : onExit} type="button">Voltar</button>
+        <button className="lobby-back" data-ui-sound="back" onClick={room ? leaveRoom : onExit} type="button"><ActionArrow />Voltar</button>
       </header>
 
-      <div className={isInviteFlow || lobbyMode === "join" ? "lobby-arena is-joining" : "lobby-arena"} aria-hidden="true">
-        <img
-          className="lobby-background"
-          src={isInviteFlow || lobbyMode === "join"
-? "/images/rebrand/room-join-background.jpg"
-: "/images/rebrand/room-create-background.jpg"}
-          alt=""
-        />
-      </div>
+      <RoomScene key={joining ? "join" : "create"} joining={joining} paused={busy || !!error || isLeaving || !!room} />
 
       <section className="lobby-content">
-        <p className="home-kicker">{room ? "Sala de espera" : isInviteFlow || lobbyMode === "join" ? "Entrar em uma sala" : "Partida privada"}</p>
-        <h1>{room ? "A sala está pronta." : isInviteFlow || lobbyMode === "join" ? "Entre no duelo." : "Chame alguém para a quadra."}</h1>
+        <p className="home-kicker">{room ? "Sala de espera" : joining ? "Entrar em uma sala" : "Partida privada"}</p>
+        <h1 key={joining ? "join" : "create"}>{room ? "A sala está pronta." : joining ? "Entre no duelo." : "Chame alguém para a quadra."}</h1>
         <p className="lobby-intro">{room ? "Confira o formato, aguarde o outro jogador e confirme quando estiver pronto." : isInviteFlow ? "Digite seu nick para entrar na sala do convite." : lobbyMode === "join" ? "Cole o convite que recebeu ou digite o código da sala." : "Crie uma sala, ajuste o formato e compartilhe o convite com seu adversário."}</p>
         {!room ? (
           <div className="lobby-card lobby-connect-card">
@@ -423,10 +425,14 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
                 <label className="lobby-field"><span>Games por set</span><select onChange={(event) => setSettings((current) => ({ ...current, gamesPerSet: Number(event.target.value) as MatchSettings["gamesPerSet"] }))} value={settings.gamesPerSet}><option value={1}>1 game</option><option value={3}>3 games</option><option value={6}>6 games</option></select></label>
               </div>
             </>}
-            {isInviteFlow || lobbyMode === "join"
-              ? <button className="primary-cta lobby-action" disabled={busy} onClick={() => void connect("join")} type="button">{busy ? "Entrando na partida." : "Entrar na sala"}</button>
-              : <button className="primary-cta lobby-action" disabled={busy} onClick={() => void connect("create")} type="button">{busy ? "Conectando." : "Criar sala e gerar convite"}</button>}
-            <p className="lobby-server-note">{lobbyMode === "join" || isInviteFlow ? "Ao entrar, você poderá confirmar sua prontidão na sala." : "Você poderá compartilhar o link e aguardar seu adversário na sala."}</p>
+            <button className="primary-cta lobby-action" disabled={busy}
+              onClick={() => void connect(joining ? "join" : "create")} type="button">
+              {joining
+                ? busy ? "Entrando na partida." : "Entrar na sala"
+                : busy ? "Conectando." : "Criar sala e gerar convite"}
+              {!busy && <ActionArrow />}
+            </button>
+            <p className="lobby-server-note">{joining ? "Ao entrar, você poderá confirmar sua prontidão na sala." : "Você poderá compartilhar o link e aguardar seu adversário na sala."}</p>
           </div>
         ) : (
           <div className="lobby-card lobby-room-card">

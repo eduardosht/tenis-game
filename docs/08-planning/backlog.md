@@ -1,8 +1,51 @@
 # Backlog rastreável
 
-## Movimento do Bean em avaliação no treino
+## Saque e sincronização online (21/12/2026)
 
-**US-ART-007 · Etapas 1 e 2 (20/12/2026).** Implementadas localmente na branch `codex/bean-forehand`. O jogador no treino recebeu curvas contínuas nos quatro membros e apoio assimétrico no forehand parado. O [plano](../superpowers/plans/2026-12-20-movimento-bean.md) aguarda [avaliação visual](manual-playtest.md) antes das etapas 3 a 5. Ver [testes e comparação](e2e-validation.md) e [limite da trajetória do cabo](../00-governance/open-questions.md).
+- [x] Travar apenas o sacador até o contato, preservar a mira e animar o quique de preparação para os dois clientes.
+- [x] Diferenciar a carga, a qualidade do contato, o resultado e o intervalo. Reutilizar o modal do lobby na pausa, interrupção e fim.
+- [x] Corrigir o relógio de renderização da bola sob atraso, proteger a transição de ponto, capturar os dois lados e publicar. [Validação](e2e-validation.md#publicação-20261221213024).
+- [ ] Complementar os testes com jogadores em redes físicas diferentes. [Roteiro](manual-playtest.md#saque-e-rede-online).
+
+## Torcida, treino, poderes e smash final (20/12/2026)
+
+**TASK-ART-011-05 e TASK-UX-036-04 · ART-008, TRN-001 e UX-036.** Revisão do movimento da arquibancada, da identificação do treino, da barra de poderes nos dois modos e do último plano da abertura. [Testes](e2e-validation.md#ajustes-finais-da-arena-e-da-abertura) e [revisão visual](manual-playtest.md#ajustes-finais-da-arena-e-da-abertura). Aprovada pelo responsável e publicada na HostGator. [Verificação do release 20261221005046](e2e-validation.md#publicação-20261221005046).
+
+## Publicação do frontend (20/12/2026)
+
+Aprovada pelo responsável e concluída na HostGator. [Release 20261221002704 e verificações](e2e-validation.md#publicação-20261221002704). A integração do código à branch principal continua pendente.
+
+## Movimento das salas (20/12/2026)
+
+**TASK-UX-003-05 · UX-003, UX-004, UX-008 e UX-010.** Paralaxe e animações de criação de sala e entrada por link ou código publicadas. Ações do menu e das salas compartilham relevo, resposta ao ponteiro, pressão e foco. [Validação local](e2e-validation.md#movimento-das-salas--20122026) e [roteiro de revisão](manual-playtest.md#movimento-das-salas--20122026). Aprovado pelo responsável.
+
+## Movimento do menu (20/12/2026)
+
+**TASK-UX-003-04 · UX-003 e UX-004.** Paralaxe da quadra, do Bean e da bola publicada. A entrada do menu anima o sublinhado e os botões. A cena respeita a redução de movimento e preserva a ilustração original como alternativa em falha de carregamento. [Validação local](e2e-validation.md#movimento-do-menu--20122026) e [roteiro de revisão](manual-playtest.md#movimento-do-menu--20122026). Aprovado pelo responsável.
+
+## Abertura a 60 fps (20/12/2026)
+
+**TASK-UX-036-03 · Entrada completa.** O carregamento fica visível por um ciclo da bola mesmo em acesso com cache. O download e a preparação da imagem do menu ocorrem em paralelo. O primeiro quadro da abertura aparece após a espera. Pular e ativar áudio continuam disponíveis imediatamente. [Verificação da entrada completa](e2e-validation.md#entrada-completa--20122026).
+
+**US-UX-036 · TASK-UX-036-02.** Revisão local com dois cortes de 9,6 segundos, sete golpes, cinco poderes, torcida animada e trilha original. Progresso do download, áudio opcional e saída por botão ou Esc desde a espera. A cada nova carga da página inicial, a abertura volta a aparecer. [Validação](e2e-validation.md#abertura-a-60-fps--20122026) e [roteiro](manual-playtest.md#abertura-do-site-ux-036). Aguardando avaliação visual e sonora. Sem publicação.
+
+## Quadra e torcida em avaliação (20/12/2026)
+
+**TASK-ART-011-04 · Arena e reações aos lances.** Implementada localmente a revisão [DEC-ART-011](../00-governance/decision-log.md#dec-art-011--reações-da-arquibancada). O saibro recebe desgaste visual e as arquibancadas ganham assentos, escadas e torcida articulada. Conversas, espanto e palmas acompanham o áudio existente. [Validação local](e2e-validation.md#quadra-e-torcida--20122026) concluída no Chrome. Faltam o [aceite visual](manual-playtest.md#quadra-e-torcida--20122026) e a avaliação em hardware de menor desempenho. Abertura preservada.
+
+## Movimento do Bean em avaliação na partida, no lobby e no treino
+
+**TASK-ART-007-16 · Partida pela internet (20/12/2026).** [Verificação parcial](e2e-validation.md#sincronização-pela-internet--20122026) no servidor público com dois navegadores no mesmo Mac e na mesma rede. Contatos visíveis passaram de 14 para 25 em 26 observações. Em uma vista houve uma pausa de 605 ms durante um golpe. O segundo computador estava indisponível. [Teste em duas máquinas e redes independentes](manual-playtest.md#etapa-5--partida-pela-internet) preparado e ainda não executado. Sem mudança do jogo nem publicação.
+
+**TASK-ART-007-16 · Saque e devolução com atraso alto (20/12/2026).** Ajuste visual implementado a pedido do responsável. Nas duas câmeras dos três pontos originais, o contato passou de 23 para 36 em 36 observações. Em mais três partidas locais com a versão final, todos os 21 golpes aceitos tocaram as cordas nas duas vistas. As tentativas classificadas como erro conservaram a separação entre bola e cordas. [Comparação lado a lado](manual-playtest.md#etapa-5--correção-do-contato-com-atraso-alto) e [resultados](e2e-validation.md#contato-com-atraso-alto--20122026). Aguarda avaliação visual. Sem publicação.
+
+**TASK-ART-007-16 · Latência variável (20/12/2026).** [Teste local com dois clientes WebSocket](manual-playtest.md#etapa-5--partida-com-latência-variável) concluído. Em 18 golpes aceitos, houve contato visual em 12 pela câmera de Lia e 11 pela de Teo. Persistem falhas no saque e em devoluções com atraso alto, em particular no 6º golpe do terceiro ponto. [Medições e limites](e2e-validation.md). Pendente avaliação do responsável antes de alterar novamente a animação.
+
+**TASK-ART-007-16 · Sincronização das cordas (20/12/2026).** O responsável identificou rebatidas sem contato aparente. Correção visual implementada na partida local. Nos dois ângulos do ponto de referência, a bola tocou as cordas em nove dos nove golpes após o ajuste, frente a um antes. [Comparação na câmera normal](manual-playtest.md#etapa-5--sincronização-da-raquete) e [medições](e2e-validation.md). Aguarda avaliação visual.
+
+**TASK-ART-007-16 · Ponto com bola (20/12/2026).** Comparação complementar disponível para [avaliação da fluidez](manual-playtest.md#etapa-5--ponto-com-bola-na-câmera-da-partida). O mesmo ponto de nove golpes aparece antes e depois da integração, nas perspectivas de Lia e Teo. [Validação local](e2e-validation.md) com a câmera normal e a física da partida. Aguarda avaliação do responsável.
+
+**US-ART-007 · Etapa 5 (20/12/2026).** A revisão do backhand alto foi aceita para avançar. Em `codex/bean-forehand`, a montagem do treino agora atende também os dois jogadores da partida, o robô e o lobby. Avaliar a postura e a fluidez nas nove cenas do [roteiro](manual-playtest.md). A [validação](e2e-validation.md) inclui dois clientes e custo por quadro. Edge pendente. Sem publicação.
 
 ## Estado do backlog - 2026-12-20
 
@@ -18,7 +61,7 @@ A [PR #9](https://github.com/eduardosht/tenis-game/pull/9) foi integrada à `mai
 
 **US-ART-004 e US-ART-005 — Modelo do Bean.** Após a revisão baseada nas ilustrações do menu e das salas, a terceira revisão corrige a anatomia das mãos e as proporções dos dedos no lobby, no treino, na partida online e nos dois formatos da abertura. O Bean mantém a raquete na mão direita em todos os planos. Os pontos de contato, as regras e a simulação permanecem iguais. Os cinco clipes individuais de habilidades preservam a versão anterior. Ver [roteiro de revisão](manual-playtest.md) e [registro dos testes](e2e-validation.md).
 
-**US-UX-036 — Abertura animada do site.** Nos dois cortes de 8,6 segundos, os Beans trocam sete golpes e usam os cinco poderes. A abertura inclui carregamento, reprodução em tela cheia, som opcional e opção de pular. O smash final revela o menu por fade, sem repetir o título em uma cartela. A entrada direta por convite foi preservada. Ver [validação local](e2e-validation.md) e [roteiro de revisão](manual-playtest.md).
+**US-UX-036 — Abertura anterior.** A versão de 8,6 segundos a 30 fps foi sucedida localmente pela TASK-UX-036-02.
 
 A revisão AUD-012 inclui 15 sons originais para a arena, os golpes, os poderes e a arbitragem. A versão de 20/12 reduz o vento, acrescenta conversas distantes e traz duas reações de surpresa da torcida. Confira o [registro de validação](e2e-validation.md) e o [roteiro de escuta](manual-playtest.md). O responsável aceitou a mixagem publicada e encerrou AUD-010.
 
@@ -1397,13 +1440,14 @@ Como participante ou responsável pelo sistema, quero que materiais foscos de br
 
 
 #### US-ART-007 — Animações fluidas próximas de movimentos esportivos reais
-Detalhamento das tarefas 04 e 05 em 20/12/2026. As etapas 1 e 2 aguardam avaliação visual. As etapas 3 a 5 não foram iniciadas.
+Detalhamento das tarefas 04 e 05 em 20/12/2026. Etapas 1 a 5 implementadas localmente. A etapa 5 aguarda avaliação visual.
 
-- TASK-ART-007-12 (implementada no treino) — Comparar o forehand baixo, distribuir o apoio entre as pernas e medir o alcance do braço com a mão fixa no cabo.
-- TASK-ART-007-13 (implementada no treino) — Desenhar braços e pernas com superfícies contínuas e avaliar a dobra do cotovelo e do joelho no treino.
-- TASK-ART-007-14 — Coordenar guarda, passada, transferência de peso e retorno nos gestos existentes.
-- TASK-ART-007-15 — Articular a mão livre e revisar o encaixe da mão direita e das munhequeiras.
-- TASK-ART-007-16 — Compartilhar a montagem visual com a partida, o lobby e o robô. Validar os dois lados, contato e custo por quadro.
+- TASK-ART-007-12 (implementada no treino) — Comparar o forehand baixo parado e em corrida. Conferir a transferência de peso no deslocamento, a estabilidade da base parada e a distância dos dedos ao piso durante a varredura.
+- TASK-ART-007-13 (implementada no treino) — Desenhar braços e pernas com superfícies contínuas, refinar o arco do cotovelo e do joelho em corrida e verificar de perto o encaixe da mão no cabo. Diferenciar espessura, alcance e dobra dos dedos. Conferir o contato com o cabo e a transição entre o polegar e a palma. A etapa 5 compartilha a pegada com os demais personagens.
+- TASK-ART-007-14 (implementada no treino) — Coordenar guarda, apoio da sola na quadra, impulso e retorno. Verificar a inversão lateral, a passada em diagonal, o recuo, o forehand em corrida e parado, o backhand alto, a aterrissagem, o mergulho e o saque.
+- TASK-ART-007-15 (implementada no treino) — Articular os cinco dedos da mão esquerda, orientar o punho na corrida e nas rebatidas e conferir o encaixe da munhequeira, o apoio da bola no saque e a pegada da mão direita.
+- TASK-ART-007-15 (revisão do backhand alto implementada) — Conferir a linha de visão até o rosto durante a preparação, a subida e o contato, mantendo o centro e o plano das cordas. [Resultados](e2e-validation.md) e [roteiro](manual-playtest.md).
+- TASK-ART-007-16 (implementada localmente) — Compartilhar a montagem visual com a partida, o lobby e o robô. Passada dos dois lados, pegada do robô e desempenho verificados. Conferir a [comparação](manual-playtest.md) e repetir os testes em Edge quando disponível.
 
 História e tarefas anteriores
 
@@ -1447,12 +1491,13 @@ Como participante ou responsável pelo sistema, quero que cenário detalhado com
 - Aceite: Cenário detalhado com animações ambientais; nenhuma regressão nos requisitos relacionados.
 
 
-#### US-ART-011 — Público estático
-Como participante ou responsável pelo sistema, quero que público estático, para cumprir a especificação ART-011.
+#### US-ART-011 — Público da arena
+Como jogador, quero que a arquibancada expresse as reações que ouço nos lances e respeite a opção de reduzir movimento.
 - TASK-ART-011-01: definir contrato e implementar comportamento no módulo responsável; consultar `docs/03-art-direction/art-bible.md`.
 - TASK-ART-011-02: criar teste de cenário válido e cenário inválido/limite aplicável.
 - TASK-ART-011-03: revisar integração e registrar evidência de aceite.
-- Aceite: Público estático; nenhuma regressão nos requisitos relacionados.
+- TASK-ART-011-04 substitui a restrição de público estático na arena ativa conforme DEC-ART-011.
+- Aceite visual depende da correspondência entre gestos e áudio, do repouso com movimento reduzido e da legibilidade da partida.
 
 
 #### US-ART-012 — Dia ensolarado

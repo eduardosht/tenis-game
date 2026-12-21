@@ -2,6 +2,7 @@ export type BallSnapshot = Readonly<{
   active: boolean;
   serverTick: number;
   position: Readonly<{ x: number; y: number; z: number }>;
+  timeScale?: number;
   velocity: Readonly<{ x: number; y: number; z: number }>;
 }>;
 
@@ -12,12 +13,14 @@ type TimedBallSnapshot = Readonly<{
   receivedAtMs: number;
 }>;
 
+export const BALL_DELAY_TICKS = 2;
 const MAX_SNAPSHOTS = 4;
 const SERVER_TICK_RATE = 60;
 const MAX_EXTRAPOLATION_SECONDS = 0.1;
 
 /** Smooths remote ball rendering while keeping the server as the physics authority. */
 export class BallInterpolator {
+  private renderTick = 0;
   private snapshots: TimedBallSnapshot[] = [];
 
   push(snapshot: BallSnapshot, receivedAtMs: number): boolean {
@@ -25,10 +28,18 @@ export class BallInterpolator {
     const latest = this.snapshots.at(-1)?.snapshot;
     if (latest && snapshot.serverTick <= latest.serverTick) return false;
 
-    if (latest && latest.active !== snapshot.active) this.snapshots = [];
+    if (latest && (latest.active !== snapshot.active || snapshot.serverTick - latest.serverTick > 12)) {
+      this.snapshots = [];
+      this.renderTick = 0;
+    }
     this.snapshots.push({ snapshot: cloneSnapshot(snapshot), receivedAtMs });
     if (this.snapshots.length > MAX_SNAPSHOTS) this.snapshots.shift();
     return true;
+  }
+
+  isStale(nowMs: number): boolean {
+    const last = this.snapshots.at(-1);
+    return !!last?.snapshot.active && nowMs - last.receivedAtMs > 180;
   }
 
   getLatest(): BallSnapshot | undefined {
@@ -36,12 +47,19 @@ export class BallInterpolator {
     return snapshot ? cloneSnapshot(snapshot) : undefined;
   }
 
-  sample(nowMs: number, interpolationDelayTicks = 2, gravityY = -9.81): BallPosition | undefined {
+  sample(nowMs: number, interpolationDelayTicks = BALL_DELAY_TICKS, gravityY = -9.81): BallPosition | undefined {
     const latest = this.snapshots.at(-1);
     if (!latest) return undefined;
 
-    const targetTick = latest.snapshot.serverTick +
+    if (!latest.snapshot.active) return latest.snapshot.position;
+    const estimatedTick = latest.snapshot.serverTick +
       Math.max(0, nowMs - latest.receivedAtMs) * SERVER_TICK_RATE / 1_000 - interpolationDelayTicks;
+    // Late packets can move the estimated clock back. Keep the displayed
+    // flight monotonic, but never predict beyond the bounded horizon.
+    const targetTick = Math.max(this.renderTick, Math.min(
+      estimatedTick, latest.snapshot.serverTick + MAX_EXTRAPOLATION_SECONDS * SERVER_TICK_RATE,
+    ));
+    this.renderTick = targetTick;
     const first = this.snapshots[0];
     if (!first) return undefined;
     if (targetTick <= first.snapshot.serverTick) return { ...first.snapshot.position };
@@ -57,22 +75,20 @@ export class BallInterpolator {
       }
     }
 
-    const elapsedTicks = Math.min(
-      MAX_EXTRAPOLATION_SECONDS * SERVER_TICK_RATE,
-      Math.max(0, targetTick - latest.snapshot.serverTick),
-    );
-    const elapsedSeconds = elapsedTicks / SERVER_TICK_RATE;
+    const elapsedSeconds = (targetTick - latest.snapshot.serverTick) / SERVER_TICK_RATE *
+      (latest.snapshot.timeScale ?? 1);
     return {
       x: latest.snapshot.position.x + latest.snapshot.velocity.x * elapsedSeconds,
-      y: latest.snapshot.position.y + latest.snapshot.velocity.y * elapsedSeconds +
-        0.5 * gravityY * elapsedSeconds * elapsedSeconds,
+      y: Math.max(0, latest.snapshot.position.y + latest.snapshot.velocity.y * elapsedSeconds +
+        0.5 * gravityY * elapsedSeconds * elapsedSeconds),
       z: latest.snapshot.position.z + latest.snapshot.velocity.z * elapsedSeconds,
     };
   }
 }
 
 function isValidSnapshot(snapshot: BallSnapshot): boolean {
-  return typeof snapshot.active === "boolean" && Number.isSafeInteger(snapshot.serverTick) &&
+  return (snapshot.timeScale === undefined || (snapshot.timeScale > 0 && snapshot.timeScale <= 1)) &&
+    typeof snapshot.active === "boolean" && Number.isSafeInteger(snapshot.serverTick) &&
     snapshot.serverTick >= 0 && isFiniteVector(snapshot.position) && isFiniteVector(snapshot.velocity);
 }
 
