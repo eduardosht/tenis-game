@@ -25,6 +25,7 @@ declare global {
     swingType: "" | "regular" | "backhand" | "smash";
     swingStartTick: number;
     swingChargeRatio: number;
+    pingMs: number;
   }
 
   interface ColyseusMatchState {
@@ -39,6 +40,8 @@ declare global {
     ballVx: number;
     ballVy: number;
     ballVz: number;
+    ballLandingX: number;
+    ballLandingZ: number;
     ballCurved: boolean;
     ballPoisoned: boolean;
     ballEvent: string;

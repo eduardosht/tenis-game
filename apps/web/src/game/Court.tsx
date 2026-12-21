@@ -419,21 +419,24 @@ function useArenaBoards(canRotate: () => boolean, showTitle: boolean) {
   return boards;
 }
 
-export function CourtStands({ halfWidth, halfLength, canRotateAds, showBoardTitle = true, showAudience = true }: {
+export function CourtStands({ halfWidth, halfLength, canRotateAds, showBoardTitle = true, showAudience = true, seatVisible, compact }: {
   halfWidth: number;
   halfLength: number;
   showBoardTitle?: boolean;
   canRotateAds: () => boolean;
   showAudience?: boolean;
+  seatVisible?: (person: Spectator) => boolean;
+  compact?: boolean;
 }) {
   const width = halfWidth + 4.45;
   const depth = halfLength + 4.7;
   const arena = useMemo(() => buildArena(width, depth), [width, depth]);
+  const people = useMemo(() => seatVisible ? arena.people.filter(seatVisible) : arena.people, [arena, seatVisible]);
   const boards = useArenaBoards(canRotateAds, showBoardTitle);
   return (
     <group>
       <ArenaBatch parts={arena.structure} />
-      {showAudience && <Audience people={arena.people} />}
+      {showAudience && <Audience people={people} compact={compact} />}
       {[-1, 1].map(side => (
         <group key={side}>
           <mesh position={[side * 4.1, 0.71, -depth + 0.12]}>

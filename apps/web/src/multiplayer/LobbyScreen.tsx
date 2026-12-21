@@ -48,6 +48,7 @@ type Player = {
   swingType: "" | "regular" | "backhand" | "smash";
   swingStartTick: number;
   swingChargeRatio: number;
+  pingMs: number;
   poisoned: boolean;
 };
 type LobbySnapshot = {
@@ -63,8 +64,10 @@ type LobbySnapshot = {
     vx: number;
     vy: number;
     vz: number;
+    landingX: number;
+    landingZ: number;
     curved: boolean;
-  poisoned: boolean;
+    poisoned: boolean;
     event: string;
     serverTick: number;
   };
@@ -87,7 +90,7 @@ const EMPTY_SNAPSHOT: LobbySnapshot = {
   setsPerMatch: 0,
   gamesPerSet: 0,
   players: [],
-  ball: { active: false, x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, curved: false, poisoned: false, event: "waiting", serverTick: 0 },
+  ball: { active: false, x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, landingX: 0, landingZ: 0, curved: false, poisoned: false, event: "waiting", serverTick: 0 },
   score: { points: ["0", "0"], games: [0, 0], sets: [0, 0], phase: "playing", intervalRemainingMs: 0, winner: "", servingPlayer: "player1", serveSide: "deuce" },
 };
 
@@ -121,6 +124,7 @@ function makeSnapshot(room: ColyseusRoom): LobbySnapshot {
       vx: room.state.ballVx,
       vy: room.state.ballVy,
       vz: room.state.ballVz,
+      landingX: room.state.ballLandingX, landingZ: room.state.ballLandingZ,
       curved: room.state.ballCurved, poisoned: room.state.ballPoisoned,
       event: room.state.ballEvent,
       serverTick: room.state.serverTick,
@@ -137,6 +141,7 @@ function makeSnapshot(room: ColyseusRoom): LobbySnapshot {
     },
     players: Array.from(room.state.players?.values?.() ?? []).map((player) => ({
       id: player.id,
+      pingMs: player.pingMs,
       displayName: player.displayName,
       color: player.color as Player["color"],
       ready: player.ready,
@@ -247,51 +252,7 @@ export function LobbyScreen({ onExit, isLeaving = false }: { onExit: () => void;
         local?.ability4 ?? "flashDash", local?.ability5 ?? "poisonShot",
       ] as AbilityLoadout);
       setSnapshot(makeSnapshot(connectedRoom));
-      connectedRoom.onStateChange((state) => {
-        setSnapshot({
-          phase: state.phase,
-          setsPerMatch: state.setsPerMatch,
-          gamesPerSet: state.gamesPerSet,
-          ball: {
-            active: state.ballActive,
-            x: state.ballX,
-            y: state.ballY,
-            z: state.ballZ,
-            vx: state.ballVx,
-            vy: state.ballVy,
-            vz: state.ballVz,
-            curved: state.ballCurved, poisoned: state.ballPoisoned,
-            event: state.ballEvent,
-            serverTick: state.serverTick,
-          },
-          score: {
-            points: [state.scoreP1, state.scoreP2],
-            games: [state.gamesP1, state.gamesP2],
-            sets: [state.setsP1, state.setsP2],
-            phase: state.scorePhase,
-            intervalRemainingMs: state.intervalRemainingMs,
-            winner: state.scoreWinner,
-            servingPlayer: state.servingPlayer,
-            serveSide: state.serveSide,
-          },
-          players: Array.from(state.players?.values?.() ?? []).map((player) => ({
-            id: player.id,
-            displayName: player.displayName,
-            color: player.color as Player["color"],
-            ready: player.ready,
-            ability1: player.ability1, ability2: player.ability2, ability3: player.ability3,
-            ability4: player.ability4, ability5: player.ability5,
-            poisoned: player.poisoned,
-            x: player.x,
-            z: player.z,
-            jumpHeight: player.jumpHeight,
-            sprinting: player.sprinting,
-            swingType: player.swingType,
-            swingStartTick: player.swingStartTick,
-            swingChargeRatio: player.swingChargeRatio,
-          })),
-        });
-      });
+      connectedRoom.onStateChange(() => setSnapshot(makeSnapshot(connectedRoom)));
       connectedRoom.onMessage("roomError", (payload) => {
         const code = typeof payload === "object" && payload !== null && "code" in payload
           ? String(payload.code)

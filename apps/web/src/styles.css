@@ -496,11 +496,18 @@ button:focus-visible, input:focus-visible { outline: 3px solid #d39a64; outline-
 .online-match-title > span { display: none; }
 .online-score { display: grid; gap: 3px; min-width: 166px; }
 .online-score-row {
-  display: grid; grid-template-columns: 12px 42px 1fr 32px; align-items: center; gap: 5px;
+  display: grid; grid-template-columns: 12px 38px 66px minmax(42px, 1fr) 32px; align-items: center; gap: 5px;
   min-height: 25px; padding: 2px 5px; border-radius: 5px; background: #ffffff0b;
 }
 .online-score-name { color: #fff; font: 700 .82rem/1 var(--font-ui); letter-spacing: .035em; }
 .online-score-row strong { min-width: 0; white-space: pre; color: #f4f2e8; font: 700 .9rem/1 var(--font-data); letter-spacing: .2em; }
+.online-score .match-ping {
+  text-transform: none; letter-spacing: normal; display: flex; gap: 5px; align-items: center; color: #b4c5c7; white-space: nowrap;
+  font: 700 .73rem/1 var(--font-data); font-variant-numeric: tabular-nums;
+}
+.match-ping.is-good { color: #72f5ab; }
+.match-ping.is-elevated { color: #ffda66; }
+.match-ping.is-high { color: #ff8585; }
 .online-score-serve { position: relative; width: 9px; height: 9px; color: transparent; font-size: 0; }
 .online-score-serve[aria-label]::after {
   content: ""; position: absolute; inset: 0; border-radius: 50%; background: #f1cd4d;

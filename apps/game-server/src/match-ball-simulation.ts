@@ -1,6 +1,7 @@
 import { assistedReach, serveStance } from "@tennis-duel/game-config";
 import {
   createCurveFlight, curveVelocityX, flashReturn, type CurveFlight,
+  predictBallLanding,
   findNetImpactVelocity,
   findAssistedServiceShot,
   findAssistedOpponentShot,
@@ -22,6 +23,7 @@ export type MatchBallSnapshot = Readonly<{
   active: boolean;
   position: Vector3;
   velocity: Vector3;
+  landing: Vector2 | null;
   lastHitter: MatchPlayerId | null;
   event: BallEvent;
   curved: boolean;
@@ -47,6 +49,7 @@ const physicsSettings = {
     halfLength: court.length / 2,
     sideRunoff: court.sideRunoff,
     baselineRunoff: court.baselineRunoff,
+    floorRunoff: ball.initialSpeed * ball.maxSpeedMultiplier * ball.maxFlightSeconds,
     netHeight: court.netHeight,
   },
   ball: { radius: ball.radius, restitution: ball.restitution },
@@ -74,8 +77,9 @@ export class MatchBallSimulation {
   private serveInFlight = false;
   private currentServeSide: ServeSide = "deuce";
   private groundWasContact = false;
-  private groundBounces = 0;
+  private hasBounced = false;
   private recentBallPath: Vector3[] = [];
+  private landing: Vector2 | null = null;
   private curve: CurveFlight | null = null;
   private poisoned = false;
 
@@ -91,10 +95,11 @@ export class MatchBallSimulation {
     this.active = false;
     this.lastHitter = null;
     this.event = "waiting";
+    this.landing = null;
     this.successfulRallies = 0;
     this.serveInFlight = false;
     this.groundWasContact = false;
-    this.groundBounces = 0;
+    this.hasBounced = false;
     this.recentBallPath = [];
     this.curve = null;
     this.poisoned = false;
@@ -173,17 +178,31 @@ export class MatchBallSimulation {
     this.active = true;
     this.successfulRallies = isReturn ? this.successfulRallies + 1 : 0;
     this.groundWasContact = false;
-    this.groundBounces = 0;
+    this.hasBounced = false;
     this.lastHitter = playerId;
     this.curve = createCurveFlight(this.physics.ballBody.translation(), velocity,
       trainingDefaults.physics.gravity.y, ball.radius, (modifiers.curveDirection ?? 0) * ((playerId === "player1") !== this.endsSwapped ? 1 : -1));
     this.poisoned = modifiers.poisoned ?? false;
-    this.event = "flying";
+    this.beginFlight();
     return { launched: true, velocity };
   }
 
+  private beginFlight(): void {
+    this.event = "flying";
+    // A curve returns to the original trajectory before impact. Its instantaneous
+    // lateral speed mid-flight would give clients a moving, incorrect target.
+    const body = this.physics.ballBody;
+    this.landing = this.curve?.landing ?? predictBallLanding(
+      body.translation(), body.linvel(), physicsSettings.gravity.y, ball.radius,
+    );
+  }
+
+  canQueueDash(playerId: MatchPlayerId): boolean {
+    return this.active && this.lastHitter !== playerId && inSinglesCourt(this.physics.ballBody.translation());
+  }
+
   canDashNow(playerId: MatchPlayerId): boolean {
-    return this.active && !this.serveInFlight && this.lastHitter !== playerId &&
+    return this.canQueueDash(playerId) && !this.serveInFlight &&
       this.toPlayerLocal(playerId, this.physics.ballBody.translation()).z >= court.netClearance;
   }
 
@@ -198,11 +217,11 @@ export class MatchBallSimulation {
     this.recentBallPath = [start];
     this.lastHitter = playerId;
     this.successfulRallies++;
-    this.groundBounces = 0;
+    this.hasBounced = false;
     this.groundWasContact = false;
     this.curve = null;
     this.poisoned = false;
-    this.event = "flying";
+    this.beginFlight();
     return { x: start.x, z: start.z };
   }
 
@@ -230,6 +249,7 @@ export class MatchBallSimulation {
           const contact = this.detectContactEvent();
           if (contact) {
             this.event = contact.event;
+            this.landing = null;
           }
           if (contact?.terminal) {
             this.active = false;
@@ -251,6 +271,7 @@ export class MatchBallSimulation {
       active: this.active,
       position: { x: position.x, y: position.y, z: position.z },
       velocity: { x: velocity.x, y: velocity.y, z: velocity.z },
+      landing: this.landing,
       lastHitter: this.lastHitter,
       event: this.event,
       curved: this.active && this.curve !== null,
@@ -317,9 +338,9 @@ export class MatchBallSimulation {
     const isBeyondPlayableCourt =
       Math.abs(position.x) > court.singlesWidth / 2 + ball.radius ||
       Math.abs(position.z) > court.length / 2 + ball.radius;
-    if (isBeyondPlayableCourt || position.y < -ball.radius) {
+    if (!this.hasBounced && (isBeyondPlayableCourt || position.y < -ball.radius)) {
       return {
-        event: this.groundBounces > 0 ? "double_bounce" : this.serveInFlight ? "serve_fault" : "out",
+        event: this.serveInFlight ? "serve_fault" : "out",
         terminal: true,
       };
     }
@@ -331,8 +352,8 @@ export class MatchBallSimulation {
     if (hitNet) return { event: this.serveInFlight ? "serve_fault" : "net", terminal: true };
 
     let hitGround = false;
-    this.physics.world.contactPair(this.physics.ballCollider, this.physics.groundCollider, () => {
-      hitGround = true;
+    this.physics.world.contactPair(this.physics.ballCollider, this.physics.groundCollider, manifold => {
+      hitGround ||= manifold.numSolverContacts() > 0;
     });
     if (!hitGround) {
       this.groundWasContact = false;
@@ -340,12 +361,13 @@ export class MatchBallSimulation {
     }
     if (this.groundWasContact) return null;
     this.groundWasContact = true;
+    // Once the first bounce was legal, only another distinct contact ends
+    // the point, even if the ball has crossed the baseline or a sideline.
+    if (this.hasBounced) return { event: "double_bounce", terminal: true };
 
     const { x, z } = this.physics.ballBody.translation();
     const opponentHalf = (this.lastHitter === "player1") !== this.endsSwapped ? z < 0 : z > 0;
-    const inSinglesCourt =
-      Math.abs(x) <= court.singlesWidth / 2 && Math.abs(z) <= court.length / 2;
-    if (!opponentHalf || !inSinglesCourt) {
+    if (!opponentHalf || !inSinglesCourt(position)) {
       return { event: this.serveInFlight ? "serve_fault" : "out", terminal: true };
     }
 
@@ -358,11 +380,9 @@ export class MatchBallSimulation {
       ) return { event: "serve_fault", terminal: true };
     }
 
-    this.groundBounces += 1;
+    this.hasBounced = true;
     this.serveInFlight = false;
-    return this.groundBounces >= 2
-      ? { event: "double_bounce", terminal: true }
-      : { event: "bounce", terminal: false };
+    return { event: "bounce", terminal: false };
   }
 
   private toPlayerLocal<T extends Vector2 | Vector3>(playerId: MatchPlayerId, vector: T): T {
@@ -372,6 +392,10 @@ export class MatchBallSimulation {
   private toCanonicalVector<T extends Vector3>(playerId: MatchPlayerId, vector: T): T {
     return (playerId === "player1") !== this.endsSwapped ? vector : { ...vector, x: -vector.x, z: -vector.z };
   }
+}
+
+function inSinglesCourt({ x, z }: Vector2): boolean {
+  return Math.abs(x) <= court.singlesWidth / 2 && Math.abs(z) <= court.length / 2;
 }
 
 function isFiniteVector2(value: Vector2): boolean {

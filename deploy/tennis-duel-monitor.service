@@ -1,0 +1,24 @@
+[Unit]
+Description=Tennis Duel VPS aggregate performance samples
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/bin/bash /usr/local/lib/tennis-duel/monitor-vps.sh --continuous
+DynamicUser=yes
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+UMask=0027
+StandardOutput=append:/var/log/tennis-duel-monitor.csv
+StandardError=journal
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

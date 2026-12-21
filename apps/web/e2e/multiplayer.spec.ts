@@ -353,6 +353,9 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     const guestScore = guestPage.getByLabel("Placar da partida");
     await expect(hostScore).toBeVisible();
     await expect(guestScore).toBeVisible();
+    for (const scoreboard of [hostScore, guestScore]) {
+      await expect(scoreboard.locator(".match-ping")).toHaveText([/\d+ ms/, /\d+ ms/]);
+    }
     const readScore = async (page: typeof hostPage) => ({
       self: await page.getByTestId("online-score-self").innerText(),
       opponent: await page.getByTestId("online-score-opponent").innerText(),

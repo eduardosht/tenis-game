@@ -12,6 +12,8 @@ O sacador começa atrás da linha de fundo. No online, pode mirar e carregar o s
 
 Na partida online, os dois jogadores veem as cores escolhidas no lobby e podem saltar. Os cinco poderes ficam equipados em toda partida. No lobby é possível assistir às demonstrações e reordenar os atalhos de 1 a 5. O convidado confirma a prontidão antes de o anfitrião iniciar.
 
+O placar online mostra o ping de cada jogador. Verde indica menos de 100 ms, amarelo de 100 a 199 ms e vermelho a partir de 200 ms. Para investigar travamentos, acrescente `?stats` à página inicial ou `&stats` ao convite antes de entrar. Consulte o [roteiro de monitoramento da VPS](docs/07-infrastructure/operations.md#coleta-contínua-na-vps).
+
 [Jogue o Tennis Duel](https://tennis.wezoa.com.br/) ou consulte o [estado da versão atual](docs/00-governance/current-release.md) para conferir a publicação na HostGator e as validações.
 
 ## Ambiente

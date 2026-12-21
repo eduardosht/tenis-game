@@ -42,11 +42,6 @@ export class BallInterpolator {
     return !!last?.snapshot.active && nowMs - last.receivedAtMs > 180;
   }
 
-  getLatest(): BallSnapshot | undefined {
-    const snapshot = this.snapshots.at(-1)?.snapshot;
-    return snapshot ? cloneSnapshot(snapshot) : undefined;
-  }
-
   sample(nowMs: number, interpolationDelayTicks = BALL_DELAY_TICKS, gravityY = -9.81): BallPosition | undefined {
     const latest = this.snapshots.at(-1);
     if (!latest) return undefined;

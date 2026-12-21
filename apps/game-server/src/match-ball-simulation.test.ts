@@ -29,6 +29,51 @@ describe("MatchBallSimulation", () => {
     expect(ball.position.z).toBeLessThan(0);
   });
 
+  it.each([
+    { axis: "z", aimX: -1, swapped: false },
+    { axis: "x", aimX: -4.8, swapped: true },
+  ] as const)("waits for the second ground contact beyond the $axis boundary", async ({ axis, aimX, swapped }) => {
+    simulation = await MatchBallSimulation.create();
+    simulation.endsSwapped = swapped;
+    const sign = swapped ? -1 : 1;
+    simulation.launch("player1", { x: sign * 2.3, z: sign * serveStance.z }, { x: aimX, z: -6 }, 16);
+    const line = (axis === "x" ? trainingDefaults.court.singlesWidth : trainingDefaults.court.length) / 2;
+    let snapshot = simulation.getSnapshot();
+    for (let tick = 0; tick < 240 && snapshot.active && Math.abs(snapshot.position[axis]) <= line + 0.05; tick++) {
+      snapshot = simulation.step();
+    }
+    expect(Math.abs(snapshot.position[axis])).toBeGreaterThan(line);
+    expect(snapshot.position.y).toBeGreaterThan(0.5);
+    expect(snapshot).toMatchObject({ event: "bounce", active: true });
+    expect(simulation.dashReturn("player2")).toBeNull();
+    for (let tick = 0; tick < 240 && snapshot.active; tick++) snapshot = simulation.step();
+    expect(snapshot).toMatchObject({ event: "double_bounce", active: false, lastHitter: "player1" });
+    expect(snapshot.position.y).toBeLessThanOrEqual(trainingDefaults.ball.radius + 0.005);
+    expect(snapshot.position.y).toBeGreaterThan(0);
+  });
+
+  it("keeps a curved serve target through Time Slow and replaces it on Flash Dash", async () => {
+    simulation = await MatchBallSimulation.create();
+    simulation.launch("player1", { x: 2.3, z: serveStance.z }, { x: -1, z: -5 }, 16,
+      "deuce", "Good", undefined, { curveDirection: 1 });
+    const launch = simulation.getSnapshot();
+    expect(launch.curved).toBe(true);
+    expect(launch.landing?.z).toBeLessThan(0);
+    let snapshot = launch;
+    for (let tick = 0; tick < 240 && snapshot.event === "flying"; tick++) {
+      expect(snapshot.landing).toEqual(launch.landing);
+      snapshot = simulation.step(1, tick < 18 ? 0.2 : 1);
+    }
+    expect(snapshot.event).toBe("bounce");
+    expect(snapshot.landing).toBeNull();
+    expect(Math.abs(snapshot.position.x - launch.landing!.x)).toBeLessThan(0.15);
+    expect(Math.abs(snapshot.position.z - launch.landing!.z)).toBeLessThan(0.2);
+    expect(simulation.dashReturn("player2")).not.toBeNull();
+    expect(simulation.getSnapshot().landing?.z).toBeGreaterThan(0);
+    simulation.resetPoint();
+    expect(simulation.getSnapshot().landing).toBeNull();
+  });
+
   it("discards the interrupted rally before a fresh serve", async () => {
     simulation = await MatchBallSimulation.create();
     expect(simulation.launch("player1", { x: 2.3, z: serveStance.z }).launched).toBe(true);

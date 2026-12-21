@@ -61,11 +61,11 @@ function spectatorGeometry(people: Spectator[], near: boolean) {
   return geometry;
 }
 
-export function Audience({ people }: { people: Spectator[] }) {
+export function Audience({ people, compact = false }: { people: Spectator[]; compact?: boolean }) {
   const tiers = useMemo(() => [
-    spectatorGeometry(people.filter(p => p.y < 2.8), true),
+    spectatorGeometry(people.filter(p => p.y < 2.8), !compact),
     spectatorGeometry(people.filter(p => p.y >= 2.8), false),
-  ], [people]);
+  ], [people, compact]);
   const target = useMemo(createCrowdFrame, []);
   const frame = useMemo(createCrowdFrame, []);
   const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)"), []);

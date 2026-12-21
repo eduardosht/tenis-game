@@ -12,6 +12,7 @@ export type MatchPhysicsSettings = Readonly<{
     halfLength: number;
     sideRunoff: number;
     baselineRunoff: number;
+    floorRunoff?: number;
     netHeight: number;
   }>;
   ball: Readonly<{ radius: number; restitution: number }>;
@@ -34,12 +35,15 @@ export async function createMatchPhysicsWorld(
   const rapier = await loadRapier();
   const world = await createPhysicsWorld(settings.gravity, settings.fixedStepSeconds);
 
+  // A legal first bounce can carry the ball well beyond the player runoff.
+  // Extend only the original flat collider, keeping the net and play area unchanged.
+  const floor = settings.court.floorRunoff ?? 0;
   const ground = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, -0.125, 0));
   const groundCollider = world.createCollider(
     rapier.ColliderDesc.cuboid(
-      settings.court.halfWidth + settings.court.sideRunoff,
+      settings.court.halfWidth + Math.max(settings.court.sideRunoff, floor),
       0.125,
-      settings.court.halfLength + settings.court.baselineRunoff,
+      settings.court.halfLength + Math.max(settings.court.baselineRunoff, floor),
     )
       .setRestitution(settings.ball.restitution)
       .setFriction(0.6),

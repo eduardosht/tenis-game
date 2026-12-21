@@ -414,6 +414,25 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
         await until(() => resumed && host.state.phase === "in_progress" && guest.state.phase === "in_progress");
         let seq = 0;
         const scores: string[] = [];
+        let landing: string | undefined;
+        let stableFrames = 0, crossedInAir = false, groundedFinish = false;
+        host.onStateChange(state => {
+          if (state.ballActive && state.ballEvent === "flying") {
+            const next = [state.ballLandingX, state.ballLandingZ].join(",");
+            if (landing && landing !== next) errors.push("Marcador de queda mudou durante o saque");
+            if (landing && Math.abs(state.ballLandingZ) > 0) stableFrames++;
+            landing = next;
+          } else {
+            landing = undefined;
+            if (state.ballLandingX || state.ballLandingZ) errors.push("Marcador após o quique");
+          }
+          if (state.ballEvent === "bounce" && state.ballY > 0.15 &&
+            (Math.abs(state.ballZ) > 11.92 || Math.abs(state.ballX) > 5.54)) crossedInAir = true;
+          if (state.ballEvent === "double_bounce") {
+            if (state.ballY > 0.04 || state.ballY < 0) errors.push("Dois quiques no ar");
+            groundedFinish = true;
+          }
+        });
         for (let attempt = 0; attempt < 8 && host.state.phase !== "completed"; attempt++) {
           await until(() => host.state.scorePhase === "playing");
           host.send("input", { seq: ++seq, tick: host.state.serverTick, action: "chargeStart", shotType: "regular" });
@@ -429,6 +448,8 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
             guest.onMessage("privateState", () => {});
             guest.onMessage("roomError", event => errors.push(event));
             await until(() => guest.state.phase === "in_progress" && host.state.phase === "in_progress");
+            await until(() => guest.state.players.get(guest.sessionId)!.pingMs > 0 &&
+              host.state.players.get(guest.sessionId)!.pingMs > 0);
             if (guest.state.scoreP1 !== "15" || host.state.scoreP1 !== "15" ||
                 guest.state.ballActive || host.state.ballActive) throw new Error("Ponto não restaurado");
             continue;
@@ -437,6 +458,9 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
           scores.push(host.state.scoreP1);
         }
         await until(() => guest.state.phase === "completed");
+        if (!groundedFinish || !crossedInAir || stableFrames < 3) throw new Error(JSON.stringify({
+          groundedFinish, crossedInAir, stableFrames, errors,
+        }));
         return { winner: host.state.scoreWinner, guestWinner: guest.state.scoreWinner, scores, errors };
       } finally {
         if (scenario !== "expiração") await guest.leave();

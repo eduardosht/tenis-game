@@ -5,13 +5,14 @@ import { createBeanPoseSolver } from "../game/bean-pose";
 import { reportBeanMotion } from "./online-motion-test";
 import { privateStateFor } from "./private-state";
 import { isE2EFastRender } from "../game/render-mode";
-import { RenderStats, showStats } from "../game/RenderStats";
+import { createQualityMonitor, visibleSeats } from "./match-rendering";
+import { RenderStats } from "../game/RenderStats";
 import { PowerHud, PowerIcon, RecoveryPulse } from "../game/PowerHud";
 import { ControlsHelp } from "../game/ControlsHelp";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
-import { serveStance, trainingDefaults } from "@tennis-duel/game-config";
+import { trainingDefaults } from "@tennis-duel/game-config";
 import { CourtStands, createCourtSurfaceTexture } from "../game/Court";
 import { CourtNet } from "../game/CourtNet";
 import { applyGameplayCamera, BASELINE_CAMERA_OFFSET, GAMEPLAY_CAMERA } from "../game/gameplay-camera";
@@ -20,7 +21,9 @@ import { MovementPredictor } from "./movement-predictor";
 import { OnlinePlayerInterpolator } from "./online-player-interpolation";
 import { createOnlineStroke, ONLINE_BALL_RADIUS } from "./online-stroke";
 import { BALL_DELAY_TICKS, BallInterpolator } from "./ball-interpolation";
-import { predictOnlineBallLanding } from "./online-ball-landing";
+import { MatchPing } from "./MatchPing";
+import { createServeDribble } from "./serve-dribble";
+import { hasOnlineLanding } from "./online-ball-landing";
 import { getSwingAnimationProgress } from "./swing-animation";
 import {
   createOnlineStride,
@@ -68,6 +71,7 @@ type MatchPlayer = Readonly<{
   swingType: "" | "regular" | "backhand" | "smash";
   swingStartTick: number;
   swingChargeRatio: number;
+  pingMs: number;
   poisoned: boolean;
   ability1: string; ability2: string; ability3: string; ability4: string; ability5: string;
 }>;
@@ -86,6 +90,8 @@ type Props = Readonly<{
     vx: number;
     vy: number;
     vz: number;
+    landingX: number;
+    landingZ: number;
     curved: boolean;
     poisoned: boolean;
     event: string;
@@ -120,6 +126,7 @@ function faultLabel(z: number) {
   return "Fora da área";
 }
 
+const showMatchStats = typeof location !== "undefined" && new URLSearchParams(location.search).has("stats");
 const CHARACTER_COLORS = { blue: "#0866DF", red: "#FF644F" } as const;
 
 export function OnlineMatchScreen({ room, localPlayerId, phase, players, abilities, ball, score, isLeaving = false, onLeave }: Props) {
@@ -132,6 +139,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
   const [chargeKind, setChargeKind] = useState<"regular" | "backhand" | "smash" | null>(null);
   const [hitQuality, setHitQuality] = useState<HitFeedback | null>(null);
   const [serveCharge, setServeCharge] = useState<number>();
+  const [compact, setCompact] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const waiting = phase === "in_progress" && score.phase === "playing" && !ball.active;
   const serving = waiting && score.servingPlayer === localPlayerId;
@@ -184,6 +192,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
     }, Math.min(Math.max(0, deltaSeconds), 1 / 30));
   }, [isInputStateFresh, localPlayerId, room, locked]);
 
+  const canRotateAds = useCallback(() => !room.state.ballActive, [room]);
   const updateAim = useCallback((point: THREE.Vector3) => {
     const localX = point.x;
     const localZ = point.z;
@@ -462,7 +471,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
     <main className={`${isLeaving ? "online-match-screen is-leaving" : "online-match-screen"}${abilityNotice?.id === "recovery" && abilityNotice.owner === localPlayerId ? " is-recovering" : ""}${room.state.timeSlowOwner ? " is-time-slow" : ""}`} tabIndex={-1}>
       <Canvas
         shadows={isE2EFastRender ? false : "percentage"}
-        dpr={isE2EFastRender ? 0.5 : [1, 1.5]}
+        dpr={isE2EFastRender ? 0.5 : compact ? 0.85 : [1, 1.5]}
         camera={{ position: [0, GAMEPLAY_CAMERA.position[1], GAMEPLAY_CAMERA.position[2]], fov: GAMEPLAY_CAMERA.fov, near: 0.1, far: 100 }}
         gl={{ antialias: !isE2EFastRender, powerPreference: isE2EFastRender ? "low-power" : "high-performance" }}
       >
@@ -471,7 +480,8 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
         <fog attach="fog" args={["#bed9d2", 37, 108]} />
         <ambientLight intensity={0.78} />
         <directionalLight position={[-7, 14, 7]} intensity={2} castShadow={!isE2EFastRender} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-mapSize={[1024, 1024]} shadow-normalBias={0.025} />
-        <MatchCourt canRotateAds={() => !ball.active} onAimChange={updateAim} />
+        {!isE2EFastRender && <MatchQuality inFlight={ball.active} onChange={setCompact} />}
+        <MatchCourt compact={compact} canRotateAds={canRotateAds} onAimChange={updateAim} />
         <MatchBallModel timeScale={slowOwner ? 0.2 : 1} onStale={setSyncing} mesh={ballRef} ball={ball} viewSign={localViewSign} />
         {flashDashTrail && <FlashDashTrail effect={flashDashTrail} viewSign={localViewSign} />}
         <ChargeIndicatorFollower
@@ -486,7 +496,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
         {opponent && (
           <MatchPlayerModel preparing={waiting && !serving} phase={phase} serveSide={score.serveSide} ballRef={ballRef} ball={ball} player={opponent} recovering={abilityNotice?.id === "recovery" && abilityNotice.owner === opponent.id} viewSign={localViewSign} local={false} serverTick={ball.serverTick} color={CHARACTER_COLORS[opponent.color]} />
         )}
-        {showStats && <RenderStats />}
+        {showMatchStats && <RenderStats room={room} />}
       </Canvas>
 
       <header className="online-match-header">
@@ -497,12 +507,14 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
             <div className="online-score-row" data-testid="online-score-self">
               <span className="online-score-serve" aria-label={score.servingPlayer === localPlayerId ? "Seu saque" : undefined} />
               <span className="online-score-name" title={self?.displayName ?? "Você"}>{(self?.displayName ?? "Você").slice(0, 3)}</span>
+              <MatchPing ms={phase === "reconnecting" ? -1 : self?.pingMs} />
               <strong>{score.sets[ownScoreIndex]} {score.games[ownScoreIndex]}</strong>
               <strong className="score-points">{score.points[ownScoreIndex]}</strong>
             </div>
             <div className="online-score-row" data-testid="online-score-opponent">
               <span className="online-score-serve" aria-label={score.servingPlayer !== localPlayerId ? "Saque do adversário" : undefined} />
               <span className="online-score-name" title={opponent?.displayName ?? "Adversário"}>{(opponent?.displayName ?? "Adv").slice(0, 3)}</span>
+              <MatchPing ms={phase === "reconnecting" ? -1 : opponent?.pingMs} />
               <strong>{score.sets[opponentScoreIndex]} {score.games[opponentScoreIndex]}</strong>
               <strong className="score-points">{score.points[opponentScoreIndex]}</strong>
             </div>
@@ -607,10 +619,28 @@ function GameplayCameraRig({ viewSign }: { viewSign: 1 | -1 }) {
   return null;
 }
 
-function MatchCourt({ onAimChange, canRotateAds }: { canRotateAds: () => boolean; onAimChange: (point: THREE.Vector3) => void }) {
+function MatchQuality({ inFlight, onChange }: { inFlight: boolean; onChange: (compact: boolean) => void }) {
+  const monitor = useMemo(createQualityMonitor, []);
+  const current = useRef(false);
+  const warmup = useRef(0);
+  useFrame((_, delta) => {
+    // Skip initial shader compilation and never resize the canvas during a shot.
+    warmup.current += delta;
+    if (warmup.current < 1.5) return;
+    const next = monitor(delta, document.hidden);
+    if (inFlight || current.current === next) return;
+    current.current = next;
+    onChange(next);
+  });
+  return null;
+}
+
+const MatchCourt = memo(function MatchCourt({ onAimChange, canRotateAds, compact }: { compact: boolean; canRotateAds: () => boolean; onAimChange: (point: THREE.Vector3) => void }) {
   const halfWidth = court.singlesWidth / 2;
   const halfLength = court.length / 2;
   const service = court.serviceLineDistance;
+  const aspect = useThree(state => state.size.width / Math.max(1, state.size.height));
+  const seatVisible = useMemo(() => visibleSeats(aspect), [aspect]);
   const textureSize = isE2EFastRender ? 256 : 1024;
   const clayTexture = useMemo(() => createCourtSurfaceTexture("clay", textureSize), [textureSize]);
   const runoffTexture = useMemo(() => createCourtSurfaceTexture("runoff", textureSize), [textureSize]);
@@ -657,10 +687,10 @@ function MatchCourt({ onAimChange, canRotateAds }: { canRotateAds: () => boolean
       {line(0, service, court.singlesWidth, 0.04, "service-near")}
       {line(0, 0, 0.04, service * 2, "center")}
       <CourtNet width={court.singlesWidth + 0.6} height={court.netHeight} />
-      <CourtStands canRotateAds={canRotateAds} halfWidth={halfWidth} halfLength={halfLength} showAudience={!isE2EFastRender} />
+      <CourtStands compact={compact} seatVisible={seatVisible} canRotateAds={canRotateAds} halfWidth={halfWidth} halfLength={halfLength} showAudience={!isE2EFastRender} />
     </group>
   );
-}
+});
 
 function FlashDashTrail({ effect, viewSign }: { effect: { fromX: number; fromZ: number; toX: number; toZ: number }; viewSign: number }) {
   const start = new THREE.Vector3(effect.fromX * viewSign, 0.7, effect.fromZ * viewSign);
@@ -689,7 +719,10 @@ function FlashDashTrail({ effect, viewSign }: { effect: { fromX: number; fromZ: 
 function MatchBallModel({ ball, viewSign, mesh, timeScale, onStale }: { timeScale: number; onStale: (stale: boolean) => void; ball: Props["ball"]; viewSign: number; mesh: RefObject<THREE.Mesh | null> }) {
   const shadow = useRef<THREE.Mesh>(null);
   const shadowMaterial = useRef<THREE.MeshBasicMaterial>(null);
-  const landingMarker = useRef<THREE.Mesh>(null);
+  const contactUntil = useRef(0);
+  useLayoutEffect(() => {
+    contactUntil.current = ball.event === "double_bounce" ? performance.now() + 160 : 0;
+  }, [ball.event]);
   const interpolator = useRef(new BallInterpolator());
   const trailSamples = useRef<BallTrailSample[]>([]);
   const lastTrailSampleAt = useRef(0);
@@ -724,33 +757,29 @@ function MatchBallModel({ ball, viewSign, mesh, timeScale, onStale }: { timeScal
   useFrame(() => {
     const object = mesh.current;
     if (!object) return;
-    const position = interpolator.current.sample(
-      performance.now(),
-      BALL_DELAY_TICKS,
-      trainingDefaults.physics.gravity.y,
-    );
-    const latest = interpolator.current.getLatest();
-    if (!position || !latest?.active) {
+    if (!ball.active) {
+      // The inactive snapshot contains the real contact. Show it briefly
+      // instead of removing the ball in the preceding interpolated frame.
+      const contact = performance.now() < contactUntil.current;
+      object.visible = contact;
+      if (shadow.current) shadow.current.visible = contact;
+      if (contact) {
+        object.position.set(ball.x * viewSign, ONLINE_BALL_RADIUS, ball.z * viewSign);
+        shadow.current?.position.set(ball.x * viewSign, 0.012, ball.z * viewSign);
+      }
       trailSamples.current.length = 0;
       trailGeometry.setDrawRange(0, 0);
       lastTrailSampleAt.current = 0;
-      if (landingMarker.current) landingMarker.current.visible = false;
       return;
     }
+    const position = interpolator.current.sample(performance.now(), BALL_DELAY_TICKS, trainingDefaults.physics.gravity.y);
+    if (!position) return;
     object.position.set(position.x * viewSign, Math.max(ONLINE_BALL_RADIUS, position.y), position.z * viewSign);
     if (shadow.current) {
       shadow.current.position.set(position.x * viewSign, 0.012, position.z * viewSign);
       shadow.current.scale.setScalar(Math.max(0.35, 1 - Math.max(0, position.y) * 0.08));
       if (shadowMaterial.current) {
         shadowMaterial.current.opacity = Math.max(0.07, 0.22 - Math.max(0, position.y) * 0.022);
-      }
-    }
-
-    const landing = predictOnlineBallLanding(position, latest.velocity);
-    if (landingMarker.current) {
-      landingMarker.current.visible = Boolean(landing);
-      if (landing) {
-        landingMarker.current.position.set(landing.x * viewSign, 0.02, landing.z * viewSign);
       }
     }
 
@@ -774,7 +803,7 @@ function MatchBallModel({ ball, viewSign, mesh, timeScale, onStale }: { timeScal
       trainingDefaults.ball.trailWidthMeters,
       trainingDefaults.ball.trailLifetimeSeconds,
       getBallTrailStrength(
-        Math.hypot(latest.velocity.x, latest.velocity.y, latest.velocity.z),
+        Math.hypot(ball.vx, ball.vy, ball.vz),
         trainingDefaults.ball.initialSpeed,
       ),
     );
@@ -803,9 +832,9 @@ function MatchBallModel({ ball, viewSign, mesh, timeScale, onStale }: { timeScal
         <meshBasicMaterial ref={shadowMaterial} color="#101b1a" transparent opacity={0.22} depthWrite={false} />
       </mesh>
       <mesh
-        ref={landingMarker}
-        visible={false}
-        position={[0, 0.02, 0]}
+        name="online-landing"
+        visible={hasOnlineLanding(ball)}
+        position={[(ball.landingX || 0) * viewSign, 0.02, (ball.landingZ || 0) * viewSign]}
         rotation={[-Math.PI / 2, 0, 0]}
         renderOrder={3}
       >
@@ -815,6 +844,8 @@ function MatchBallModel({ ball, viewSign, mesh, timeScale, onStale }: { timeScal
     </>
   );
 }
+
+const OnlineBean = memo(BeanModel);
 
 function MatchPlayerModel({
   preparing,
@@ -849,8 +880,7 @@ function MatchPlayerModel({
   const rig = useMemo(createBeanRig, []);
   const practiceBall = useRef<THREE.Mesh>(null);
   const practiceShadow = useRef<THREE.Mesh>(null);
-  const handTarget = useMemo(() => new THREE.Vector3(), []);
-  const tossStart = useRef(ONLINE_BALL_RADIUS);
+  const dribble = useMemo(createServeDribble, []);
   const stride = useMemo(() => createOnlineStride(local), [local, player.id, phase, viewSign]);
   const playerInterpolator = useMemo(() => new OnlinePlayerInterpolator(), [stride]);
   const stroke = useMemo(createOnlineStroke, [stride]);
@@ -948,21 +978,11 @@ function MatchPlayerModel({
     const pose = rig.solve(calculateCharacterPose(trainingDefaults.player.animation, input),
       input, racketPose, velocity, { x: object.position.x, z: object.position.z, yaw: object.rotation.y });
     if (preparing && practiceBall.current && practiceShadow.current) {
-      // One parabolic bounce per 0.8 s. During wind-up, lift the ball to
-      // the same local point used for the authoritative launch.
-      const t = (elapsedSeconds.current % 0.8) / 0.8;
-      const lift = 4 * t * (1 - t);
       const toss = player.swingType ? THREE.MathUtils.smoothstep(serverProgress, 0, 0.5) : 0;
-      const y = ONLINE_BALL_RADIUS + lift * 0.57;
-      if (!player.swingType) tossStart.current = y;
-      const x = THREE.MathUtils.lerp(-0.79, serveStance.contact.x, toss);
-      const z = THREE.MathUtils.lerp(-0.24, serveStance.contact.z, toss);
-      practiceBall.current.position.set(x, THREE.MathUtils.lerp(tossStart.current, serveStance.contact.y, toss) + 1.45 * toss * (1 - toss), z);
-      practiceShadow.current.position.set(x, 0.014, z);
-      practiceShadow.current.scale.setScalar(1 - 0.32 * practiceBall.current.position.y);
-      pose.leftArm.end.lerp(handTarget.set(-0.79, 0.65 + lift * 0.31, -0.24), 1 - toss);
-      pose.leftArm.joint.lerp(handTarget.set(-0.64, 0.69 + lift * 0.12, 0.01), 1 - toss);
-      pose.leftCurl = THREE.MathUtils.lerp(0.24, pose.leftCurl, toss);
+      const position = practiceBall.current.position;
+      dribble(pose, position, elapsedSeconds.current, toss);
+      practiceShadow.current.position.set(position.x, 0.014, position.z);
+      practiceShadow.current.scale.setScalar(1 - 0.32 * position.y);
     }
     applyBeanPose(rig, pose);
     if (import.meta.env.DEV && window.__BEAN_MOTION_TEST__) reportBeanMotion(rig, local, gaitPhase);
@@ -989,16 +1009,15 @@ function MatchPlayerModel({
         <mesh position={[-0.06, 0.02, -0.13]}><sphereGeometry args={[0.035, 8, 6]} /><meshBasicMaterial color="#33452d" /></mesh>
         <mesh position={[0.06, 0.02, -0.13]}><sphereGeometry args={[0.035, 8, 6]} /><meshBasicMaterial color="#33452d" /></mesh>
       </group>}
-      <BeanModel rig={rig} variant="online" ballRef={ballRef} color={color}
+      <OnlineBean rig={rig} variant="online" ballRef={ballRef} color={color}
         bodyColor={player.poisoned ? "#83c875" : color} glow={local ? 0.08 : 0.035}
         smash={player.swingType === "smash"} />
       <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.46, 24]} />
         <meshBasicMaterial color={color} transparent opacity={0.24} depthWrite={false} />
       </mesh>
-      {player.sprinting && (
-        <pointLight position={[0, 1.4, 0]} color={color} intensity={1.2} distance={2.4} />
-      )}
+      {/* Keep the number of lights stable so a sprint cannot trigger shader recompilation. */}
+      <pointLight position={[0, 1.4, 0]} color={color} intensity={player.sprinting ? 1.2 : 0} distance={2.4} />
     </group>
   );
 }

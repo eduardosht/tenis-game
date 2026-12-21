@@ -1,3 +1,4 @@
+import { watchMatchPing } from "./match-ping.js";
 import { Client, Room, defineRoom } from "@colyseus/core";
 import { MapSchema, schema, t, type SchemaType } from "@colyseus/schema";
 import { performance } from "node:perf_hooks";
@@ -63,6 +64,7 @@ const PlayerState = schema({
   swingType: t.string().default(""),
   swingStartTick: t.number().default(0),
   swingChargeRatio: t.number().default(0),
+  pingMs: t.number().default(-1),
 }, "MatchPlayerState");
 type PlayerState = SchemaType<typeof PlayerState>;
 
@@ -96,6 +98,8 @@ const MatchRoomState = schema({
   serveSide: t.string().default("deuce"),
   players: t.map(PlayerState),
   endsSwapped: t.boolean().default(false),
+  ballLandingX: t.number().default(0),
+  ballLandingZ: t.number().default(0),
 }, "MatchRoomState");
 type MatchRoomState = SchemaType<typeof MatchRoomState>;
 
@@ -246,6 +250,20 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       this.lobby.setSettings(client.sessionId, this.initialSettings);
     }
     this.syncState();
+    this.startPing(client);
+  }
+
+  private readonly pingWatchers = new Map<string, () => void>();
+
+  private startPing(client: Client): void {
+    this.stopPing(client);
+    const player = this.state.players.get(client.sessionId);
+    if (player) this.pingWatchers.set(client.sessionId, watchMatchPing(client.ref, player));
+  }
+
+  private stopPing(client: Client): void {
+    this.pingWatchers.get(client.sessionId)?.();
+    this.pingWatchers.delete(client.sessionId);
   }
 
   private readonly missing = new Set<string>();
@@ -260,6 +278,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
   }
 
   override onDrop(client: Client): void {
+    this.stopPing(client);
     if (this.state.phase !== "in_progress" && this.state.phase !== "reconnecting") return;
     if (this.state.phase === "in_progress" && this.matchScore?.phase !== "playing") {
       this.checkpoint = this.captureResources();
@@ -272,6 +291,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
 
   override onReconnect(client: Client): void {
     if (!this.missing.delete(client.sessionId) || this.state.phase !== "reconnecting") return;
+    this.startPing(client);
     if (this.missing.size > 0) return;
     const saved = this.checkpoint;
     if (!saved || !this.ballSimulation) return;
@@ -298,6 +318,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
   }
 
   override onLeave(client: Client): void {
+    this.stopPing(client);
     if (this.missing.delete(client.sessionId) && this.state.phase === "reconnecting" && this.matchScore) {
       const opponent = this.lobby.getSnapshot().players.find(p => p.sessionId !== client.sessionId);
       if (opponent) {
@@ -339,6 +360,8 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
   }
 
   override onDispose(): void {
+    for (const stop of this.pingWatchers.values()) stop();
+    this.pingWatchers.clear();
     if (this.emptyRoomTimeout) clearTimeout(this.emptyRoomTimeout);
     this.movementSession = undefined;
     this.ballSimulation?.dispose();
@@ -470,7 +493,7 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       const { sessionId, slot } = this.queuedDash;
       const receiver = this.movementSession.getPlayerSnapshot(sessionId);
       const current = this.ballSimulation?.getSnapshot();
-      if (!current?.active || !receiver || current.lastHitter === receiver.id) {
+      if (!current || !receiver || !this.ballSimulation?.canQueueDash(receiver.id)) {
         this.queuedDash = undefined;
       } else if (this.ballSimulation?.canDashNow(receiver.id) &&
         (current.event === "bounce" || current.position.y <= trainingDefaults.ball.radius + 0.14 ||
@@ -764,14 +787,14 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
       if (!this.movementSession?.consumeStamina(client.sessionId, staminaCost)) return this.sendError(client, "insufficient_stamina");
       this.movementSession?.restoreStamina(client.sessionId, trainingDefaults.player.staminaMax * 0.3);
     } else if (ability === "flashDash") {
-      const ball = this.ballSimulation?.getSnapshot();
-      if (!ball?.active || ball.lastHitter === player.id || ["out", "serve_fault", "double_bounce"].includes(ball.event)) return this.sendError(client, "flash_dash_unavailable");
+      if (!this.ballSimulation?.canQueueDash(player.id)) return this.sendError(client, "flash_dash_unavailable");
       if (!this.ballSimulation?.canDashNow(player.id)) {
         this.pendingShots.delete(client.sessionId);
         this.chargeStarts.delete(client.sessionId);
         this.queuedDash = { sessionId: client.sessionId, slot };
         return;
       }
+      const ball = this.ballSimulation.getSnapshot();
       const target = this.ballSimulation.dashReturn(player.id);
       if (!target) return this.sendError(client, "flash_dash_unavailable");
       if (!this.movementSession?.consumeStamina(client.sessionId, staminaCost)) return this.sendError(client, "insufficient_stamina");
@@ -818,6 +841,8 @@ export class MatchRoom extends Room<{ state: MatchRoomState }> {
     this.state.ballVx = ball.velocity.x;
     this.state.ballVy = ball.velocity.y;
     this.state.ballVz = ball.velocity.z;
+    this.state.ballLandingX = ball.landing?.x ?? 0;
+    this.state.ballLandingZ = ball.landing?.z ?? 0;
     this.state.ballEvent = ball.event;
     this.state.ballCurved = ball.active && ball.curved;
     this.state.ballPoisoned = ball.active && ball.poisoned;
