@@ -4,6 +4,12 @@ O responsável declarou a versão atual concluída em 2026-12-14. Este roteiro p
 
 As observações históricas abaixo refletem os recursos disponíveis em cada data. A DEC-RES-002 de 18/12/2026 removeu o saldo separado de energia especial e definiu Stamina única; a validação dessa revisão está registrada em apêndice próprio.
 
+## Posição atrás da linha de fundo
+
+1. No online, observar de ambos os clientes os dois tênis entre as extensões da linha central e da lateral de simples. Nenhuma sola deve tocar a linha de fundo, inclusive durante o quique e a preparação. Repetir na segunda tentativa e após trocar a metade e a extremidade da quadra.
+2. Sacar na diagonal e conferir o contato, a passagem pela rede e o primeiro quique. Avançar para o centro ao terminar o saque e devolver a bola. Verificar se a barra de poderes deixa os pés visíveis.
+3. Em Treino → Saque, tentar avançar até a linha e recuar até o limite. Sacar de ambas as metades e observar a troca entre elas. No treino com robô, acompanhar a posição dele antes de cada lançamento.
+
 ## Saque e rede online
 
 1. Abrir uma sala com dois clientes. Conferir o nome do sacador e a tentativa em ambas as câmeras. Verificar que o quique acompanha a mão livre, o sacador pode mirar e o recebedor pode andar e saltar. Tentar correr e saltar com o sacador, inclusive após falta, mudança de lado e reconexão.

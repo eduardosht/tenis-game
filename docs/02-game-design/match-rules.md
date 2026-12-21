@@ -35,6 +35,10 @@ Sem duração predeterminada
 ## RUL-004
 Saque manual com direção e potência
 
+Conforme as [regras 16 a 18 da ITF](https://www.itftennis.com/media/7221/2026-rules-of-tennis-english.pdf#page=11), o sacador começa parado com ambos os pés atrás da linha de fundo, entre as extensões da marca central e da lateral de simples. Os pés não podem tocar a linha ou o interior da quadra durante o serviço. A restrição dos pés permite contato da raquete com a bola à frente da linha.
+
+O servidor posiciona o centro do personagem 0,80 m atrás da linha no lado da tentativa. O lançamento online parte 0,95 m à frente do personagem. O recuo protege o espaço ocupado pelos calçados. O alvo assistido mais profundo reserva o deslocamento de um subpasso de física para que o instante de detecção do quique não transforme um alvo válido em falta. Os limites de validação, a potência, as duas tentativas e a alternância permanecem iguais.
+
 **Aceite:** demonstrar que o comportamento acima é respeitado no cenário aplicável; verificar também o cenário contrário quando pertinente. Registrar evidência em teste ou revisão.
 
 ## RUL-005

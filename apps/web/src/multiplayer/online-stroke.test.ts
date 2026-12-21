@@ -1,4 +1,4 @@
-import { trainingDefaults } from "@tennis-duel/game-config";
+import { serveStance, trainingDefaults } from "@tennis-duel/game-config";
 import { Euler, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { getRacketGripOffset } from "../game/racket-model";
@@ -76,6 +76,7 @@ describe("visual contact in a match", () => {
     const serve = { ...sample, serveSide, origin: { ...origin, x: 1.61 * sign }, ball: parked };
     const ready = stroke({ ...serve, progress: 0.7 });
     expect(ready.target.x).toBeCloseTo(1.14 * sign);
+    expect(ready.target.z).toBeCloseTo(serveStance.contact.z);
     expect(ready.progress).toBeLessThan(0.5);
     const launch = { ...ball, x: 2.67 * sign, z: 8.58, y: 1.15, vz: -16, serverTick: 112 };
     const hit = stroke({ ...serve, progress: 0.6, ball: launch, rendered: launch });

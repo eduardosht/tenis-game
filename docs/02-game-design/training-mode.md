@@ -52,7 +52,7 @@ O jogador pode alternar entre **Rebatida** (lançador automático existente), **
 **Implementação:** a troca entre jogador e robô é contínua, sem encerrar por contagem de games ou trocas. Depois de um quique válido, o robô acompanha a bola com velocidade limitada, alcança a posição real de contato e devolve com trajetória assistida para dentro da quadra. Os alvos alternam entre esquerda e direita e entre bolas mais curtas e mais profundas para exigir reposicionamento. Se a bola do jogador sair, o treino alimenta uma nova bola em vez de encerrar a sessão.
 
 ## TRN-010 — Movimento e animação do saque
-No modo Saque, o personagem fica restrito à área de serviço atrás da linha de base. Ao iniciar um serviço, lança a bola com a mão livre, prepara a raquete atrás da cabeça e bate na bola acima da cabeça. O movimento fica bloqueado durante a sequência do saque.
+No modo Saque, o centro do personagem fica entre 0,80 m e 1,50 m atrás da linha de fundo, dentro da metade correspondente. O robô também volta para trás da linha antes de iniciar uma nova bola. A posição de recepção e o lançador do treino de rebatidas são independentes da posição de saque. Ao iniciar um serviço, lança a bola com a mão livre, prepara a raquete atrás da cabeça e bate na bola acima da cabeça. O movimento fica bloqueado durante a sequência do saque.
 
 **Aceite:** o braço da raquete sobe em trajetória compacta até a posição de carga, faz uma queda curta atrás da cabeça e acelera para a frente até o contato; não descreve um círculo largo por trás do tronco. A bola sai da mão livre em arco balístico e chega ao ponto de contato no mesmo instante da raquete. Tronco, joelhos, braço de lançamento e acompanhamento devem evoluir sem saltos de pose.
 

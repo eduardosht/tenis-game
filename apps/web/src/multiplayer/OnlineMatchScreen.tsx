@@ -11,10 +11,10 @@ import { ControlsHelp } from "../game/ControlsHelp";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
-import { trainingDefaults } from "@tennis-duel/game-config";
+import { serveStance, trainingDefaults } from "@tennis-duel/game-config";
 import { CourtStands, createCourtSurfaceTexture } from "../game/Court";
 import { CourtNet } from "../game/CourtNet";
-import { applyGameplayCamera, GAMEPLAY_CAMERA } from "../game/gameplay-camera";
+import { applyGameplayCamera, BASELINE_CAMERA_OFFSET, GAMEPLAY_CAMERA } from "../game/gameplay-camera";
 import { getMovementCommand } from "./movement-input";
 import { MovementPredictor } from "./movement-predictor";
 import { OnlinePlayerInterpolator } from "./online-player-interpolation";
@@ -601,7 +601,7 @@ function GameplayCameraRig({ viewSign }: { viewSign: 1 | -1 }) {
   const { camera } = useThree();
 
   useLayoutEffect(() => {
-    applyGameplayCamera(camera, viewSign);
+    applyGameplayCamera(camera, viewSign, BASELINE_CAMERA_OFFSET);
   }, [camera, viewSign]);
 
   return null;
@@ -955,9 +955,9 @@ function MatchPlayerModel({
       const toss = player.swingType ? THREE.MathUtils.smoothstep(serverProgress, 0, 0.5) : 0;
       const y = ONLINE_BALL_RADIUS + lift * 0.57;
       if (!player.swingType) tossStart.current = y;
-      const x = THREE.MathUtils.lerp(-0.79, 0.45, toss);
-      const z = THREE.MathUtils.lerp(-0.24, -0.55, toss);
-      practiceBall.current.position.set(x, THREE.MathUtils.lerp(tossStart.current, 1.1, toss) + 1.45 * toss * (1 - toss), z);
+      const x = THREE.MathUtils.lerp(-0.79, serveStance.contact.x, toss);
+      const z = THREE.MathUtils.lerp(-0.24, serveStance.contact.z, toss);
+      practiceBall.current.position.set(x, THREE.MathUtils.lerp(tossStart.current, serveStance.contact.y, toss) + 1.45 * toss * (1 - toss), z);
       practiceShadow.current.position.set(x, 0.014, z);
       practiceShadow.current.scale.setScalar(1 - 0.32 * practiceBall.current.position.y);
       pose.leftArm.end.lerp(handTarget.set(-0.79, 0.65 + lift * 0.31, -0.24), 1 - toss);

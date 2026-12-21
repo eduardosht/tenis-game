@@ -1,4 +1,4 @@
-import { assistedReach } from "@tennis-duel/game-config";
+import { assistedReach, serveStance } from "@tennis-duel/game-config";
 import {
   createCurveFlight, curveVelocityX, flashReturn, type CurveFlight,
   findNetImpactVelocity,
@@ -129,8 +129,8 @@ export class MatchBallSimulation {
       ? { x: localBall.x, y: Math.max(localBall.y, ball.radius + 0.25), z: localBall.z }
       : {
           x: serveSide === "deuce" ? court.singlesWidth / 4 : -court.singlesWidth / 4,
-          y: 1.1,
-          z: localPlayer.z - 0.55,
+          y: serveStance.contact.y,
+          z: localPlayer.z + serveStance.contact.z,
         };
     const assisted = isReturn
       ? findAssistedOpponentShot(
@@ -151,7 +151,9 @@ export class MatchBallSimulation {
           ball.radius,
           trainingDefaults.shot.elevationLimitDegrees,
           trainingDefaults.shot.netSafetyMarginMeters,
-          getServiceBox(serveSide),
+          // Rapier reports ground contact on a discrete substep. Reserve
+          // one step of travel in the target only, not in the line ruling.
+          getServiceBox(serveSide, speed * physicsSettings.fixedStepSeconds),
         );
     const velocityLocal = assisted?.velocity ?? findNetImpactVelocity(
       localStart,
@@ -376,13 +378,13 @@ function isFiniteVector2(value: Vector2): boolean {
   return Number.isFinite(value.x) && Number.isFinite(value.z);
 }
 
-function getServiceBox(side: ServeSide): { minX: number; maxX: number; minZ: number; maxZ: number } {
+function getServiceBox(side: ServeSide, depthInset = 0): { minX: number; maxX: number; minZ: number; maxZ: number } {
   const halfWidth = court.singlesWidth / 2;
   const lineMargin = ball.radius + 0.25;
   return {
     minX: side === "deuce" ? -halfWidth + lineMargin : lineMargin,
     maxX: side === "deuce" ? -lineMargin : halfWidth - lineMargin,
-    minZ: -court.serviceLineDistance + lineMargin,
+    minZ: -court.serviceLineDistance + lineMargin + depthInset,
     maxZ: -court.netClearance - lineMargin,
   };
 }

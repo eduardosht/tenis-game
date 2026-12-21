@@ -1,3 +1,4 @@
+import { trainingDefaults } from "@tennis-duel/game-config";
 import { expect, test } from "@playwright/test";
 
 test("dez partidas locais mantêm vinte clientes sincronizados", async ({ page }) => {
@@ -119,6 +120,11 @@ test("frames Colyseus ficam abaixo de 4 KiB com latência e perda de input", asy
     (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe = { host, guest };
     return guest.state.players.get(guest.sessionId)!.x;
   }, endpoint!);
+  const serveZ = await page.evaluate(() => {
+    const { host, guest } = (window as Window & { __transportProbe?: { host: ColyseusRoom; guest: ColyseusRoom } }).__transportProbe!;
+    return [host, guest].map(room => room.state.players.get(host.sessionId)!.z);
+  });
+  for (const z of serveZ) expect(z).toBeGreaterThan(trainingDefaults.court.length / 2);
   expect(frameSizes.length).toBeGreaterThan(0);
   expect(Math.max(...frameSizes)).toBeLessThan(4 * 1_024);
 
@@ -267,19 +273,23 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
           await wait(400);
           send(host, 3, "chargeRelease");
           await until(() => guest.state.ballActive);
-          const aimDeep = (room: ColyseusRoom, seq: number, x = 0) => room.send("input", {
+          const aimDeep = (room: ColyseusRoom, seq: number, x = 0, z = 0) => room.send("input", {
             seq, action: "move", tick: room.state.serverTick,
-            direction: { x, z: 0 }, sprint: false, aim: { x: 0, z: -8.5 },
+            direction: { x, z }, sprint: false, aim: { x: 0, z: -8.5 },
           });
           aimDeep(guest, 1);
           // The server starts on the deuce side and recovers to centre after contact.
-          aimDeep(host, 4, -1);
-          await until(() => host.state.players.get(host.sessionId)!.x < 0.25);
-          aimDeep(host, 5);
-          await until(() => guest.state.ballZ < 1);
-          send(guest, 2, "chargeStart");
-          await until(() => guest.state.ballZ < -4);
-          send(guest, 3, "chargeRelease");
+          aimDeep(host, 4, -0.7, -1);
+          // The receiver prepares independently while the server recovers.
+          await Promise.all([
+            until(() => host.state.players.get(host.sessionId)!.x < 0.25).then(() => aimDeep(host, 5)),
+            (async () => {
+              await until(() => guest.state.ballZ < 1);
+              send(guest, 2, "chargeStart");
+              await until(() => guest.state.ballZ < -4);
+              send(guest, 3, "chargeRelease");
+            })(),
+          ]);
           await until(() => host.state.ballVz > 0 && guest.state.ballVz > 0);
           await until(() => host.state.ballZ > -1);
           send(host, 6, "chargeStart");
@@ -292,12 +302,12 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
         if (scenario.endsWith("games")) {
           const target = Number.parseInt(scenario);
           const seq = new Map<ColyseusRoom, number>();
-          const send = (room: ColyseusRoom, action: string, depth = 0, x = 0, moveX = 0) => {
+          const send = (room: ColyseusRoom, action: string, depth = 0, x = 0, moveX = 0, moveZ = 0) => {
             const next = (seq.get(room) ?? 0) + 1;
             seq.set(room, next);
             room.send("input", { action, seq: next, tick: room.state.serverTick,
               ...(action === "chargeStart" ? { shotType: "regular" } : {}),
-              ...(action === "move" ? { direction: { x: moveX, z: 0 }, sprint: false, aim: { x, z: depth } } : {}),
+              ...(action === "move" ? { direction: { x: moveX, z: moveZ }, sprint: false, aim: { x, z: depth } } : {}),
             });
           };
           let games = 0;
@@ -342,6 +352,12 @@ for (const scenario of ["saques", "expiração", "três sets", "rally", "3 games
               if (host.state.scorePhase !== "playing") break;
             }
             if (host.state.scorePhase === "between-games" || host.state.phase === "completed") games++;
+            if (server === host && host.state.scorePhase === "between-games") {
+              // Step into the court to receive after the change of ends.
+              send(host, "move", -8.5, 0, 0, -1);
+              await until(() => Math.abs(host.state.players.get(host.sessionId)!.z) <= 9.6);
+              send(host, "move", -8.5);
+            }
           }
           await until(() => guest.state.phase === "completed");
           return { winner: host.state.scoreWinner, guestWinner: guest.state.scoreWinner, games, returns, errors };

@@ -5,7 +5,7 @@ import { RenderStats, showStats } from "./RenderStats";
 import { abilityRules } from "@tennis-duel/game-config";
 import { PowerHud, PowerIcon, PowerPicker, RecoveryPulse } from "./PowerHud";
 import { ControlsHelp } from "./ControlsHelp";
-import { assistedReach } from "@tennis-duel/game-config";
+import { assistedReach, serveStance } from "@tennis-duel/game-config";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
@@ -27,7 +27,7 @@ import {
   type HitQuality,
 } from "@tennis-duel/game-core";
 import { trainingDefaults } from "@tennis-duel/game-config";
-import { GAMEPLAY_CAMERA } from "./gameplay-camera";
+import { BASELINE_CAMERA_OFFSET, GAMEPLAY_CAMERA } from "./gameplay-camera";
 import { createTrainingPhysicsWorld } from "@tennis-duel/game-physics/training-world";
 import { Court } from "./Court";
 import { isE2EFastRender } from "./render-mode";
@@ -128,6 +128,7 @@ type TrainingSceneProps = {
 };
 
 const config = trainingDefaults;
+const robotServePosition = { x: -1.5, z: -serveStance.z };
 const halfCourt = {
   halfWidth: config.court.singlesWidth / 2,
   halfLength: config.court.length / 2,
@@ -563,7 +564,7 @@ function TrainingWorld({
         ballActive: false,
         ballAttempted: false,
         player: { ...config.player.start },
-        robotPosition: { x: 0, z: -halfCourt.halfLength + 0.75 },
+        robotPosition: { ...robotServePosition },
         robotTarget: null,
         robotHasValidBounce: false,
         lastRobotReturnTarget: null,
@@ -766,6 +767,7 @@ function TrainingWorld({
     try {
       while (runtime.accumulator >= step) {
         if (runtime.mode !== mode) {
+          const leavingServe = runtime.mode === "serve";
           runtime.mode = mode;
           runtime.jumpRequested = false;
           runtime.diveRequested = false;
@@ -774,7 +776,7 @@ function TrainingWorld({
           runtime.ballAttempted = false;
           runtime.swing = null;
           runtime.serveAction = null;
-          runtime.robotPosition = { x: 0, z: -halfCourt.halfLength + 0.75 };
+          runtime.robotPosition = { ...robotServePosition };
           runtime.robotTarget = null;
           runtime.robotHasValidBounce = false;
           runtime.lastRobotReturnTarget = null;
@@ -790,7 +792,11 @@ function TrainingWorld({
           runtime.nextLaunchAt = runtime.elapsed + (mode === "serve" ? 1e9 : 0.8);
           if (mode === "serve") {
             runtime.player.x = runtime.serveSide === "deuce" ? 1.5 : -1.5;
-            runtime.player.z = clampToRange(runtime.player.z, halfCourt.halfLength - 3, halfCourt.halfLength - 0.35);
+            runtime.player.z = serveStance.z;
+          } else if (leavingServe) {
+            runtime.player = { ...config.player.start };
+          }
+          if (mode === "serve" || leavingServe) {
             const playerBodyPosition = runtime.physics.playerBody.translation();
             runtime.physics.playerBody.setTranslation({ x: runtime.player.x, y: playerBodyPosition.y, z: runtime.player.z }, true);
           }
@@ -815,6 +821,9 @@ function TrainingWorld({
         robotRef.current.position.x = runtime.robotPosition.x;
         robotRef.current.position.z = runtime.robotPosition.z;
       }
+      const offset = mode === "serve" ? BASELINE_CAMERA_OFFSET : 0;
+      camera.position.z = GAMEPLAY_CAMERA.position[2] + offset;
+      cameraTarget.z = GAMEPLAY_CAMERA.target[2] + offset;
       camera.lookAt(cameraTarget);
       const label = feedbackRef.current;
       const player = playerRef.current;
@@ -896,7 +905,7 @@ function TrainingWorld({
           {recovering && <RecoveryPulse />}
         <BeanModel rig={rig} ballRef={ballRef} color="#0866df" variant="training" />
       </group>
-      <group ref={robotRef} position={[0, 0, -halfCourt.halfLength + 0.75]} visible={mode === "robot"}>
+      <group ref={robotRef} position={[robotServePosition.x, 0, robotServePosition.z]} visible={mode === "robot"}>
         {mode === "robot" && <PracticePartner rig={robotRig} runtimeRef={runtimeRef} ballRef={ballRef} />}
       </group>
       <mesh ref={ballRef} visible={false} castShadow>
@@ -1004,7 +1013,7 @@ function stepSimulation(runtime: Runtime, deltaSeconds: number, launcherSpeed: n
     runtime.player = runtime.mode === "serve"
       ? {
           x: clampToRange(actionStep.position.x, ...getServingPlayerXBounds(runtime)),
-          z: clampToRange(actionStep.position.z, halfCourt.halfLength - 3, halfCourt.halfLength - 0.35),
+          z: clampToRange(actionStep.position.z, serveStance.z, halfCourt.halfLength + halfCourt.baselineRunoff),
         }
       : actionStep.position;
     const dx = runtime.player.x - previousPosition.x;
@@ -1615,8 +1624,13 @@ function isPlayerGrounded(positionY: number, velocityY: number) {
 }
 
 function launchBall(runtime: Runtime, speed: number) {
+  // Wait for the robot to recover behind the line before starting a new point.
+  if (runtime.mode === "robot" && Math.hypot(
+    runtime.robotPosition.x - robotServePosition.x,
+    runtime.robotPosition.z - robotServePosition.z,
+  ) > 0.01) return;
   const start = runtime.mode === "robot"
-    ? { x: 0, y: 2.1, z: -halfCourt.halfLength + 0.45 }
+    ? { x: robotServePosition.x - serveStance.contact.x, y: 2.1, z: robotServePosition.z - serveStance.contact.z }
     : config.ball.launcher.spawn;
   const target = runtime.mode === "robot"
     ? { x: 0.5, y: 0.45, z: halfCourt.halfLength - 2.8 }
@@ -1770,13 +1784,13 @@ function getServeTargetBox(runtime: Runtime) {
 
 function getServingPlayerXBounds(runtime: Runtime): [number, number] {
   return runtime.serveSide === "deuce"
-    ? [0.55, halfCourt.halfWidth / 2]
-    : [-halfCourt.halfWidth / 2, -0.55];
+    ? [0.8, halfCourt.halfWidth / 2]
+    : [-halfCourt.halfWidth / 2, -0.8];
 }
 
 function updateRobotMovement(runtime: Runtime, deltaSeconds: number) {
   if (runtime.mode !== "robot") return;
-  const home = { x: 0, z: -halfCourt.halfLength + 0.75 };
+  const home = runtime.ballActive ? { x: 0, z: -halfCourt.halfLength + 0.75 } : robotServePosition;
   let target = home;
   if (runtime.ballActive && runtime.lastHitBy === "player") {
     const ball = runtime.physics.ballBody.translation();

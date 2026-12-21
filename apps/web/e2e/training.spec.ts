@@ -324,6 +324,9 @@ test("robot training mode starts from the opponent side and shows the robot", as
   await expect(page.getByRole("group", { name: "Modo de treino" })).toBeVisible();
   await page.getByText("Partida contra robô", { exact: true }).click();
   await expect.poll(async () => (await readTrainingSnapshot(page))?.robotVisible).toBe(true);
+  const robot = (await readTrainingSnapshot(page))?.robotPosition;
+  expect(robot?.z).toBeLessThan(-trainingDefaults.court.length / 2);
+  expect(robot?.x).toBeLessThan(-0.5);
   await expect
     .poll(async () => (await readTrainingSnapshot(page))?.ballsLaunched ?? 0, { timeout: 10_000 })
     .toBeGreaterThan(0);
@@ -380,12 +383,14 @@ test("serve mode waits for the player's charged serve", async ({ page }) => {
   await page.keyboard.up("s");
   let servingPosition = (await readTrainingSnapshot(page))?.player;
   expect(servingPosition?.x).toBeLessThanOrEqual(trainingDefaults.court.singlesWidth / 4 + 0.05);
-  expect(servingPosition?.z).toBeLessThanOrEqual(trainingDefaults.court.length / 2 - 0.35 + 0.05);
+  const baseline = trainingDefaults.court.length / 2;
+  expect(servingPosition?.z).toBeLessThanOrEqual(baseline + trainingDefaults.court.baselineRunoff);
+  expect(servingPosition?.z).toBeGreaterThan(baseline);
   await page.keyboard.down("w");
   await page.waitForTimeout(900);
   await page.keyboard.up("w");
   servingPosition = (await readTrainingSnapshot(page))?.player;
-  expect(servingPosition?.z).toBeGreaterThanOrEqual(trainingDefaults.court.length / 2 - 3 - 0.05);
+  expect(servingPosition?.z).toBeGreaterThan(baseline + 0.6);
 
   const serveButton = page.getByRole("button", { name: /Segure para sacar/ });
   await expect(serveButton).toBeVisible();
@@ -402,6 +407,7 @@ test("serve mode waits for the player's charged serve", async ({ page }) => {
   expect(serveFlight?.serveProgress ?? 0).toBeGreaterThan(0.4);
   expect(serveFlight?.racketPose?.y).toBeGreaterThan(1.4);
   expect(serveFlight?.serveContacted).toBe(true);
+  expect(serveFlight?.player?.z).toBeGreaterThan(baseline);
   expect(serveFlight?.ballsLaunched).toBe(1);
   const serveTarget = serveFlight?.serveTarget;
   expect(serveTarget?.x).toBeLessThan(-0.25);

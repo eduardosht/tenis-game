@@ -1,3 +1,4 @@
+import { serveStance, trainingDefaults } from "@tennis-duel/game-config";
 import * as THREE from "three";
 
 /** Shared fixed camera framing used by training and online matches. */
@@ -9,17 +10,21 @@ export const GAMEPLAY_CAMERA = {
   fov: 34,
 } as const;
 
+// Move the fixed framing back with the new starting line, leaving the
+// same foreground clearance for the power bar throughout an online rally.
+export const BASELINE_CAMERA_OFFSET = serveStance.z - trainingDefaults.player.start.z;
+
 /** Position the camera behind the local player for either end of the court. */
-export function applyGameplayCamera(camera: THREE.Camera, viewSign: 1 | -1): void {
+export function applyGameplayCamera(camera: THREE.Camera, viewSign: 1 | -1, offset = 0): void {
   camera.position.set(
     GAMEPLAY_CAMERA.position[0],
     GAMEPLAY_CAMERA.position[1],
-    GAMEPLAY_CAMERA.position[2] * viewSign,
+    (GAMEPLAY_CAMERA.position[2] + offset) * viewSign,
   );
   camera.lookAt(
     GAMEPLAY_CAMERA.target[0],
     GAMEPLAY_CAMERA.target[1],
-    GAMEPLAY_CAMERA.target[2] * viewSign,
+    (GAMEPLAY_CAMERA.target[2] + offset) * viewSign,
   );
   camera.updateMatrixWorld();
 }

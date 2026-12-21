@@ -292,6 +292,13 @@ export function withLauncherSpeed(speed: number): TrainingConfig {
   };
 }
 
+// Local +Z points away from the net. Leave room for the shoes behind
+// the painted line while the racket meets the ball in front of the feet.
+export const serveStance = {
+  z: trainingDefaults.court.length / 2 + 0.8,
+  contact: { x: 0.45, y: 1.1, z: -0.95 },
+} as const;
+
 // Local coordinates, measured from the feet toward the net (-Z).
 export const assistedReach = { minX: -1.55, maxX: 1.55, minY: 0.08, maxY: 2.4, minZ: -2.35, maxZ: 0.4 } as const;
 

@@ -1,5 +1,5 @@
 import { type ServeSide, movePlayer, movementWithPowers, type Vector2 } from "@tennis-duel/game-core";
-import { trainingDefaults } from "@tennis-duel/game-config";
+import { serveStance, trainingDefaults } from "@tennis-duel/game-config";
 import {
   InputSessionGuard,
   type InputRejectionReason,
@@ -161,7 +161,7 @@ export class MatchMovementSession {
       if (player.participant.id !== id) continue;
       // Local coordinates, with the launch point just to the racket side.
       const launchX = (side === "deuce" ? 1 : -1) * trainingDefaults.court.singlesWidth / 4;
-      player.position = { x: launchX - 0.45, z: trainingDefaults.player.start.z };
+      player.position = { x: launchX - serveStance.contact.x, z: serveStance.z };
       player.direction = player.pendingDirection = { x: 0, z: 0 };
       player.sprinting = player.sprint = player.pendingSprint = player.hasPendingMovement = false;
       player.jumpHeight = player.jumpVelocity = 0;

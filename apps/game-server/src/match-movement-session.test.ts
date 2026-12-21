@@ -8,6 +8,24 @@ const participants = [
 ];
 
 describe("MatchMovementSession", () => {
+  it.each(["deuce", "ad"] as const)("keeps both servers behind the %s baseline on either end", side => {
+    const session = new MatchMovementSession(participants);
+    const { length, singlesWidth, baselineRunoff } = trainingDefaults.court;
+    for (const swapped of [false, true]) {
+      session.endsSwapped = swapped;
+      for (const { id, sessionId } of participants) {
+        session.holdForServe(id, side);
+        const { position } = session.getPlayerSnapshot(sessionId)!;
+        const sign = (id === "player1") !== swapped ? 1 : -1;
+        const localX = position.x * sign * (side === "deuce" ? 1 : -1);
+        expect(localX).toBeGreaterThan(0.7);
+        expect(localX).toBeLessThan(singlesWidth / 2 - 0.7);
+        expect(position.z * sign).toBeGreaterThan(length / 2 + 0.6);
+        expect(position.z * sign).toBeLessThanOrEqual(length / 2 + baselineRunoff);
+      }
+    }
+  });
+
   it("locks only the server, preserves aim, and mirrors the stance after changing ends", () => {
     const session = new MatchMovementSession(participants);
     const aim = { x: -1, z: -4 };

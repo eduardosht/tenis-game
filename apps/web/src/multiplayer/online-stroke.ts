@@ -1,4 +1,4 @@
-import { assistedReach, trainingDefaults } from "@tennis-duel/game-config";
+import { assistedReach, serveStance, trainingDefaults } from "@tennis-duel/game-config";
 import { MathUtils, Vector3 } from "three";
 import { BALL_DELAY_TICKS, type BallPosition } from "./ball-interpolation";
 
@@ -77,7 +77,7 @@ export function createOnlineStroke() {
       recovery = 0;
       // The inactive ball is parked below the court during serve preparation.
       const launchX = court.singlesWidth / 4 * (sample.serveSide === "deuce" ? 1 : -1);
-      target.set(clamp(launchX - sample.origin.x * facing, assistedReach.minX, assistedReach.maxX), 1.1, -0.55);
+      target.set(clamp(launchX - sample.origin.x * facing, assistedReach.minX, assistedReach.maxX), serveStance.contact.y, serveStance.contact.z);
     } else {
       if (progress >= 1) return undefined;
       age += step;

@@ -8,6 +8,8 @@ A cada acesso ou recarga da página inicial, o jogo carrega a abertura de 9,6 se
 
 O menu e a sala de espera têm música instrumental em loop. Ajuste **Música do menu e lobby** nas opções da tela inicial. Se o navegador bloquear o áudio automático, clique ou pressione uma tecla. A música pausa no treino e na partida online.
 
+O sacador começa atrás da linha de fundo. No online, pode mirar e carregar o saque, e volta a se mover após o contato. No treino de saque, pode ajustar a posição atrás da linha antes de iniciar a animação.
+
 Na partida online, os dois jogadores veem as cores escolhidas no lobby e podem saltar. Os cinco poderes ficam equipados em toda partida. No lobby é possível assistir às demonstrações e reordenar os atalhos de 1 a 5. O convidado confirma a prontidão antes de o anfitrião iniciar.
 
 [Jogue o Tennis Duel](https://tennis.wezoa.com.br/) ou consulte o [estado da versão atual](docs/00-governance/current-release.md) para conferir a publicação na HostGator e as validações.
