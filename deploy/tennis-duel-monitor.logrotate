@@ -1,4 +1,4 @@
-/var/log/tennis-duel-monitor.csv {
+/var/log/tennis-duel/monitor.csv {
     daily
     rotate 14
     missingok

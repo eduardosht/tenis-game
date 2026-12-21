@@ -8,7 +8,7 @@ O [guia de produção](production-and-migration-guide.md) identifica o serviço 
 
 ### Coleta contínua na VPS
 
-O serviço `tennis-duel-monitor.service` executa `scripts/monitor-vps.sh --continuous` com usuário dinâmico e prioridade baixa, independentemente do jogo. O systemd abre a saída e reinicia o coletor em caso de falha ou reinicialização da VPS. A cada segundo, ele registra em `/var/log/tennis-duel-monitor.csv` os campos abaixo, sem cabeçalho. O logrotate mantém até 14 arquivos diários comprimidos além do atual. Na cópia seguida de truncamento pode se perder uma amostra. Os registros do Node seguem a retenção do journal.
+O serviço `tennis-duel-monitor.service` executa `scripts/monitor-vps.sh --continuous` com usuário dinâmico e prioridade baixa, independentemente do jogo. O systemd abre a saída e reinicia o coletor em caso de falha ou reinicialização da VPS. A cada segundo, ele registra em `/var/log/tennis-duel/monitor.csv` os campos abaixo, sem cabeçalho. O logrotate mantém até 14 arquivos diários comprimidos além do atual. Na cópia seguida de truncamento pode se perder uma amostra. Os registros do Node seguem a retenção do journal.
 
 ```text
 utc,cpu_busy_pct,iowait_pct,steal_pct,available_mib,tcp_retrans,game_cpu_pct,game_mib
@@ -18,12 +18,12 @@ Para inspecionar a coleta e os picos sem instalar ferramentas adicionais, execut
 
 ```sh
 systemctl is-active tennis-duel-monitor
-sudo tail -n 10 /var/log/tennis-duel-monitor.csv
-sudo tail -n 3600 /var/log/tennis-duel-monitor.csv | sort -t, -k7,7nr | head
+sudo tail -n 10 /var/log/tennis-duel/monitor.csv
+sudo tail -n 3600 /var/log/tennis-duel/monitor.csv | sort -t, -k7,7nr | head
 sudo journalctl -u tennis-duel --utc --since '1 hour ago' -o short-iso --no-pager | grep '"event":"match_performance"'
 ```
 
-A ordenação usa a CPU do serviço nas últimas 3.600 amostras disponíveis no arquivo atual. Para ver as retransmissões use `-k6,6nr`. Após uma rotação, consulte também `sudo zcat /var/log/tennis-duel-monitor.csv.1.gz`. Os horários são UTC. Não há agente de terceiros, painel público ou envio de alertas.
+A ordenação usa a CPU do serviço nas últimas 3.600 amostras disponíveis no arquivo atual. Para ver as retransmissões use `-k6,6nr`. Após uma rotação, consulte também `sudo zcat /var/log/tennis-duel/monitor.csv.1.gz`. Os horários são UTC. Não há agente de terceiros, painel público ou envio de alertas.
 
 Para instalar em uma nova máquina com systemd, cgroup v2 e logrotate, use a raiz do checkout do jogo. Preserve o arquivo de histórico caso já exista.
 
@@ -31,9 +31,10 @@ Para instalar em uma nova máquina com systemd, cgroup v2 e logrotate, use a rai
 sudo install -D -m 0755 scripts/monitor-vps.sh /usr/local/lib/tennis-duel/monitor-vps.sh
 sudo install -m 0644 deploy/tennis-duel-monitor.service /etc/systemd/system/
 sudo install -m 0644 deploy/tennis-duel-monitor.logrotate /etc/logrotate.d/tennis-duel-monitor
-sudo touch /var/log/tennis-duel-monitor.csv
-sudo chown root:adm /var/log/tennis-duel-monitor.csv
-sudo chmod 0640 /var/log/tennis-duel-monitor.csv
+sudo install -d -m 0750 -o root -g adm /var/log/tennis-duel
+sudo touch /var/log/tennis-duel/monitor.csv
+sudo chown root:adm /var/log/tennis-duel/monitor.csv
+sudo chmod 0640 /var/log/tennis-duel/monitor.csv
 sudo systemctl daemon-reload
 sudo systemctl enable --now tennis-duel-monitor.service
 ```
