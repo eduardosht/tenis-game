@@ -4,6 +4,7 @@
 
 - [x] RUL-004 e TRN-010. Manter os pés atrás da linha de fundo nos dois lados do online, no treino de saque e no início da bola do robô. Alinhar lançamento e animação e conferir o enquadramento na câmera normal.
 - [x] Conferir a base já publicada com as fontes locais e separar seu registro da correção de posicionamento. [Testes do saque](e2e-validation.md#saque-atrás-da-linha-de-fundo).
+- [x] Integrar a `main`, publicar site, configuração e serviço e conferir uma sala com dois clientes. [Release 20261221221030](e2e-validation.md#publicação-20261221221030).
 
 ## Saque e sincronização online (21/12/2026)
 

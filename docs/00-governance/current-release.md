@@ -1,10 +1,12 @@
 # Estado da versão atual
 
-**Atualizado em 21/12/2026, horário de Brasília.** O [Tennis Duel](https://tennis.wezoa.com.br/) está no release `20261221213024` (UTC). Foram publicados o saque online, os indicadores de força e resultado, os modais e as correções de sincronização. O servidor usa a compilação local do jogo com as alterações em `match-room` e `match-movement-session`. O checkout da VPS continua em `fb3c35f`. [Evidências e reversão](../08-planning/e2e-validation.md#publicação-20261221213024).
+**Atualizado em 21/12/2026, horário de Brasília.** O [Tennis Duel](https://tennis.wezoa.com.br/) está no release `20261221221030` (UTC), compilado a partir do [commit b5827fe da main](https://github.com/eduardosht/tenis-game/commit/b5827fe7c6512a2905ec998ceabb9186ae35e793). O sacador fica atrás da linha de fundo no online, no treino de saque e no lançamento do robô. Foram publicados o frontend, a configuração compartilhada e o servidor. [Validação e reversão](../08-planning/e2e-validation.md#publicação-20261221221030).
 
-A publicação usou a árvore local de `codex/bean-forehand` sobre `fcc082c`. Ainda é preciso integrar essas alterações à `main` antes de recompilar o servidor ou o site a partir do Git. As fontes locais usadas na compilação foram arquivadas em `coverage/publicacao-20261221213024/fontes-20261221213024.tar.gz`.
+A `main` inclui as melhorias de quadra, personagens, abertura, menus e jogo online das versões anteriores. As fontes em produção foram conferidas contra o arquivo local do release anterior antes da integração em `550ad2f`.
 
-## Publicações anteriores do frontend
+## Publicações anteriores
+
+O release `20261221213024` incluiu saque online, indicadores de força e resultado, modais e correções de sincronização. [Evidências e reversão](../08-planning/e2e-validation.md#publicação-20261221213024).
 
 O responsável aprovou e o [site do Tennis Duel](https://tennis.wezoa.com.br/) recebeu o release estático `20261221005046` (ID em UTC). Foram publicados o novo smash da abertura, a suavização dos movimentos da torcida, o treino sem o título e a nova barra de poderes. O servidor permaneceu ativo em `fb3c35f`. [Validação em produção](../08-planning/e2e-validation.md#publicação-20261221005046).
 
