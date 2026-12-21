@@ -1,7 +1,7 @@
 # Infraestrutura de produção e guia de migração
 
-**Última atualização:** 20/12/2026
-**Estado em produção.** Frontend `20261221005046` e servidor `fb3c35fe672a77705886866ce01ddd98cded9e87` na HostGator.
+**Última atualização:** 21/12/2026
+**Estado em produção.** Frontend `20261221230844`, servidor `9fabe81` e monitor `bcaccc6` na HostGator.
 **Escopo:** hospedagem do frontend e do servidor de partidas do Tennis Duel.
 
 Este documento registra a infraestrutura atualmente em uso, os caminhos e comandos operacionais e o procedimento para reconstruí-la ou migrá-la. Ele descreve o que foi efetivamente configurado e separa os itens ainda não implantados.
@@ -21,7 +21,7 @@ Consulte o [estado da versão atual](../00-governance/current-release.md) para c
 | Usuário de implantação | `tennis-game-vps-deploy` (UID 1001, grupo `sudo`) |
 | Acesso remoto | SSH na porta `22022`, autenticação por chave Ed25519 |
 | Frontend | `https://tennis.wezoa.com.br` |
-| Release ativo | `20261221005046` (frontend estático) |
+| Release ativo | `20261221230844` (frontend estático) |
 | API de salas e WebSocket | `https://matches.wezoa.com.br` e `wss://matches.wezoa.com.br` |
 | Proxy e arquivos estáticos | Nginx; frontend em `/var/www/tennis-duel/current` |
 | Processo do jogo | Node.js/Colyseus gerenciado por `systemd`, porta `2567` apenas em loopback |
@@ -30,6 +30,8 @@ Consulte o [estado da versão atual](../00-governance/current-release.md) para c
 O apex `wezoa.com.br` e os demais serviços/domínios existentes foram mantidos fora da publicação do jogo. A configuração do Tennis Duel usa somente os dois subdomínios acima. O Nginx do projeto foi instalado como site separado para preservar o serviço preexistente `api.fujisys.com.br`.
 
 ### Evidência funcional
+
+O [release de 21/12/2026](../08-planning/e2e-validation.md#publicação-20261221230844) atualizou o servidor, o pacote de física e o frontend. Ao migrar, instalar também o [monitor do host e a rotação dos arquivos](operations.md#coleta-contínua-na-vps).
 
 Em 20/12/2026 os releases estáticos `20261221002704` e `20261221005046` foram ativados por troca atômica de `current`, sem reiniciar o processo de partidas. O segundo manteve o primeiro disponível para reversão. [Registro da última publicação](../08-planning/e2e-validation.md#publicação-20261221005046).
 
@@ -318,7 +320,7 @@ Os itens desta seção descrevem a operação existente e possíveis melhorias f
 - O repositório do projeto é público; não coloque segredos ou dados de acesso em arquivos do projeto.
 - A chave privada SSH, a senha de `sudo` e o token MFA do painel não pertencem ao repositório. O código de MFA usado durante o provisionamento não foi armazenado.
 - O Certbot e o health check do deploy foram configurados; `systemd` mantém o serviço ativo após falhas e no boot.
-- Logs locais do jogo ficam no journal e logs Nginx em `/var/log/nginx`. Retenção, rotação externa, alertas e Sentry não foram configurados.
+- Logs locais do jogo ficam no journal e logs Nginx em `/var/log/nginx`. O CSV do monitor da VPS tem rotação diária local com 14 arquivos. Sem alertas externos ou Sentry.
 - Não há snapshot/backup automatizado documentado para o disco da VPS. O código está no GitHub, mas isso não protege configurações do servidor, certificados ou artefatos de outros serviços.
 - Não há banco de dados, Redis, balanceador, autoscaling ou múltiplos processos Colyseus. A escalabilidade horizontal requer uma estratégia compartilhada de presence/driver e coordenação de salas; não basta aumentar a quantidade de processos.
 - O requisito `INF-002` mantém Hostinger VPS como escolha do planejamento original. A implantação operacional é na HostGator; o release atual e sua evidência estão em [current-release.md](../00-governance/current-release.md).

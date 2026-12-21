@@ -1,10 +1,12 @@
 # Estado da versão atual
 
-**Atualizado em 21/12/2026, horário de Brasília.** O [Tennis Duel](https://tennis.wezoa.com.br/) está no release `20261221221030` (UTC), compilado a partir do [commit b5827fe da main](https://github.com/eduardosht/tenis-game/commit/b5827fe7c6512a2905ec998ceabb9186ae35e793). O sacador fica atrás da linha de fundo no online, no treino de saque e no lançamento do robô. Foram publicados o frontend, a configuração compartilhada e o servidor. [Validação e reversão](../08-planning/e2e-validation.md#publicação-20261221221030).
+**Atualizado em 21/12/2026, horário de Brasília.** O [Tennis Duel](https://tennis.wezoa.com.br/) está no release `20261221230844` (UTC). O [jogo](https://github.com/eduardosht/tenis-game/commit/9fabe81d77cbf3a1d6257305e9602468c67ec65e) e a [configuração do monitor](https://github.com/eduardosht/tenis-game/commit/bcaccc69fb2d4b9347f77820ecd7620d6aefcdeb) estão na `main`. O placar exibe o ping dos dois jogadores. A atualização inclui a mão no saque, o segundo quique, a marca de queda fixa, a qualidade adaptativa e o painel local opcional [com estatísticas](https://tennis.wezoa.com.br/?stats). O [monitor de picos](../07-infrastructure/operations.md#coleta-contínua-na-vps) está ativo na VPS. [Validação e reversão](../08-planning/e2e-validation.md#publicação-20261221230844).
 
 A `main` inclui as melhorias de quadra, personagens, abertura, menus e jogo online das versões anteriores. As fontes em produção foram conferidas contra o arquivo local do release anterior antes da integração em `550ad2f`.
 
 ## Publicações anteriores
+
+O release `20261221221030` levou o sacador para trás da linha de fundo no online, no treino de saque e no lançamento do robô. [Validação e reversão](../08-planning/e2e-validation.md#publicação-20261221221030).
 
 O release `20261221213024` incluiu saque online, indicadores de força e resultado, modais e correções de sincronização. [Evidências e reversão](../08-planning/e2e-validation.md#publicação-20261221213024).
 
@@ -39,9 +41,11 @@ Em 19/12/2026, a PR #7 passou no [CI #54](https://github.com/eduardosht/tenis-ga
 
 ## Implantação
 
-O servidor está ativo no commit `fb3c35fe672a77705886866ce01ddd98cded9e87`. O site público entregou o mesmo `index.html` do release `20261221005046`. Os arquivos públicos da abertura nas duas orientações, da música do menu e do ambiente da arena coincidiram com os originais verificados por SHA-256.
+O servidor, o pacote de física e o site foram atualizados em conjunto. O monitor de desempenho usa systemd e logrotate e continua ativo independentemente do processo do jogo.
 
 ### Publicações anteriores
+
+O release `20261221221030` levou o sacador para trás da linha de fundo no online, no treino de saque e no lançamento do robô. [Validação e reversão](../08-planning/e2e-validation.md#publicação-20261221221030).
 
 Após o release `20261218114241`, o frontend público retornou HTTP 200 e o endpoint público de health respondeu OK. O E2E de dois clientes passou contra a produção: criar sala, entrar pelo convite, iniciar, movimentar e sair sem falso erro. O teste direcionado de interpolação com snapshots atrasados também passou na produção. Durante o restart, a primeira sondagem local encontrou a porta ainda indisponível; o retry do script confirmou `/health` OK antes de informar o release.
 

@@ -5,6 +5,7 @@
 - [x] Orientar a palma para baixo, prever a queda uma vez por golpe e exigir dois contatos separados para encerrar o ponto. [Validação local](e2e-validation.md#desempenho-e-quiques-online-21122026).
 - [x] Mostrar ping dos dois jogadores e medir quadros, intervalos entre estados e atraso do servidor. Reduzir o trabalho gráfico da arena e testar a recuperação.
 - [x] Conferir a VPS sem alterar produção e validar a [coleta de picos](../07-infrastructure/operations.md#diagnóstico-de-lentidão-no-jogo-online-21122026).
+- [x] Atualizar a main, publicar em produção e manter a coleta de picos habilitada no boot. [Publicação 20261221230844](e2e-validation.md#publicação-20261221230844).
 - [ ] Correlacionar uma partida real no dispositivo afetado com os registros simultâneos dos dois lados e da VPS. [Roteiro](manual-playtest.md#saque-marca-e-desempenho-online-21122026).
 
 ## Posição do saque (21/12/2026)
