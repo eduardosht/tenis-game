@@ -17,7 +17,7 @@ import { CourtStands, createCourtSurfaceTexture } from "../game/Court";
 import { CourtNet } from "../game/CourtNet";
 import { applyGameplayCamera, BASELINE_CAMERA_OFFSET, GAMEPLAY_CAMERA } from "../game/gameplay-camera";
 import { getMovementCommand } from "./movement-input";
-import { MovementPredictor } from "./movement-predictor";
+import { createLocalMovementView, MovementPredictor } from "./movement-predictor";
 import { OnlinePlayerInterpolator } from "./online-player-interpolation";
 import { createOnlineStroke, ONLINE_BALL_RADIUS } from "./online-stroke";
 import { BALL_DELAY_TICKS, BallInterpolator } from "./ball-interpolation";
@@ -156,6 +156,7 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
   const lastSoundBallEvent = useRef(ball.event);
   const lastTimeSlowOwner = useRef("");
   const chargeReadout = useRef<HTMLDivElement>(null);
+  const localModel = useRef<THREE.Group>(null);
   const movementPredictor = useRef(new MovementPredictor());
   const aim = useRef({ x: 0, z: -court.length * 0.35 });
   const localViewSign = (localPlayerId === "player1") !== Boolean(room.state.endsSwapped) ? 1 : -1;
@@ -484,18 +485,13 @@ export function OnlineMatchScreen({ room, localPlayerId, phase, players, abiliti
         <MatchCourt compact={compact} canRotateAds={canRotateAds} onAimChange={updateAim} />
         <MatchBallModel timeScale={slowOwner ? 0.2 : 1} onStale={setSyncing} mesh={ballRef} ball={ball} viewSign={localViewSign} />
         {flashDashTrail && <FlashDashTrail effect={flashDashTrail} viewSign={localViewSign} />}
-        <ChargeIndicatorFollower
-          player={self}
-          predictor={movementPredictor.current}
-          viewSign={1}
-          target={chargeReadout}
-        />
         {self && (
-          <MatchPlayerModel preparing={serving} phase={phase} serveSide={score.serveSide} ballRef={ballRef} ball={ball} player={self} recovering={abilityNotice?.id === "recovery" && abilityNotice.owner === self.id} viewSign={localViewSign} local predictor={movementPredictor.current} advanceLocalPrediction={advanceLocalPrediction} serverTick={ball.serverTick} color={CHARACTER_COLORS[self.color]} />
+          <MatchPlayerModel modelRef={localModel} preparing={serving} phase={phase} serveSide={score.serveSide} ballRef={ballRef} ball={ball} player={self} recovering={abilityNotice?.id === "recovery" && abilityNotice.owner === self.id} viewSign={localViewSign} local predictor={movementPredictor.current} advanceLocalPrediction={advanceLocalPrediction} serverTick={ball.serverTick} color={CHARACTER_COLORS[self.color]} />
         )}
         {opponent && (
           <MatchPlayerModel preparing={waiting && !serving} phase={phase} serveSide={score.serveSide} ballRef={ballRef} ball={ball} player={opponent} recovering={abilityNotice?.id === "recovery" && abilityNotice.owner === opponent.id} viewSign={localViewSign} local={false} serverTick={ball.serverTick} color={CHARACTER_COLORS[opponent.color]} />
         )}
+        <ChargeIndicatorFollower model={localModel} target={chargeReadout} />
         {showMatchStats && <RenderStats room={room} />}
       </Canvas>
 
@@ -735,7 +731,7 @@ function MatchBallModel({ ball, viewSign, mesh, timeScale, onStale }: { timeScal
   );
   useLayoutEffect(() => {
     interpolator.current.push({
-      active: ball.active, timeScale,
+      active: ball.active, timeScale, event: ball.event, curved: ball.curved,
       serverTick: ball.serverTick,
       position: { x: ball.x, y: ball.y, z: ball.z },
       velocity: { x: ball.vx, y: ball.vy, z: ball.vz },
@@ -848,6 +844,7 @@ function MatchBallModel({ ball, viewSign, mesh, timeScale, onStale }: { timeScal
 const OnlineBean = memo(BeanModel);
 
 function MatchPlayerModel({
+  modelRef,
   preparing,
   phase,
   serveSide,
@@ -862,6 +859,7 @@ function MatchPlayerModel({
   serverTick,
   color,
 }: {
+  modelRef?: RefObject<THREE.Group | null>;
   preparing: boolean;
   ballRef: RefObject<THREE.Mesh | null>;
   phase: Props["phase"];
@@ -876,12 +874,14 @@ function MatchPlayerModel({
   serverTick: number;
   color: string;
 }) {
-  const group = useRef<THREE.Group>(null);
+  const fallbackGroup = useRef<THREE.Group>(null);
+  const group = modelRef ?? fallbackGroup;
   const rig = useMemo(createBeanRig, []);
   const practiceBall = useRef<THREE.Mesh>(null);
   const practiceShadow = useRef<THREE.Mesh>(null);
   const dribble = useMemo(createServeDribble, []);
   const stride = useMemo(() => createOnlineStride(local), [local, player.id, phase, viewSign]);
+  const localView = useMemo(() => createLocalMovementView(), [stride, preparing]);
   const playerInterpolator = useMemo(() => new OnlinePlayerInterpolator(), [stride]);
   const stroke = useMemo(createOnlineStroke, [stride]);
   const elapsedSeconds = useRef(0);
@@ -914,13 +914,13 @@ function MatchPlayerModel({
   useFrame((_, delta) => {
     const object = group.current;
     if (!object) return;
+    const before = local && !preparing ? predictor?.getSnapshot().position : undefined;
     if (local) advanceLocalPrediction?.(delta);
     const prediction = local && !preparing ? predictor?.getSnapshot().position : undefined;
-    const nextX = prediction?.x ?? player.x * viewSign;
-    const nextZ = prediction?.z ?? player.z * viewSign;
     if (local || preparing) {
-      object.position.x = nextX;
-      object.position.z = nextZ;
+      const displayed = before && prediction ? localView(before, prediction, delta) : undefined;
+      object.position.x = displayed?.x ?? targetX;
+      object.position.z = displayed?.z ?? targetZ;
     } else {
       const interpolated = playerInterpolator.sample(performance.now());
       object.position.x = interpolated?.x ?? targetX;
@@ -1048,14 +1048,10 @@ function createPlayerNameTagTexture(displayName: string, color: string): THREE.C
 }
 
 function ChargeIndicatorFollower({
-  player,
-  predictor,
-  viewSign,
+  model,
   target,
 }: {
-  player: MatchPlayer | undefined;
-  predictor: MovementPredictor;
-  viewSign: number;
+  model: RefObject<THREE.Group | null>;
   target: { current: HTMLDivElement | null };
 }) {
   const { camera, size } = useThree();
@@ -1064,12 +1060,12 @@ function ChargeIndicatorFollower({
   useFrame(() => {
     const element = target.current;
     if (!element) return;
-    if (!player) {
+    const position = model.current?.position;
+    if (!position) {
       element.style.visibility = "hidden";
       return;
     }
-    const position = predictor.getSnapshot().position;
-    projected.set(position.x * viewSign, 1.38, position.z * viewSign);
+    projected.set(position.x, 1.38, position.z);
     projected.project(camera);
     if (!isProjectedPointVisible(projected.x, projected.y, projected.z)) {
       element.style.visibility = "hidden";

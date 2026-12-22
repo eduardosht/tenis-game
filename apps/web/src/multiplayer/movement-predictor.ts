@@ -1,4 +1,4 @@
-import { movePlayer, movementWithPowers, type MovementInput, type Vector2 } from "@tennis-duel/game-core";
+import { clampToOwnSide, movePlayer, movementWithPowers, type MovementInput, type Vector2 } from "@tennis-duel/game-core";
 import { trainingDefaults } from "@tennis-duel/game-config";
 
 export type MovementCommand = Readonly<{ x: number; z: number; sprint: boolean; poisoned?: boolean; slowed?: boolean; timeSlow?: boolean }>;
@@ -20,6 +20,30 @@ const bounds = {
   netClearance: trainingDefaults.court.netClearance,
 };
 const MAX_PENDING_MOVEMENT_SAMPLES = 120;
+
+// Only the difference already present BEFORE this frame's input is a correction.
+// Easing the entire predicted position would delay turns and the initial step.
+export function createLocalMovementView() {
+  let displayed: Vector2 | undefined;
+  return (before: Vector2, after: Vector2, dt: number): Vector2 => {
+    const dx = (displayed ?? before).x - before.x;
+    const dz = (displayed ?? before).z - before.z;
+    const error = Math.hypot(dx, dz);
+    if (error < 0.001 || error >= 0.75 || !(dt > 0 && dt < 0.25)) {
+      displayed = after;
+      return after;
+    }
+
+    const step = Math.hypot(after.x - before.x, after.z - before.z);
+    // Even when several acknowledgements arrive together, do not undo a step.
+    const recovery = Math.min(1 - Math.exp(-dt / 0.075), step > 0 ? step * 0.65 / error : 1);
+    displayed = clampToOwnSide({
+      x: after.x + dx * (1 - recovery),
+      z: after.z + dz * (1 - recovery),
+    }, bounds);
+    return displayed;
+  };
+}
 
 /** Predicts local movement and replays only commands that the server has not acknowledged. */
 export class MovementPredictor {

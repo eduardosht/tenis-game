@@ -356,10 +356,15 @@ test("dois jogadores entram em lados opostos, movimentam e encerram sem falso er
     for (const scoreboard of [hostScore, guestScore]) {
       await expect(scoreboard.locator(".match-ping")).toHaveText([/\d+ ms/, /\d+ ms/]);
     }
-    const readScore = async (page: typeof hostPage) => ({
-      self: await page.getByTestId("online-score-self").innerText(),
-      opponent: await page.getByTestId("online-score-opponent").innerText(),
-    });
+    // The live RTT changes independently of the score, especially on reconnect.
+    const readScore = async (page: typeof hostPage) => {
+      const row = async (side: "self" | "opponent") => {
+        const fields = page.getByTestId(`online-score-${side}`).locator(".online-score-name, strong");
+        await expect(fields).toHaveCount(3);
+        return (await fields.allInnerTexts()).join("|");
+      };
+      return { self: await row("self"), opponent: await row("opponent") };
+    };
     await expect.poll(async () => {
       const [host, guest] = await Promise.all([readScore(hostPage), readScore(guestPage)]);
       return host.self === guest.opponent && host.opponent === guest.self;

@@ -8,6 +8,12 @@ Na fase `playing`, com `ballActive=false`, só o sacador permanece fixo. A mira 
 
 O cliente exibe a bola com dois ticks de atraso e até 100 ms de extrapolação. O relógio visual não retrocede na mesma trajetória, a altura respeita o piso e a extrapolação acompanha Time Slow. Uma lacuna superior a 12 ticks reinicia o histórico. Após 180 ms sem amostra durante o voo, a tela sinaliza sincronização até chegar estado novo. O cliente não simula um resultado de ponto na ausência de dados.
 
+## Fluidez online em validação local (22/12/2026)
+
+O cliente mantém o protocolo e o atraso nominal de dois ticks. A cada quadro, aplica o movimento local previsto e suaviza apenas a diferença que já existia antes da entrada daquele quadro. A constante de tempo é de 75 ms. Ao caminhar, a correção fica limitada a 65% do passo. Diferenças de 75 cm ou mais e quadros a partir de 250 ms reposicionam o modelo imediatamente. O medidor de força acompanha o modelo exibido.
+
+Para a bola, o relógio visual absorve a variação entre entregas ajustando o avanço em até 20% por quadro durante a reprodução contínua. Em voo reto confirmado (`flying` ou `bounce`), o cliente prolonga o arco atual por até 650 ms desde o último estado, limitado pelo chão e por possível contato com a rede. Trajetórias curvas e eventos desconhecidos mantêm o limite de 100 ms. O cálculo respeita Time Slow. A lacuna acima de 12 ticks limpa as amostras antigas e preserva o avanço visual se a atualização atrasada ainda corresponde à continuação do arco reto. O aviso de sincronização continua aos 180 ms. Quiques, novas rebatidas e pontos dependem do servidor.
+
 ## Estado implementado da partida - 2026-12-19
 
 Política de fase aplicada no servidor: movimento e cancelamento de carga são aceitos durante intervalos da partida; início/liberação de golpe e `jump` exigem um ponto em jogo; `ability` é validado no servidor conforme os recursos e o equipamento do jogador. O servidor executa o salto com gravidade e velocidade vertical configuradas, cobra a Stamina e replica a altura; `dive` permanece fora do recorte online.

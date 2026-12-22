@@ -11,6 +11,84 @@ function snapshot(serverTick: number, x: number, active = true): BallSnapshot {
 }
 
 describe("BallInterpolator", () => {
+  const flight = (tick: number) => ({
+    ...snapshot(tick, tick / 10),
+    event: "flying",
+    position: { x: tick / 10, y: 3, z: -4 - tick / 20 },
+  });
+
+  it("continues a straight flight through a 650 ms outage while still reporting stale data", () => {
+    const buffer = new BallInterpolator();
+    buffer.push(flight(0), 0);
+    let last = buffer.sample(0, 0)!;
+    for (let i = 1; i <= 39; i++) {
+      const current = buffer.sample(i * 1_000 / 60, 0)!;
+      expect(current.x - last.x).toBeCloseTo(0.1);
+      last = current;
+    }
+    expect(buffer.isStale(650)).toBe(true);
+    expect(buffer.sample(2_000, 0)).toEqual(last);
+    buffer.push(snapshot(120, 9, false), 2_000);
+    expect(buffer.sample(2_000)).toEqual(snapshot(120, 9).position);
+    expect(buffer.isStale(2_000)).toBe(false);
+  });
+
+  it("keeps a steady flight when delayed ticks arrive in bursts at different frame rates", () => {
+    for (const fps of [30, 60, 120]) {
+      const buffer = new BallInterpolator();
+      buffer.push(flight(0), 0);
+      let previous = buffer.sample(0, 0)!.x;
+      for (let frame = 1; frame <= fps; frame++) {
+        const now = frame * 1_000 / fps;
+        const tick = frame * 60 / fps;
+        if (tick % 12 === 0) {
+          for (let delayed = tick - 10; delayed <= tick - 4; delayed += 2) {
+            buffer.push(flight(delayed), now);
+          }
+        }
+        const x = buffer.sample(now, 0)!.x;
+        const speed = (x - previous) * fps;
+        expect(speed).toBeGreaterThanOrEqual(6 * 0.8 - 1e-6);
+        expect(speed).toBeLessThanOrEqual(6 * 1.2 + 1e-6);
+        previous = x;
+      }
+    }
+  });
+
+  it("does not rewind when the first queued update after an outage is already behind", () => {
+    const buffer = new BallInterpolator();
+    buffer.push(flight(0), 0);
+    const prior = buffer.sample(600, 0)!;
+    buffer.push(flight(27), 601);
+    const next = buffer.sample(616, 0)!;
+    expect(next.x).toBeGreaterThan(prior.x);
+    buffer.push(flight(38), 620);
+    expect(buffer.sample(633, 0)!.x - next.x).toBeLessThan(0.13);
+    expect(buffer.isStale(633)).toBe(false);
+  });
+
+  it("never invents a bounce, net crossing, or return", () => {
+    const buffer = new BallInterpolator();
+    buffer.push({ ...flight(0), position: { x: 0, y: 0.3, z: 1 }, event: "bounce" }, 0);
+    const floor = buffer.sample(500)!;
+    expect(floor.y).toBeCloseTo(0.034);
+    expect(floor.x).toBeLessThan(1.5);
+    expect(buffer.sample(800)).toEqual(floor);
+    const net = new BallInterpolator();
+    net.push({ ...flight(0), position: { x: 0, y: 0.9, z: 0.6 } }, 0);
+    expect(net.sample(600)!.z).toBeGreaterThan(0);
+    net.push({ ...flight(5), position: { x: 0, y: 1.3, z: 2 }, velocity: { x: 0, y: 1, z: 10 } }, 610);
+    expect(net.sample(610)!.z).toBe(2);
+  });
+
+  it("limits the tangent of a curve and respects slow motion during an outage", () => {
+    const curve = new BallInterpolator(), slow = new BallInterpolator();
+    curve.push({ ...flight(0), curved: true }, 0);
+    slow.push({ ...flight(0), timeScale: 0.2 }, 0);
+    expect(curve.sample(600, 0)!.x).toBeCloseTo(0.6);
+    expect(slow.sample(600, 0)!.x).toBeCloseTo(0.72);
+  });
+
   it("interpolates between authoritative snapshots at the delayed render tick", () => {
     const interpolator = new BallInterpolator();
     interpolator.push(snapshot(10, 0), 1_000);
