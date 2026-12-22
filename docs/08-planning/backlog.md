@@ -1,5 +1,12 @@
 # Backlog rastreável
 
+## Fluidez do jogador local (22/12/2026)
+
+- [x] Reproduzir os recuos durante a corrida do recebedor no Mac e separar as correções de posição das quedas de FPS. [Diagnóstico](e2e-validation.md#corrida-no-mac-22122026).
+- [x] Suavizar o erro visual do jogador local e a trajetória da bola entre atualizações. [Comparar a mesma partida com latência variável nos dois lados da quadra](e2e-validation.md#comparação-de-fluidez-online-22122026).
+- [x] Publicar as correções do cliente após a aprovação da comparação e verificar uma [partida em produção](e2e-validation.md#publicação-20261222211804).
+- [ ] Realizar o [teste cruzado em duas máquinas e redes distintas](manual-playtest.md#corrida-local-e-remota).
+
 ## Desempenho, quique e saque online (21/12/2026)
 
 - [x] Orientar a palma para baixo, prever a queda uma vez por golpe e exigir dois contatos separados para encerrar o ponto. [Validação local](e2e-validation.md#desempenho-e-quiques-online-21122026).

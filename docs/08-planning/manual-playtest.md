@@ -4,6 +4,14 @@ O responsável declarou a versão atual concluída em 2026-12-14. Este roteiro p
 
 As observações históricas abaixo refletem os recursos disponíveis em cada data. A DEC-RES-002 de 18/12/2026 removeu o saldo separado de energia especial e definiu Stamina única; a validação dessa revisão está registrada em apêndice próprio.
 
+## Corrida local e remota
+
+1. Abra a mesma sala com `?stats` na página inicial e `&stats` no convite. Antes do saque, faça o recebedor correr de um lado para o outro com Shift. Grave as duas telas simultaneamente.
+2. Repita trocando o computador que controla o recebedor. Compare trechos de direção constante sem encostar nos limites. Verifique recuos na etiqueta do jogador e na passada mesmo com FPS estável.
+3. Ao testar uma correção, confira resposta imediata ao inverter e soltar a tecla, parada nas linhas, contato com a bola, bloqueio do sacador, teletransporte, troca de lado e reconexão. Registre o maior intervalo entre estados e o quadro mais demorado.
+4. No ambiente de teste, varie a entrega ao recebedor entre 15 e 95 ms e retenha as atualizações por 650 ms durante o voo do saque. Meça o intervalo efetivo entre estados. Compare o mesmo lance na câmera normal de cada jogador e confira o aviso de sincronização após 180 ms.
+5. Repita em bola baixa perto da rede, com curva, Time Slow e uma interrupção maior que 650 ms. Verifique se a bola aguarda confirmação do contato e se o cliente retoma o jogo sem inventar quique, devolução ou ponto. Registre eventuais saltos na retomada.
+
 ## Posição atrás da linha de fundo
 
 1. No online, observar de ambos os clientes os dois tênis entre as extensões da linha central e da lateral de simples. Nenhuma sola deve tocar a linha de fundo, inclusive durante o quique e a preparação. Repetir na segunda tentativa e após trocar a metade e a extremidade da quadra.

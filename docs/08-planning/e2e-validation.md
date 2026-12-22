@@ -4,6 +4,47 @@ Este documento preserva o histórico de testes ponta a ponta (E2E, *end-to-end*)
 
 Os resultados anteriores a 18/12/2026 descrevem o estado de recursos de cada execução; menções à barra separada de energia são históricas e foram supersedidas pela DEC-RES-002. Os resultados novos ficam registrados em apêndice datado.
 
+## Publicação 20261222211804
+
+Em 22/12/2026, após a aprovação da comparação, a [main recebeu a correção b78661e](https://github.com/eduardosht/tenis-game/commit/b78661e1b62869f1cf7948d646df6843c1212c00). Rodaram novamente `pnpm test` (305 testes em 47 arquivos), `pnpm typecheck` (10 tarefas em cache) e o build web com `VITE_GAME_SERVER_URL=https://matches.wezoa.com.br`. O Vite avisou sobre o tamanho dos pacotes. O extrator da VPS ignorou metadados de origem do macOS. Os 54 arquivos do build passaram na comparação SHA-256 na VPS e no domínio público. O hash do HTML é `4e31da80cdddb356f056ff66185913d2deab417ef88f24319096912724d1cf9d`.
+
+A troca atômica de `/var/www/tennis-duel/current` preservou o PID do servidor, o coletor ativo e os arquivos JS da versão anterior. O módulo anterior da partida continuou acessível pelo domínio com o mesmo hash. Para reverter somente esta mudança estática, voltar o link para `releases/20261221230844` e conferir o site e a API de saúde. O protocolo permanece na versão 2.
+
+Dois clientes Chrome no mesmo Mac acessaram a produção por convite. Passaram a abertura, o menu, as salas, a prontidão, a replicação da corrida do recebedor, o bloqueio do sacador, o indicador de força, o saque, o ponto, a troca do lado de saque e o encerramento. Nenhum erro de página. Na amostra, o anfitrião indicou 60 FPS, quadro máximo de 19 ms e intervalo máximo entre estados de 37 ms. Pings de 9 e 10 ms. A saúde local e pública retornou OK. Continua pendente o teste em redes distintas.
+
+O [CI da revisão do jogo](https://github.com/eduardosht/tenis-game/actions/runs/51172573286) estava em andamento no momento da validação. Evidências locais em `coverage/publicacao-20261222211804/`. Atualizados o estado da versão, o contrato multiplayer, o guia de migração, o backlog, o roteiro manual e este registro.
+
+## Comparação de fluidez online (22/12/2026)
+
+Dois clientes Chrome no mesmo Mac jogaram um ponto em sala Colyseus local, com saque e quatro devoluções. Uma fila TCP preservou a ordem dos dados do convidado, variando o atraso de chegada entre 15 e 95 ms a cada 160 ms, com 12 ms na saída. Durante o saque houve retenção de 650 ms. O maior intervalo efetivo entre estados processados pelo convidado foi de 584 ms. São atrasos simulados, sem medição da VPS ou de duas redes reais.
+
+O replay usou os mesmos estados, tempos e passos previstos para desenhar a versão `81650b8` e a revisão local na câmera normal dos dois lados, com legendas no lugar do HUD. O vídeo local `tenis-fluidez-60fps.mp4` foi decodificado até o fim, com 1.655 quadros em 2560 × 880 a 60 fps. O contador de intervalo indica a idade do estado recebido. Os replays lentos destacam corrida e saque.
+
+| Medida no convidado | Antes | Depois |
+| --- | ---: | ---: |
+| Passos fora de 50% a 150% do previsto em 99 quadros de direção constante | 6 | 0 |
+| Recuos nesse recorte | 2 | 0 |
+| Maior pausa no voo do saque entre 3,50 e 4,45 s (deslocamento menor que 0,1 mm por quadro) | 433 ms | 0 ms |
+| Maior deslocamento 3D da bola entre quadros nesse trecho | 5,67 m | 0,37 m |
+
+- A primeira reprodução revelou um recuo ao receber o primeiro estado atrasado. A versão medida preserva o relógio na continuação do arco. Os resultados valem para este ponto. Uma interrupção que alcance um impacto ainda pode exigir espera. A comparação foi aprovada antes da publicação. A validação em computadores distintos continua pendente.
+- Em `apps/web/src/multiplayer`, foram alterados `OnlineMatchScreen.tsx`, `movement-predictor.ts`, `ball-interpolation.ts` e os testes dos dois últimos. Em `apps/web/e2e/multiplayer.spec.ts`, a verificação de placar passou a excluir o ping variável, conferido à parte. Documentação em `game-protocol.md`, `backlog.md`, `manual-playtest.md` e neste registro.
+- `pnpm test` passou em 305 testes de 47 arquivos após permitir a porta local de saúde bloqueada no sandbox. `pnpm typecheck` e `pnpm build` passaram. A primeira execução paralela do Playwright teve seis falhas, inclusive por tempo limite e comparação do ping, e foi interrompida. Em série, `local-rooms.spec.ts` e `multiplayer.spec.ts` passaram nos 26 cenários do Chromium. A nova conferência da quantidade de campos do placar também passou no teste isolado dos dois jogadores. Avisos de módulos do Vite, tamanho dos pacotes e depreciação de `THREE.Clock`.
+
+## Corrida no Mac (22/12/2026)
+
+- No vídeo, entre 0,70 e 0,79 s, o recebedor vermelho recua durante a corrida no Mac. No segundo trecho, a partir de 8,3 s, o mesmo jogador é remoto no Windows. São lances distintos. O vídeo não mede FPS do navegador. Nas janelas de produção encerradas entre 14h46min46s e 14h48min46s (UTC−3), o maior ping agregado foi 76 ms, sem sondas expiradas e com CPU do jogo até 4% de um núcleo nas médias de 15 s. Não há vínculo entre uma janela e a sala do vídeo.
+- Reprodução local da versão 81650b8 com dois clientes Chrome headless, Metal no M5, servidor local, arena completa e recebedor em corrida lateral antes do saque. Instrumentação temporária no build amostrou X antes e depois de prever cada quadro e X desenhado nos dois clientes. O primeiro ensaio não iniciou por falta de confirmação do anfitrião. Ambos os ensaios seguintes completaram a partida de diagnóstico até o fim da coleta.
+- A 60 FPS em 1440 × 810 CSS, com escala do dispositivo 2 e limite interno de 1,5, 23 de 394 quadros de corrida contínua avançaram menos da metade ou mais de 1,5 vez o passo previsto. Em escala 1, foram 20 de 393. A amostra exige passo previsto maior que 5 cm na mesma direção desde cinco quadros antes até dois depois. No quadro 21 do primeiro ensaio completo, uma correção de 12,1 cm anulou o passo previsto de 11,8 cm.
+- Simulação posterior nos mesmos dados com decaimento exponencial de 75 ms apenas sobre o erro visual e reposição imediata para diferenças a partir de 75 cm. Nenhum quadro ultrapassou o critério nos dois recortes. Parâmetros experimentais. Faltam validações em jogo, troca dos papéis entre computadores e teste durante rebatidas. Sem alteração do cliente distribuído ou do servidor.
+- Vitest passou em 17 testes de predição, interpolação e animação. O Vite avisou sobre a configuração ESM carregada como CommonJS. Alterações de documentação em `backlog.md`, `manual-playtest.md` e neste registro.
+
+## Pausa na bola (22/12/2026)
+
+- Vídeo de 21/12 às 19h28, anterior à coleta da VPS iniciada às 20h12 de Brasília. Aos 8,36 s aparece o aviso de sincronização. Ele indica mais de 180 ms sem nova amostra da bola processada pelo cliente. A gravação não permite distinguir atraso da rede, do navegador ou do servidor.
+- Conferidos o link da versão ativa 20261221230844, os hashes de `OnlineMatchScreen`, `match-ball-simulation` e `match-world` e a saúde da API. Vitest passou em 28 testes de cinco arquivos de simulação de bola, interpolação, marca de queda, renderização e ping.
+- Teste local com dois clientes Chrome, servidor local e arquivos publicados com destino da conexão substituído em memória. Ao reter por 651 ms os dados enviados ao sacador, somente ele mostrou o aviso por 484 ms. Após a retomada, ambos reconheceram o ponto do sacador. Na repetição com instrumentação, o intervalo máximo entre estados foi 677 ms no sacador e 66 ms no adversário a 60 FPS. No controle sem retenção intencional, foi 58 e 57 ms e nenhum aviso. Os dois últimos saques bateram na rede, com forças diferentes. A pausa continua reproduzível. Registros temporários em `coverage/motion-check`. Nenhuma alteração no jogo ou na VPS.
+
 ## Cenarios de regressão para futuras alterações
 
 | ID | Cenario | Resultado esperado |

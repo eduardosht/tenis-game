@@ -1,7 +1,7 @@
 # Infraestrutura de produção e guia de migração
 
-**Última atualização:** 21/12/2026
-**Estado em produção.** Frontend `20261221230844`, servidor `9fabe81` e monitor `bcaccc6` na HostGator.
+**Última atualização:** 22/12/2026
+**Estado em produção.** Frontend [`20261222211804`](../08-planning/e2e-validation.md#publicação-20261222211804), servidor `9fabe81` e monitor `bcaccc6` na HostGator.
 **Escopo:** hospedagem do frontend e do servidor de partidas do Tennis Duel.
 
 Este documento registra a infraestrutura atualmente em uso, os caminhos e comandos operacionais e o procedimento para reconstruí-la ou migrá-la. Ele descreve o que foi efetivamente configurado e separa os itens ainda não implantados.
@@ -21,7 +21,7 @@ Consulte o [estado da versão atual](../00-governance/current-release.md) para c
 | Usuário de implantação | `tennis-game-vps-deploy` (UID 1001, grupo `sudo`) |
 | Acesso remoto | SSH na porta `22022`, autenticação por chave Ed25519 |
 | Frontend | `https://tennis.wezoa.com.br` |
-| Release ativo | `20261221230844` (frontend estático) |
+| Release ativo | `20261222211804` (frontend estático de `b78661e`) |
 | API de salas e WebSocket | `https://matches.wezoa.com.br` e `wss://matches.wezoa.com.br` |
 | Proxy e arquivos estáticos | Nginx; frontend em `/var/www/tennis-duel/current` |
 | Processo do jogo | Node.js/Colyseus gerenciado por `systemd`, porta `2567` apenas em loopback |

@@ -6,9 +6,9 @@ O cliente usa Colyseus sobre WebSocket seguro em produção. O contrato de sala 
 
 Na fase `playing`, com `ballActive=false`, só o sacador permanece fixo. A mira e os números de sequência continuam atualizados. Movimento, corrida e salto do sacador ficam bloqueados até o lançamento. O quique na mão livre é apenas visual. A primeira falta permite outra tentativa. Ao encerrar o voo, o servidor limpa golpes e cargas pendentes antes de abrir uma nova janela de saque. Ao sair do intervalo, redefine a bola para `waiting`.
 
-O cliente exibe a bola com dois ticks de atraso e até 100 ms de extrapolação. O relógio visual não retrocede na mesma trajetória, a altura respeita o piso e a extrapolação acompanha Time Slow. Uma lacuna superior a 12 ticks reinicia o histórico. Após 180 ms sem amostra durante o voo, a tela sinaliza sincronização até chegar estado novo. O cliente não simula um resultado de ponto na ausência de dados.
+Em 21/12, o cliente exibia a bola com dois ticks de atraso e até 100 ms de extrapolação. A revisão de 22/12 atualizou esse limite conforme a trajetória. O relógio visual não retrocede na mesma trajetória, a altura respeita o piso e a extrapolação acompanha Time Slow. Uma lacuna superior a 12 ticks reinicia o histórico. Após 180 ms sem amostra durante o voo, a tela sinaliza sincronização até chegar estado novo. O cliente não simula um resultado de ponto na ausência de dados.
 
-## Fluidez online em validação local (22/12/2026)
+## Fluidez online em produção (22/12/2026)
 
 O cliente mantém o protocolo e o atraso nominal de dois ticks. A cada quadro, aplica o movimento local previsto e suaviza apenas a diferença que já existia antes da entrada daquele quadro. A constante de tempo é de 75 ms. Ao caminhar, a correção fica limitada a 65% do passo. Diferenças de 75 cm ou mais e quadros a partir de 250 ms reposicionam o modelo imediatamente. O medidor de força acompanha o modelo exibido.
 
